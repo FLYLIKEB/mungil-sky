@@ -1,4 +1,41 @@
+import { gap } from './terrain.js'
 import * as THREE from 'three'
+
+// One orbit drives the visible sun, glitter path and the hero's shadow.
+export function solarOffset(hour, out) {
+  const phase = (Math.PI * (hour - 6)) / 13
+  const dusk = THREE.MathUtils.smoothstep(hour, 18.9, 20.4)
+  return out
+    .set(-0.82 * Math.cos(phase) - 0.21 - 1.2 * dusk, 0.095 + 0.92 * Math.sin(phase) + 0.81 * dusk, -1)
+    .setLength(60)
+}
+
+// Tileable density, shared by the sky, reflected sky and passing cloud shadows.
+// Keep its seed separate so changing the clouds never moves a landmark.
+function cloudDensity() {
+  const n = 128, data = new Uint8Array(n * n)
+  let seed = 178
+  for (let cells = 4; cells <= 64; cells *= 2) {
+    const field = Float32Array.from({ length: cells * cells }, () =>
+      ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
+    const sample = (x, y) => field[(y % cells) * cells + x % cells]
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const u = x * cells / n, v = y * cells / n
+      const a = Math.floor(u), b = Math.floor(v)
+      const f = THREE.MathUtils.smoothstep(u - a, 0, 1), g = THREE.MathUtils.smoothstep(v - b, 0, 1)
+      const low = THREE.MathUtils.lerp(sample(a,b), sample(a+1,b), f)
+      const high = THREE.MathUtils.lerp(sample(a,b+1), sample(a+1,b+1), f)
+      data[y*n+x] += Math.round(THREE.MathUtils.lerp(low,high,g) * 512 / cells)
+    }
+  }
+  const map = new THREE.DataTexture(data, n, n, THREE.RedFormat)
+  map.wrapS = map.wrapT = THREE.RepeatWrapping
+  map.generateMipmaps = true
+  map.magFilter = THREE.LinearFilter
+  map.minFilter = THREE.LinearMipMapLinearFilter
+  map.needsUpdate = true
+  return map
+}
 
 // All scenery is generated locally. A seeded stream keeps landmarks stable on retries.
 export function createWorld(scene, islands) {
@@ -7,23 +44,63 @@ export function createWorld(scene, islands) {
   const pick = (a) => a[Math.floor(rand() * a.length)]
   const { sin, cos, PI } = Math,
     tau = PI * 2
+  const key = scene.children.find((o) => o.isDirectionalLight)
+  const fill = scene.children.find((o) => o.isHemisphereLight)
+  const daylight = (scene.userData.daylight = {
+    sunDir: { value: new THREE.Vector3() },
+    horizon: { value: new THREE.Color() },
+    zenith: { value: new THREE.Color() },
+    glow: { value: new THREE.Color() },
+    night: { value: 0 },
+    warmth: { value: 0 },
+    time: { value: 0 },
+    vapour: { value: cloudDensity() },
+    drift: { value: new THREE.Vector2() },
+  })
   const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(700, 40, 24),
+    new THREE.SphereGeometry(700, 32, 16),
     new THREE.ShaderMaterial({
+      uniforms: daylight,
       side: THREE.BackSide,
       depthWrite: false,
-      fog: false,
       vertexShader: `varying vec3 ray;
       void main(){ray=position; gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);gl_Position.z=gl_Position.w;}`,
       fragmentShader: `varying vec3 ray;
+      uniform vec3 sunDir,horizon,zenith,glow;
+      uniform float night,warmth,time;
+      uniform sampler2D vapour;
+      uniform vec2 drift;
       void main(){
         vec3 d=normalize(ray);
-        vec3 c=mix(vec3(.92,.92,.73),vec3(.34,.78,.91),smoothstep(-.17,.14,d.y));
-        c=mix(c,vec3(.039,.34,.71),smoothstep(.04,.65,d.y));
-        c=mix(c,vec3(.42,.76,.85),smoothstep(.18,.76,-d.y));
-        float s=distance(d,normalize(vec3(-.57,.37,-1.)));
-        c+=vec3(.65,.43,.18)*exp(-s*6.);
-        c=mix(c,vec3(1.,1.,.89),1.-smoothstep(.055,.058,s));
+        vec3 c=mix(horizon,zenith,smoothstep(-.045,.54,d.y));
+        c=mix(c,zenith*.50,smoothstep(.46,1.,d.y));
+        float s=distance(d,sunDir);
+        c+=glow*(.53*exp(-s*4.)+.31*exp(-s*16.));
+        c+=vec3(.31,.092,.041)*warmth*(1.-.84*night)*exp(-abs(d.y-.052)*9.);
+        // Project wisps onto a high cloud layer. Only rays above the horizon
+        // receive this light, preserving the silhouettes of near objects.
+        vec2 uv=(cameraPosition.xz+d.xz*(135.-cameraPosition.y)/max(.10,d.y+.085))*.0031-drift;
+        float density=texture2D(vapour,uv).r*.75+texture2D(vapour,uv*2.75+drift*.6).r*.25;
+        float veil=smoothstep(.48,.69,density)*smoothstep(.015,.24,d.y);
+        vec3 cloud=mix(horizon,zenith,.18)+glow*(.12+.33*exp(-4.*s))*(1.-veil);
+        c=mix(c,cloud,veil*.69);
+        vec3 lateral=normalize(vec3(-sunDir.z,0.,sunDir.x));
+        vec2 delta=vec2(dot(d,lateral),dot(d,cross(lateral,sunDir)));
+        vec2 radial=delta/max(.015,length(delta));
+        float slit=texture2D(vapour,radial*.68+drift*.27).r;
+        float shaft=smoothstep(.42,.71,slit)*smoothstep(.04,.22,s)*(1.-smoothstep(.3,1.12,s));
+        c+=glow*shaft*(.158+.116*warmth)*(1.-.83*night)*(1.-veil);
+        if(d.y>.05 && night>.01){
+          vec2 q=d.xz/(d.y+.32)*105.;
+          vec2 cell=floor(q);
+          float star=fract(sin(dot(cell,vec2(83.79,17.03)))*4531.43);
+          float radius=length(fract(q)-.5);
+          c+=(1.-veil)*night*smoothstep(.12,.36,d.y)*step(.985,star)*(.65+.32*sin(time*2.+star*416.))*(1.-smoothstep(.03,.19,radius));
+        }
+        float disc=1.-smoothstep(.037,.039,s);
+        float moon=1.-smoothstep(.028,.030,distance(d,sunDir+vec3(.016,.012,.004)));
+        c=mix(c,mix(vec3(1.,.99,.78),vec3(.8,.92,1.),night),disc*(1.-night*moon));
+        if(cameraPosition.y < -15.) c=mix(vec3(.002,.038,.071),vec3(.02,.44,.39),smoothstep(-.6,.9,d.y))*(1.-.74*night);
         gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -31,8 +108,32 @@ export function createWorld(scene, islands) {
     }),
   )
   sky.frustumCulled = false
-  sky.renderOrder = -100
+  // Draw at far depth after opaque geometry so covered sky pixels can be skipped.
+  sky.renderOrder = 100
   scene.add(sky)
+
+  // Cache the distance to the nearest shore once. The water uses this for sand,
+  // submerged reefs and foam without rendering a second depth or reflection pass.
+  const size = 512,
+    bed = new Uint8Array(size * size).fill(255)
+  function shore(x, z, rx, rz, depth = 0) {
+    const cx = (x + 128) * 2,
+      cy = (z + 198) * 2
+    for (let j = Math.max(0, Math.floor(cy - rz * 2 - 32)); j < Math.min(size, cy + rz * 2 + 32); j++) {
+      for (
+        let i = Math.max(0, Math.floor(cx - rx * 2 - 32));
+        i < Math.min(size, cx + rx * 2 + 32);
+        i++
+      ) {
+        const d = (Math.hypot((i - cx) / rx, (j - cy) / rz) * 0.5 - 1) * Math.min(rx, rz) + depth
+        const index = j * size + i
+        bed[index] = Math.min(bed[index], Math.max(0, Math.round((d + 1) * 16)))
+      }
+    }
+  }
+  const shelf = (scene.userData.shelf = new THREE.DataTexture(bed, size, size, THREE.RedFormat))
+  shelf.magFilter = shelf.minFilter = THREE.LinearFilter
+  shelf.needsUpdate = true
 
   // Bake small details into a few vertex-coloured meshes, including the pine needles.
   const colors = new Map()
@@ -56,6 +157,29 @@ export function createWorld(scene, islands) {
     return mesh
   }
   const land = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
+  function mottledLight(shader) {
+    shader.uniforms.vapour = daylight.vapour
+    shader.uniforms.drift = daylight.drift
+    shader.uniforms.sunDir = daylight.sunDir
+    shader.vertexShader = `
+      uniform vec2 drift;
+      uniform vec3 sunDir;
+      varying vec2 cloudProjection;
+    ` + shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      vec3 site=(modelMatrix*vec4(position,1.)).xyz;
+      cloudProjection=(site.xz+sunDir.xz*(135.-site.y)/max(.28,sunDir.y+.085))*.0031-drift;
+    `)
+    shader.fragmentShader = `
+      uniform sampler2D vapour;
+      varying vec2 cloudProjection;
+    ` + shader.fragmentShader.replace('#include <opaque_fragment>', `
+      float shade=smoothstep(.41,.65,texture2D(vapour,cloudProjection).r);
+      outgoingLight*=mix(vec3(1.09,1.065,1.02),vec3(.78,.84,.93),shade);
+      #include <opaque_fragment>
+    `)
+  }
+  land.onBeforeCompile = mottledLight
   const cloudMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })
   function connect(a, b, palette) {
     for (let i = 0; i < a.length; i++) {
@@ -72,7 +196,19 @@ export function createWorld(scene, islands) {
       return [x + cos(a) * rx * r, y, z + sin(a) * rz * r]
     })
   }
+  // Record the ground footprint before baking the island into one mesh.
+  const outcrops = islands.map(() => [])
+  let terrain = -1
   function mound(x, y, z, w, h, d, col, n = 7, rough = 0.25, bottom = col) {
+    if (terrain >= 0) {
+      const floor = islands[terrain].y
+      const height = y + h - floor
+      if (height > 0.24 && w > 0.24 && y - 0.58 * h < floor + 0.85) {
+        const u = Math.max(0, (floor - y) / h)
+        const scale = u < 0.65 ? 1 - 0.31 * u / 0.65 : 0.69 * (1 - u) / 0.35
+        outcrops[terrain].push({ x, z, r: Math.max(w, d) * scale * (1 + rough / 2), height })
+      }
+    }
     const rim = loop(x, y, z, w, d, n, rough)
     const hat = loop(x, y + h * 0.65, z, w * 0.69, d * 0.69, n, rough)
     connect(hat, rim, [col])
@@ -99,10 +235,10 @@ export function createWorld(scene, islands) {
     }
     connect(ring(a, r), ring(b, s), [col])
   }
-  function pine(x, y, z, s, dir) {
+  function pine(x, y, z, s, dir, cut = -0.12) {
     const p = (a, b, c) => [x + dir * a * s, y + b * s, z + c * s]
     const trunk = [
-      p(0, -0.12, 0),
+      p(0, cut, 0),
       p(0.13, 0.91, 0),
       p(0.68, 1.62, 0.05),
       p(0.52, 2.22, 0),
@@ -131,10 +267,10 @@ export function createWorld(scene, islands) {
       )
     }
   }
-  function rock(x, y, z, r, near) {
-    const n = near ? 34 : 13
+  function rock(x, y, z, r) {
+    const n = 13
     let prev = loop(x, y, z, r, r, n)
-    for (let i = 0; i < n; i++) tri(prev[(i + 1) % n], prev[i], [x, y, z], near ? 0x98c452 : 0x74ab72)
+    for (let i = 0; i < n; i++) tri(prev[(i + 1) % n], prev[i], [x, y, z], 0x74ab72)
     /** @type {[number,number,number,number[]][]} */
     const layers = [
       [0.045, 1.008, 0.04, [0x82ac49, 0x709b3f, 0xa3be54]],
@@ -151,7 +287,10 @@ export function createWorld(scene, islands) {
       connect(prev, next, palette)
       prev = next
     }
-    for (let i = 0; i < (near ? 17 : 5); i++) {
+    outcropRing(x,y,z,r,5)
+  }
+  function outcropRing(x,y,z,r,count) {
+    for (let i = 0; i < count; i++) {
       const a = rand() * tau,
         w = r * (0.045 + rand() * 0.12)
       mound(
@@ -170,6 +309,7 @@ export function createWorld(scene, islands) {
   const grass = land.clone()
   grass.emissive.setHex(0x486021)
   grass.onBeforeCompile = (shader) => {
+    mottledLight(shader)
     shader.uniforms.uWind = wind
     shader.vertexShader =
       'uniform float uWind; attribute float tip;\n' +
@@ -189,6 +329,7 @@ export function createWorld(scene, islands) {
         d = Math.sqrt(rand()) * (r - 0.38)
       const X = x + d * cos(a),
         Z = z + d * sin(a)
+      if (y === 32 && Math.abs(X - x) < 3.4 && Z < z - 4.4 && Z > z - 10.6) continue
       const wave = sin(X * 0.98 + cos(Z * 1.2)) + cos(Z * 1.24 + sin(X))
       const h = (0.16 + 0.13 * rand() + wave * 0.045) * (d < r * 0.39 ? 0.44 : 1)
       for (let j = 0; j < 3; j++) {
@@ -202,12 +343,13 @@ export function createWorld(scene, islands) {
           [xx + dx, y, zz + dz],
           [xx - dx, y, zz - dz],
           [xx + 0.04, y + height, zz + 0.025],
-          pick(wave > 0.6 ? [0xcbdc64, 0xdde781, 0xbad858] : [0x8cbd43, 0xa2c94c, 0x96bc4a]),
+          pick(wave > 0.6 ? [0xb8bf67, 0xc2c980, 0xb4b45c] : [0x789345, 0x8ea34b, 0x829c56]),
         )
         tips.push(0, 0, height)
       }
     }
     const mesh = bake(grass)
+    mesh.userData.leafLight = true
     mesh.geometry.setAttribute('tip', new THREE.Float32BufferAttribute(tips, 1))
     mesh.receiveShadow = true
   }
@@ -217,6 +359,7 @@ export function createWorld(scene, islands) {
         dist = Math.sqrt(rand()) * r * 0.97
       const X = x + cos(a) * dist,
         Z = z + sin(a) * dist
+      if (y === 32 && Math.abs(X - x) < 3.4 && Z < z - 4.4 && Z > z - 10.6) continue
       const patch = sin(X * 1.12 + sin(Z)) + 0.66 * cos(Z * 1.72)
       if (patch < -0.47) continue
       const tone = patch > 0.68 ? 0xb3cf56 : 0x87b949
@@ -257,31 +400,13 @@ export function createWorld(scene, islands) {
               0.135,
               0.089,
               0.13,
-              pick([0xff8792, 0xe95871, 0xffaf9c]),
+              pick([0xf7edbc, 0xb2ad70, 0xf5e9d2]),
               5,
             )
           }
       }
     }
-    for (let i = 0; i < 19; i++) {
-      const a = (i * tau) / 19,
-        length = 2 + Math.floor(rand() * 7)
-      for (let j = 0; j < length; j++) {
-        const u = a + sin(j * 0.9) * 0.012,
-          d = r * (1.015 - 0.007 * j)
-        const w = (1 - j / length) * 0.34 + 0.105
-        mound(
-          x + cos(u) * d,
-          y - 0.17 - j * 0.22,
-          z + sin(u) * d,
-          w,
-          w * 0.79,
-          w,
-          pick([0x50863a, 0x658f41, 0x7b9e44]),
-          5,
-        )
-      }
-    }
+
   }
   function pavilion(x, y, z) {
     const post = (a, b, h, k, r, c) => pole([x + a, y + h, z + b], [x + a, y + k, z + b], r, r, c, 8)
@@ -326,21 +451,109 @@ export function createWorld(scene, islands) {
     }
     mound(x, y + 5.37, z, 0.19, 0.39, 0.19, 0xe3a34d)
   }
+  // Broken ferry markers stand clear of the central path and each spillway.
+  function battlefield(x, y, z, i) {
+    const sign = i % 2 ? -1 : 1
+    const at = (u, h, v) => [x + sign * u, y + h, z + v]
+    for (let k = 0; k < 6; k++) {
+      const h = [2, 3, 2, 1, 1, 2][(k + i) % 6]
+      for (let row = 0; row < h; row++) {
+        const u = (k - 2.5) * 0.59 + row * 0.115
+        mound(
+          ...at(u, 0.16 + 0.31 * row, 0.12 * sin(k)),
+          0.43,
+          0.3,
+          0.36,
+          [0x696959, 0x888475, 0x5d6158][(k + row) % 3],
+          5,
+          0.16,
+          0x373e39,
+        )
+        if (row === h - 1 && k % 2 === 0)
+          mound(...at(u, 0.38 + 0.31 * row, 0.17), 0.31, 0.08, 0.28, 0x708045, 6)
+      }
+    }
+    pole(at(-1.24, 0.03, 0.45), at(-1.36, 1.81, 0.34), 0.154, 0.12, 0x40342d, 4)
+    pole(at(-1.36, 1.78, 0.34), at(-1.41, 2.03, 0.34), 0.12, 0.026, 0x242524, 4)
+    pole(at(-1.27, 1.23, 0.38), at(1.84, 0.16, 0.64), 0.145, 0.13, 0x45352a, 4)
+    for (let n = 0; n < 6; n++) {
+      const p = at(0.23 * n - 0.28, 0.15, 0.77 + 0.13 * cos(n))
+      pole(p, at(0.23 * n - 0.25, 0.22 + 0.025 * n, 1.02 + 0.11 * cos(n)), 0.125, 0.13, 0x354246, 6)
+    }
+    // The former indigo ensign is split into narrow frayed strips.
+    pole(at(1.3, 0, 0), at(0.97, 2.69, -0.15), 0.053, 0.039, 0x503d2b)
+    pole(at(0.83, 2.48, -0.14), at(1.83, 2.54, -0.14), 0.035, 0.032, 0x392d24)
+    for (let n = 0; n < 6; n++) {
+      const hem = (k) => at(1.08 + k * 0.115 + 0.11, 1.35 + 0.21 * sin(k * 4 + i), -0.12 + 0.07 * sin(k))
+      const top = (k) => at(1.08 + k * 0.115, 2.46 + k * 0.007, -0.14)
+      const col = n === 0 || n === 5 ? 0x8e7550 : 0x34475b
+      tri(top(n), top(n + 1), hem(n), col)
+      tri(top(n + 1), hem(n + 1), hem(n), col)
+    }
+  }
+  // The stump is part of the static island. Each crown has its own hinge at
+  // the saw cut, so grass, rocks and the other pine never rotate with it.
+  const trees = [], trunks = []
+  function stump(x, y, z, scale, cut) {
+    const savedSeed = seed
+    const radius = scale * .177
+    let rim = loop(x, y - .07, z, radius * 1.45, radius * 1.45, 12, .24)
+    for (const [height,width,color] of [
+      [cut * .57,1.08,0x51352b], [cut,1,0x684331], [cut,.76,0x95623c],
+      [cut,.63,0xffcf82], [cut,.56,0xb9783b], [cut,.31,0xf2b868], [cut,0,0xda9049],
+    ]) {
+      const next = loop(x,y+height,z,radius*width,radius*width,12,.06)
+      connect(rim,next,[color])
+      rim = next
+    }
+    seed = savedSeed
+  }
+  // One transient draw for flying wood chips, even if two players chop at once.
+  const chips = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1),
+    new THREE.MeshLambertMaterial({color:0xffcb79}), islands.length*2*12)
+  chips.frustumCulled = false
+  chips.visible = false
+  scene.add(chips)
+  const chip = new THREE.Object3D()
   islands.forEach((island, i) => {
     const { x, y, z, r } = island
-    rock(x, y, z, r, true)
+    terrain = i
+    // Keep V2's flower beds, pines and rock collision footprints stable
+    // after removing the old disc and its buried ivy geometry.
+    seed = [1214779160, 1261993449, 3141625788, 27892383, 2193554186, 60799721][i]
+    outcropRing(x,y,z,r,17)
+    terrain = -1
     meadow(island)
     garden(island, i)
+    seed = [477854954,2354416617,1735873560,1340038479,2339795914,1746083276][i]
+    const base = bake(land)
+    base.userData.leafLight = true
+    base.receiveShadow = base.castShadow = true
     for (const side of [-1, 1]) {
       const X = x + side * r * (0.69 + 0.06 * sin(i)),
         Z = z + side * r * 0.32 * (i % 2 ? -1 : 1)
-      pine(X, y, Z, Math.min(1.68, r * 0.15) * (1 + rand() * 0.28), side)
+      const scale = Math.min(1.68, r * .15) * (1 + rand() * .28)
+      const cut = scale * .31
+      const groundPositions = positions, groundColors = rgb
+      positions = []; rgb = []
+      terrain = -1
+      pine(X, y, Z, scale, side, .27)
+      terrain = i
+      const tree = bake(land)
+      tree.geometry.translate(-X,-y-cut,-Z)
+      tree.position.set(X,y+cut,Z)
+      tree.castShadow = true
+      const id = trees.length
+      trees.push({x:X,y,z:Z,id,felled:false,scale,side})
+      trunks.push({tree, side, cut, started: -Infinity})
+      positions = groundPositions; rgb = groundColors
+      stump(X,y,Z,scale,cut)
       for (let j = 0; j < 6; j++) {
         const w = 0.25 + rand() * 0.67
         mound(
-          X + rand() * 1.8 - 0.9,
-          y + 0.1,
-          Z + rand() * 1.85 - 0.92,
+          X + side * (.8 + rand() * .77),
+          y + 0.05,
+          Z + rand() * 2.6 - 1.3,
           w,
           w * 0.78,
           w * 0.74,
@@ -348,9 +561,10 @@ export function createWorld(scene, islands) {
         )
       }
     }
-    if (i === islands.length - 1) pavilion(x, y, z - r * 0.59)
+    if (i !== 5) battlefield(x + (i % 2 ? -1 : 1) * r * 0.49, y, z - r * 0.58, i)
     const mesh = bake(land)
     mesh.receiveShadow = mesh.castShadow = true
+    terrain = -1
     blades(island)
   })
   for (let i = 0; i < 34; i++) {
@@ -358,14 +572,16 @@ export function createWorld(scene, islands) {
       z = 75 - rand() * 310
     const y = -16 + rand() * 56,
       r = 3 + rand() * 11
-    rock(x, y, z, r, false)
+    if (islands.some((a) => gap(a, x, z) < r + 12)) continue
+    if (y >= -15 && y < r - 15) shore(x, z, r * 0.8, r * 0.8)
+    rock(x, y, z, r)
     if (i % 3 !== 0) pine(x, y, z, 0.68 + rand() * 1.25, i % 2 ? 1 : -1)
     if (i % 8 === 0) bake(land)
   }
-  rock(-21, 26, 44, 9, false)
+  rock(-21, 26, 44, 9)
   pine(-21, 26, 44, 2, 1)
   pavilion(24, 32, 62)
-  rock(24, 32, 62, 12, false)
+  rock(24, 32, 62, 12)
   bake(land)
 
   // Two overlapping ridgelines surround the route without blocking the flight corridor.
@@ -373,12 +589,13 @@ export function createWorld(scene, islands) {
     const n = layer ? 65 : 48
     for (let i = 0; i < n; i++) {
       const a = (tau * (i + rand() * 0.44)) / n,
-        d = 93 + layer * 48 + rand() * 23
+        d = 119 + layer * 34 + rand() * 23
       const x = d * cos(a),
         z = (d + 66) * sin(a) - 70,
         w = 13 + rand() * 26
       const h = 22 + layer * 18 + rand() * 30 + 8 * sin(a * 7)
       const palette = layer ? [0x638aa3, 0x6d9cb5, 0x7296aa] : [0x4e8187, 0x649091, 0x52868d]
+      shore(x, z, w * 0.86, w * 0.69)
       let prev = loop(x, -18, z, w, w * 0.81, 9, 0.64)
       for (const [k, radius] of [
         [0.42, 0.73],
@@ -394,13 +611,35 @@ export function createWorld(scene, islands) {
     }
     bake(land)
   }
+  // Wave-washed skerries, distinct from the traversable islands high above.
+  for (const [x, z, r] of [
+    [24, -27, 4.3],
+    [-34, -54, 5.2],
+    [29, -116, 6],
+    [-17, -143, 3.2],
+    [-30, 16, 5.3],
+    [55, -74, 7],
+  ]) {
+    for (let i = 0; i < 7; i++) {
+      const xx = x + (i - 3) * r * 0.67,
+        zz = z + sin(i * 1.73) * r * 0.52
+      const w = r * (0.28 + 0.58 * rand()),
+        h = w * (0.7 + rand())
+      if (islands.some(a => gap(a, xx, zz) < w + 4)) continue
+      shore(xx, zz, w * 0.86, w * 0.66)
+      mound(xx, -15.18, zz, w, h, w * 0.76, 0x617376, 8, 0.27, 0x314754)
+      if (i % 3 === 1) mound(xx, -15.18 + h * 0.81, zz, w * 0.49, h * 0.36, w * 0.4, 0x768457, 7)
+      shore(xx + 2, zz + 3, w * 1.7, w * 1.4, 3.6)
+    }
+  }
+  bake(land)
   const clouds = []
   for (let layer = 0; layer < 2; layer++) {
     for (let i = 0; i < 36; i++) {
       const x = (rand() - 0.5) * 320,
         z = rand() * 380 - 260
       const y = layer === 0 ? -11 + rand() * 6 : 47 + rand() * 24
-      if (layer && Math.abs(x) < 42 && z < 32 && z > -189) continue
+      if (layer && Math.abs(x) < 111 && z < 74 && z > -222) continue
       const w = 7 + rand() * 19
       for (let j = 0; j < 6; j++) {
         const size = w * (0.18 + rand() * 0.35)
@@ -418,12 +657,118 @@ export function createWorld(scene, islands) {
         )
       }
     }
-    clouds.push(bake(cloudMat))
+    const material = cloudMat.clone()
+    if (!layer) {
+      material.transparent = true
+      material.opacity = 0.29
+      material.depthWrite = false
+      material.side = THREE.FrontSide
+    }
+    clouds.push(bake(material))
   }
-  return function updateWorld(t) {
+  const tint = new THREE.Color()
+  function grade(color, day, warm, dark) {
+    return color
+      .setHex(day)
+      .lerp(tint.setHex(warm), daylight.warmth.value)
+      .lerp(tint.setHex(dark), daylight.night.value)
+  }
+  function updateWorld(t, eye, p, hour = 12) {
+    const night = (daylight.night.value = THREE.MathUtils.smoothstep(hour, 18.32, 20.18))
+    const warm = (daylight.warmth.value =
+      (1 - THREE.MathUtils.smoothstep(hour, 6, 9.6)) * 0.71 +
+      THREE.MathUtils.smoothstep(hour, 15, 18.44))
+    daylight.time.value = t
+    daylight.drift.value.set(.0047*t, .0013*t)
+    solarOffset(hour, daylight.sunDir.value).normalize()
+    grade(daylight.horizon.value, 0xe4f7ec, 0xffbd83, 0x514677)
+    grade(daylight.zenith.value, 0x428fce, 0x63599a, 0x0b1c47)
+    grade(daylight.glow.value, 0xffedb6, 0xff8038, 0x4875b6)
+    grade(grass.emissive, 0x435820, 0x573817, 0x152333)
+    grade(clouds[0].material.color, 0xd0eceb, 0xffc498, 0x534f7f)
+    grade(clouds[1].material.color, 0xfffcef, 0xffbaa1, 0x534b78)
+    if (key) {
+      grade(key.color, 0xfff1cf, 0xffaa69, 0xa0ceff)
+      key.intensity = THREE.MathUtils.lerp(2.08 - 0.18 * warm, 0.93, night)
+    }
+    if (fill) {
+      grade(fill.color, 0xfffbef, 0xffd2c1, 0xb3c2ff)
+      grade(fill.groundColor, 0xa8bfd1, 0xad94b8, 0x8378bb)
+      fill.intensity = THREE.MathUtils.lerp(1.8, 1.03, night)
+    }
+    if (scene.fog) {
+      grade(scene.fog.color, 0xb8ddec, 0xf6ad94, 0x474c77)
+      const under = eye.y < -15
+      if (under) grade(scene.fog.color, 0x087982, 0x176576, 0x0a354f)
+      scene.fog.near = under ? 1 : 30
+      scene.fog.far = under ? 47 : 223 - night * 29
+    }
+    chips.count = 0
+    for (const { id, x:X, z:Z, y, felled } of trees) {
+      const {tree,side,cut,started} = trunks[id]
+      if (felled) {
+        const age = Math.max(0,t-started)
+        tree.visible = age < 1.48
+        if (!tree.visible) continue
+        // Pivot away from the walking lane, bounce, then disappear over the rim.
+        const u = Math.min(1,age/.93)
+        const bounce = Math.max(0,age-.93)
+        tree.rotation.z = -side*(1.38*u*u - .16*sin(16*bounce)*Math.exp(-6*bounce))
+        tree.position.x = X + side*7*bounce*bounce
+        tree.position.y = y+cut - 5*bounce*bounce
+        tree.scale.setScalar(1-THREE.MathUtils.smoothstep(age,1.16,1.48))
+        for(let k=0;k<12;k++){
+          const a = k*2.4+id, reach = age*(1.45+.37*(k%4))
+          const height = cut + age*(1.6+.51*(k%5))-5.2*age*age
+          if(height<0)continue
+          chip.position.set(X+reach*cos(a),y+height,Z+reach*sin(a))
+          chip.rotation.set(a+age*8,age*7,a)
+          chip.scale.set(.092,.025,.043)
+          chip.updateMatrix()
+          chips.setMatrixAt(chips.count++,chip.matrix)
+        }
+        continue
+      }
+      const dx = eye.x - p.x,
+        dz = eye.z - p.z
+      const u = THREE.MathUtils.clamp(
+        ((X - p.x) * dx + (Z - p.z) * dz) / (dx * dx + dz * dz + 0.0001),
+        0,
+        1,
+      )
+      tree.visible = eye.y < y || p.y > y + 8 || u < .05 ||
+        Math.hypot(p.x + u * dx - X, p.z + u * dz - Z) > 1.75
+    }
+    chips.visible = chips.count > 0
+    if(chips.visible) chips.instanceMatrix.needsUpdate = true
     wind.value = t
     clouds.forEach((mesh, i) => {
+      mesh.visible = !i || eye.y < 47
       mesh.position.x = sin(t * 0.026 + i) * 7
     })
   }
+  updateWorld.outcrops = outcrops
+  updateWorld.trees = trees
+  scene.userData.pines = trees
+  updateWorld.fell = (id) => {
+    if (!Number.isInteger(id) || !trees[id] || trees[id].felled) return false
+    trees[id].felled = true
+    trunks[id].started = daylight.time.value
+    trunks[id].tree.visible = true
+    return true
+  }
+  updateWorld.restoreTrees = (ids = []) => {
+    const cutIds = new Set(ids)
+    chips.visible = false
+    for (const info of trees) {
+      const trunk = trunks[info.id]
+      trunk.started = -Infinity
+      info.felled = cutIds.has(info.id)
+      trunk.tree.visible = !info.felled
+      trunk.tree.rotation.z = 0
+      trunk.tree.position.set(info.x, info.y + trunk.cut, info.z)
+      trunk.tree.scale.setScalar(1)
+    }
+  }
+  return updateWorld
 }

@@ -1,4 +1,3 @@
-node_modules/
 
 # Local builds and screenshots
 /Mungil.html
@@ -17,3 +16,10 @@ node_modules/
 *.jpg
 *.jpeg
 *.heic
+
+/v1-preserved/
+/v2-captures/
+/Mungil-Preview.html
+
+/Mungil-Music.html
+/node_modules

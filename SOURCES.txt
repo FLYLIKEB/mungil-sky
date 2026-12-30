@@ -1,3 +1,6 @@
+현재 실행 파일은 Mungil-Tea.html입니다. 배경음은 프로젝트에 포함된 Morning_Tea_and_Iron.mp3입니다. 개인 보관용입니다.
+
+첫 버전 기록
 문길 · 백합의 하늘
 
 Mungil.html 하나를 WebGL 2 지원 브라우저로 열면 됩니다. 실행에 네트워크나 패키지 설치가 필요하지 않습니다.
@@ -25,3 +28,49 @@ ESLint 9.39.4 — MIT, https://github.com/eslint/eslint
 
 소스 재빌드는 npm ci 후 npm run build를 실행합니다.
 npm run verify는 Chrome과 ~/.codex/tools/preview_server.py가 있는 로컬 환경용입니다.
+
+두 번째 여정 · 2인 동행과 다실
+Mungil-Tea.html을 Chrome에서 열면 된다. Mungil-Preview.html은 같은 게임의 시연본이다.
+첫판 Mungil.html과 당시 화면은 원본 위치와 v1-preserved에 보존했다.
+저장 데이터는 브라우저의 로컬 저장소를 쓴다. 파일 이름, 위치, 브라우저나 프로필이 달라지면 이어가기가 보이지 않을 수 있다.
+
+WASD·방향키로 걷고 마우스나 터치 드래그로 둘러본다. 한 번 점프한 뒤 또는 절벽을 넘어 Space로 백합을 펼친다.
+Q로 행선지, F로 안내, R로 섬 복귀, T로 시간, C로 옷장, B로 기록을 연다. 터치는 조이스틱과 화면 버튼을 쓴다.
+야생동물의 붉은 공격 예고에 K로 피하거나 근거리 금빛 순간 J로 받아친다. 평소 J는 베기, L은 강공이다.
+들샘 근처에서 E로 찻잎·물, 화로에서 E로 차를 고른다. 1~6은 육대다류, 7은 말차다.
+감상 모드에서는 선택한 뒤 내려놓고 지켜봐도 된다. 직접 우리기로 바꾸려면 차 선택 화면에서 A를 누른다.
+직접 우리기에서는 E로 물 붓기·개완 기울이기·잔 들기·마시기를 진행한다. 말차는 다완 위를 좌우로 쓸거나 E로 격불한다.
+게임 속 시간·향과 능력 효과는 연출이다. 세 봉인을 푼 뒤 여행을 계속해 마지막 화로에서 다실을 고치고 손님에게 차를 낸다.
+손님 앞에서 E로 말을 걸고 대화 중에는 좌우 키나 드래그로 돌아본다. 한 잔 더 낸 뒤 다시 들러 보자.
+
+동행 메뉴에서 2인 시작 또는 좌우 분할을 고른다. 지우는 8·4·5·6으로 이동, 0으로 점프·활공, 7로 채집, 9로 공격한다.
+/ 로 입력창을 열고 ‘문길 앞으로 0.3초, 지우 오른쪽 0.5초, 지우 점프, 지우 활공’처럼 쓴다.
+명령은 지정된 어휘를 순서대로 해석한다. 마이크 수집, 화자 판별, 네트워크 멀티플레이 기능은 없다.
+같은 컴퓨터에서 가방·진행을 공유하고 문길이 행선지·차·대화를 주도한다. 접속이나 추가 설치가 필요 없다.
+
+자체 제작한 절차적 3D 인물·다구·수면·그림자·풍경 및 Web Audio 환경음과 효과음이다.
+현지 설치된 macOS 한국어 합성 음성 Grandpa와 Yuna로 창작 대화를 읽어 AAC로 변환해 voices.json에 넣었다.
+성우 녹음이나 실존 인물의 목소리가 아니다. 해당 음성이 이미 설치된 Mac에서만 node voices.mjs로 다시 생성한다.
+선립 티버스 로컬 소스의 차 선택과 자동 진행 방식을 참고했다. 프로젝트 파일과 외부 서비스의 연결은 없다.
+오프라인 검증은 npm run verify, node timing-check.cjs Mungil-Tea.html 1700, node party-check.cjs Mungil-Tea.html,
+node hall-check.cjs Mungil-Tea.html final, node sky-check.cjs Mungil-Tea.html 순으로 진행한다.
+hall-check는 격자벽과 손님을 반복 검증하기 위해 완료한 긴 평상 저장 데이터를 별도 브라우저에 준비한다.
+
+추가 조작과 표현
+분할 시 왼쪽은 문길, 오른쪽은 지우다. 각 화면의 드래그와 휠이 개별 카메라를 조절한다.
+평지에서 서로 가까이 서면 H 껴안기와 V 뽀뽀 버튼이 보인다. 전투와 비행 중에는 사용할 수 없다.
+두 사람이 함께 날 때 백합 사이를 벌리고, 착지하면 다시 가까이 모인다. node pair-check.cjs Mungil-Tea.html 로 확인한다.
+센리큐 곁에서 J를 누르면 그가 말을 건다. 칼을 거둔 뒤 다시 차를 내면 화해한다. 이야기와 대사는 창작이다.
+
+Three.js r187 기본 패키지와 부속 모듈은 동일한 MIT 라이선스로 사용했다.
+https://github.com/mrdoob/three.js/blob/r187/examples/jsm/environments/RoomEnvironment.js
+RoomEnvironment와 PMREMGenerator로 유약 재질의 반사광을 한 번 굽는다. 부동소수점 버퍼를 지원하지 않는 환경에서는 생략된다.
+https://github.com/mrdoob/three.js/blob/r187/examples/jsm/objects/Sky.js
+https://github.com/mrdoob/three.js/blob/r187/examples/jsm/objects/Water.js
+하늘과 바다의 산란·반사를 참고해 이 게임의 원경, 물결과 구름을 위한 셰이더를 작성했다.
+https://github.com/mrdoob/three.js/blob/r187/examples/jsm/postprocessing/UnrealBloomPass.js
+다중 패스 블룸은 두 화면을 동시에 그리는 비용을 고려해 적용하지 않았다.
+
+두 번째 여정의 상세 조작·검증 환경·참고 자료는 로컬 기록 V2-REPORT.txt와 NPC-REFERENCES.txt에 기록했다.
+무차우 이야기의 원문과 추가 각색은 구분한다. 사용자 프로젝트 data/generated/events.json의 대사와
+Notion 04. 메인 스토리와 센리큐 미스터리를 참고했다. 지우는 두 번째 플레이어, 연이는 이야기 속 누이다.

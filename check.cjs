@@ -14,10 +14,10 @@ const { chromium } = require('playwright')
         console.log(m.text())
       }
     })
-    await page.goto(process.argv[2] + '/Mungil.html')
+    await page.goto(process.argv[2] + '/Mungil-Tea.html')
     await page.waitForFunction(() => window.gameState, null, { timeout: 10000 })
     const snap = async (name) => {
-      await page.screenshot({ path: name + '.png' })
+      await page.screenshot({ path: 'v2-captures/' + name + '.png' })
       console.log(name, await page.evaluate(() => gameState))
     }
     await snap('face')
@@ -61,6 +61,7 @@ const { chromium } = require('playwright')
     await page.waitForTimeout(420)
     await snap('finish')
     await page.click('#retry')
+    await page.click('#replaceSave')
     await wait(() => gameState.stage === 0)
     console.log(
       'fps',
@@ -71,7 +72,7 @@ const { chromium } = require('playwright')
       }),
     )
     await page.context().setOffline(true)
-    await page.goto(require('node:url').pathToFileURL(process.cwd() + '/Mungil.html').href)
+    await page.goto(require('node:url').pathToFileURL(process.cwd() + '/Mungil-Tea.html').href)
     await wait(() => gameState.mode === 'intro')
     await page.setViewportSize({ width: 390, height: 844 })
     await snap('mobile')
