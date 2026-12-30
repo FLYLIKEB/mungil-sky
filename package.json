@@ -1,0 +1,21 @@
+{
+  "name": "mungil-sky",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node --test flight.test.js",
+    "lint": "eslint --no-config-lookup --rule 'no-unused-vars:[error,{\"args\":\"none\"}]' --rule 'no-unreachable:error' --rule 'no-dupe-keys:error' *.js *.cjs",
+    "typecheck": "tsc --allowJs --checkJs --noEmit --target ES2022 --moduleResolution bundler --module esnext --skipLibCheck main.js",
+    "verify": "npm run lint && npm run typecheck && npm test && bash verify.sh"
+  },
+  "devDependencies": {
+    "three": "0.187.0",
+    "esbuild": "0.27.7",
+    "playwright": "1.66.0",
+    "eslint": "9.39.4",
+    "typescript": "5.9.3",
+    "@types/three": "0.187.0"
+  }
+}

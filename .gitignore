@@ -1,0 +1,19 @@
+node_modules/
+
+# Local builds and screenshots
+/Mungil.html
+/*.png
+/dist/
+/coverage/
+/.cache/
+.DS_Store
+
+# Local credentials and private reference photos
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.jpg
+*.jpeg
+*.heic

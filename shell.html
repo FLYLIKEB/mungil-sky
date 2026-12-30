@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <link rel="icon" href="data:," />
+    <title>문길 · 백합의 하늘</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: none;
+      }
+      body {
+        margin: 0;
+        background: #8dcfdf;
+        color: #fffdf0;
+        font:
+          500 15px system-ui,
+          sans-serif;
+        overflow: hidden;
+      }
+      canvas,
+      section,
+      #shade {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      section,
+      #shade {
+        pointer-events: none;
+      }
+      button {
+        pointer-events: auto;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+        border: 1px solid #fff8;
+        border-radius: 60px;
+        padding: 12px 21px;
+        background: #102f37ac;
+        backdrop-filter: blur(10px);
+      }
+      button:hover {
+        background: #28535c;
+      }
+      button:active {
+        transform: scale(0.96);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #shade {
+        background:
+          linear-gradient(90deg, #062932b5, transparent 60%), linear-gradient(transparent 75%, #0e353b4a);
+      }
+      #intro,
+      #end {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        padding: 9vw;
+        text-shadow: 0 2px 15px #15313247;
+      }
+      small {
+        font-size: 12px;
+        letter-spacing: 0.32em;
+        color: #ffebaf;
+      }
+      h1,
+      h2 {
+        font-family: 'Nanum Myeongjo', 'AppleMyungjo', serif;
+        font-weight: 500;
+        line-height: 1.18;
+        margin: 24px 0;
+        letter-spacing: -0.05em;
+      }
+      h1 {
+        font-size: clamp(54px, 6.7vw, 118px);
+      }
+      h2 {
+        font-size: clamp(34px, 5vw, 80px);
+      }
+      p {
+        line-height: 1.8;
+        margin: 0 0 30px;
+      }
+      .gold {
+        background: #fff1c9;
+        color: #153637;
+        font-weight: 700;
+        padding: 15px 32px;
+        border: 0;
+      }
+      .gold:hover {
+        background: white;
+      }
+      .hint {
+        margin-top: 18px;
+        font-size: 13px;
+        opacity: 0.86;
+      }
+      #hud {
+        text-shadow: 0 2px 5px #00282b99;
+      }
+      #mission,
+      #menu,
+      #keys,
+      #act,
+      #stick,
+      #toast,
+      #marker {
+        position: absolute;
+      }
+      #mission {
+        top: 5%;
+        left: 4%;
+        background: linear-gradient(90deg, #102f37ab, transparent);
+        padding: 12px 45px 12px 18px;
+        border-left: 2px solid #ffe4a2;
+      }
+      #objective {
+        font-size: 19px;
+        margin-top: 6px;
+      }
+      #menu {
+        right: 3%;
+        top: 5%;
+      }
+      #menu button {
+        padding: 10px 14px;
+      }
+      #keys {
+        bottom: 5%;
+        left: 4%;
+        line-height: 1.9;
+        font-size: 14px;
+        padding: 10px 16px;
+        border-radius: 15px;
+        background: #0c2b365e;
+      }
+      #act {
+        bottom: 5%;
+        right: 4%;
+        display: flex;
+        gap: 8px;
+      }
+      #toast {
+        left: 50%;
+        top: 73%;
+        transform: translateX(-50%);
+        white-space: nowrap;
+        font-size: 20px;
+      }
+      #marker {
+        transform: translate(-50%, -100%);
+        white-space: nowrap;
+        text-align: center;
+        font-size: 13px;
+        font-weight: bold;
+      }
+      #marker:after {
+        content: '◈';
+        display: block;
+        color: #ffe393;
+        font-size: 29px;
+      }
+      #stick {
+        display: none;
+        pointer-events: auto;
+        bottom: 6%;
+        left: 6%;
+        width: 116px;
+        height: 116px;
+        border-radius: 50%;
+        border: 1px solid #fffb;
+        background: #0d313a45;
+      }
+      #knob {
+        position: absolute;
+        left: 33px;
+        top: 33px;
+        border-radius: 50%;
+        width: 48px;
+        height: 48px;
+        background: #fff9;
+      }
+      #end {
+        background: #072a339c;
+        align-items: center;
+        text-align: center;
+      }
+      @media (pointer: coarse), (max-width: 760px) {
+        #stick {
+          display: block;
+        }
+        #keys {
+          display: none;
+        }
+        #act {
+          flex-direction: column;
+        }
+        button,
+        .gold {
+          padding: 12px 18px;
+        }
+        #objective {
+          font-size: 15px;
+        }
+        #mission {
+          padding: 8px 15px;
+        }
+        #menu button {
+          font-size: 12px;
+        }
+        small {
+          font-size: 10px;
+        }
+      }
+      @media (max-aspect-ratio: 4/5) {
+        #intro {
+          justify-content: flex-end;
+          padding: 0 7% 8vh;
+        }
+        #shade {
+          background: linear-gradient(transparent 28%, #092d39cd);
+        }
+        h1 {
+          font-size: 46px;
+          margin: 14px 0;
+        }
+        h1 br {
+          display: none;
+        }
+        p {
+          font-size: 14px;
+          margin-bottom: 18px;
+        }
+        #toast {
+          font-size: 16px;
+          top: 68%;
+        }
+      }
+      @media (max-height: 540px) {
+        h1 {
+          font-size: 44px;
+          margin: 10px 0;
+        }
+        p {
+          font-size: 13px;
+          margin-bottom: 12px;
+        }
+        .hint {
+          margin-top: 10px;
+        }
+        #keys {
+          font-size: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas></canvas>
+    <div id="shade"></div>
+    <section id="intro">
+      <small>문 길　 ⟡　하 늘 섬 기 행</small>
+      <h1>
+        백합의<br />
+        하늘
+      </h1>
+      <p>절벽 끝에서 백합을 펼쳐<br />세 섬의 금빛 꽃을 찾아보세요.</p>
+      <button class="gold" id="start">여정 시작　→</button>
+      <div class="hint">드래그로 문길을 돌려 보세요</div>
+    </section>
+    <section id="hud" hidden>
+      <div id="mission">
+        <small id="count"></small>
+        <div id="objective"></div>
+      </div>
+      <div id="menu"><button id="back">섬 복귀</button> <button id="home">처음</button></div>
+      <div id="marker"></div>
+      <div id="toast"></div>
+      <div id="keys">
+        WASD 이동　·　드래그 시점　·　휠 확대　·　R 복귀<br />Space 점프 / 백합 펼치기　·　F 길 안내 비행
+      </div>
+      <div id="stick"><div id="knob"></div></div>
+      <div id="act"><button id="guide"></button><button class="gold" id="jump"></button></div>
+    </section>
+    <section id="end" hidden>
+      <small>바 람 의 봉 인　 3 / 3</small>
+      <h2>하늘길이 열렸습니다</h2>
+      <p id="result"></p>
+      <button class="gold" id="retry">다시 날기　↻</button>
+    </section>
+    <!--game-->
+  </body>
+</html>
