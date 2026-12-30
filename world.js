@@ -1,4 +1,6 @@
-import { gap } from './terrain.js'
+import { clearCrowns } from './grove.js'
+import { places } from './journey.js'
+import { gap, routes } from './terrain.js'
 import * as THREE from 'three'
 
 // One orbit drives the visible sun, glitter path and the hero's shadow.
@@ -53,6 +55,7 @@ export function createWorld(scene, islands) {
     glow: { value: new THREE.Color() },
     night: { value: 0 },
     warmth: { value: 0 },
+    midsummer: { value: 0 },
     time: { value: 0 },
     vapour: { value: cloudDensity() },
     drift: { value: new THREE.Vector2() },
@@ -67,23 +70,24 @@ export function createWorld(scene, islands) {
       void main(){ray=position; gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);gl_Position.z=gl_Position.w;}`,
       fragmentShader: `varying vec3 ray;
       uniform vec3 sunDir,horizon,zenith,glow;
-      uniform float night,warmth,time;
+      uniform float night,warmth,time,midsummer;
       uniform sampler2D vapour;
       uniform vec2 drift;
       void main(){
         vec3 d=normalize(ray);
-        vec3 c=mix(horizon,zenith,smoothstep(-.045,.54,d.y));
+        vec3 c=mix(horizon,zenith,smoothstep(-.045,.54-.105*midsummer,d.y));
         c=mix(c,zenith*.50,smoothstep(.46,1.,d.y));
         float s=distance(d,sunDir);
-        c+=glow*(.53*exp(-s*4.)+.31*exp(-s*16.));
+        // Clear air keeps the aureole close to the sun, instead of whitening the sky.
+        c+=glow*(.53*exp(-s*(4.+2.4*midsummer))+(.31+.32*midsummer)*exp(-s*16.));
         c+=vec3(.31,.092,.041)*warmth*(1.-.84*night)*exp(-abs(d.y-.052)*9.);
         // Project wisps onto a high cloud layer. Only rays above the horizon
         // receive this light, preserving the silhouettes of near objects.
         vec2 uv=(cameraPosition.xz+d.xz*(135.-cameraPosition.y)/max(.10,d.y+.085))*.0031-drift;
         float density=texture2D(vapour,uv).r*.75+texture2D(vapour,uv*2.75+drift*.6).r*.25;
-        float veil=smoothstep(.48,.69,density)*smoothstep(.015,.24,d.y);
+        float veil=smoothstep(.48+.056*midsummer,.69,density)*smoothstep(.015,.24,d.y);
         vec3 cloud=mix(horizon,zenith,.18)+glow*(.12+.33*exp(-4.*s))*(1.-veil);
-        c=mix(c,cloud,veil*.69);
+        c=mix(c,cloud,veil*(.69+.13*midsummer));
         vec3 lateral=normalize(vec3(-sunDir.z,0.,sunDir.x));
         vec2 delta=vec2(dot(d,lateral),dot(d,cross(lateral,sunDir)));
         vec2 radial=delta/max(.015,length(delta));
@@ -161,6 +165,7 @@ export function createWorld(scene, islands) {
     shader.uniforms.vapour = daylight.vapour
     shader.uniforms.drift = daylight.drift
     shader.uniforms.sunDir = daylight.sunDir
+    shader.uniforms.midsummer = daylight.midsummer
     shader.vertexShader = `
       uniform vec2 drift;
       uniform vec3 sunDir;
@@ -172,9 +177,10 @@ export function createWorld(scene, islands) {
     `)
     shader.fragmentShader = `
       uniform sampler2D vapour;
+      uniform float midsummer;
       varying vec2 cloudProjection;
     ` + shader.fragmentShader.replace('#include <opaque_fragment>', `
-      float shade=smoothstep(.41,.65,texture2D(vapour,cloudProjection).r);
+      float shade=smoothstep(.41+.085*midsummer,.65,texture2D(vapour,cloudProjection).r);
       outgoingLight*=mix(vec3(1.09,1.065,1.02),vec3(.78,.84,.93),shade);
       #include <opaque_fragment>
     `)
@@ -267,6 +273,28 @@ export function createWorld(scene, islands) {
       )
     }
   }
+  // Keep the saved trunk centres, saw cuts and original crown shadows. Fine
+  // shoots share the falling mesh. Root flares stay with the player’s stump.
+  function oldPine(x,y,z,s,side,i) {
+    const before = seed
+    const at = (a,b,c) => [x+side*a*s,y+b*s,z+c*s]
+    for (const [a,b,c] of [[-.73,1.56,.11],[1.67,1.97,.12],[.09,2.25,-.52],[.94,2.9,.1]]) {
+      const sideBranch = a < .5 ? -1 : 1
+      const elbow = at(a+sideBranch*.37,b-.15,c+.1)
+      pole(at(a-sideBranch*.3,b-.22,c),elbow,.048*s,.029*s,0x5e4535,5)
+      for(let j=0;j<3;j++){
+        const angle = j*2.13+i*.58+side
+        const dx = a+sideBranch*(.57+.28*cos(angle)), dz=c+.57*sin(angle)
+        const h=b+.13+rand()*.23
+        pole(elbow,at(dx,h,dz),.03*s,.009*s,0x76503b,4)
+        const w=(.29+.22*rand())*s
+        mound(...at(dx,h,dz),w,w*.41,w*.79,i===5?0x416e69:0x3a7649,6,.49,0x244c3d)
+        mound(...at(dx,h+.08,dz),w*.82,w*.28,w*.71,
+          i===5?0xcedfe0:pick([0x74a74d,0x59944f,0x8ab656]),6,.42)
+      }
+    }
+    seed=before
+  }
   function rock(x, y, z, r) {
     const n = 13
     let prev = loop(x, y, z, r, r, n)
@@ -306,23 +334,41 @@ export function createWorld(scene, islands) {
     }
   }
   const wind = { value: 0 }
+  const steps = [new THREE.Vector3(), new THREE.Vector3()]
+  const feet = {value:steps}
   const grass = land.clone()
   grass.emissive.setHex(0x486021)
   grass.onBeforeCompile = (shader) => {
     mottledLight(shader)
     shader.uniforms.uWind = wind
+    shader.uniforms.stepping = feet
     shader.vertexShader =
-      'uniform float uWind; attribute float tip;\n' +
+      'uniform float uWind; uniform vec3 stepping[2]; attribute float tip;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
       float breeze=sin(position.x*1.2+position.z*.59-uWind*2.7);
       transformed.x+=tip*(.24+.26*breeze+.11*sin(position.z*3.2-uWind*4.2));
-      transformed.y-=tip*.065*abs(breeze);`,
+      transformed.y-=tip*.065*abs(breeze);
+      float gust=sin(dot(position.xz,vec2(.32,.17))-uWind*1.6);
+      transformed.xz+=vec2(1.,.41)*tip*gust*.21;
+      for(int i=0;i<2;i++) {
+        vec3 delta=position-stepping[i];
+        float bend=1.-smoothstep(.03,.54,dot(delta,delta));
+        transformed.xz+=delta.xz*tip*bend*2.;
+        transformed.y-=tip*bend*.67;
+      }`,
       )
   }
-  function blades({ x, y, z, r }) {
+  function blades(island, i) {
+    const {x,y,z,r} = island
+    const {fire,spring} = places[i]
+    const road = routes(island).flat().filter(q=>Math.hypot(q.x-x,q.z-z)<r+2)
+    const clear = (X,Z) => Math.hypot(fire.x-X,fire.z-Z)<1.56 ||
+      Math.hypot(spring.x-X,spring.z-Z)<1.12 ||
+      outcrops[i].some(q=>(q.x-X)**2+(q.z-Z)**2<(q.r+.1)**2) ||
+      road.some(q=>(q.x-X)**2+(q.z-Z)**2<1.08)
     const tips = []
     for (let i = 0; i < r * r * 16; i++) {
       const a = tau * rand(),
@@ -330,6 +376,7 @@ export function createWorld(scene, islands) {
       const X = x + d * cos(a),
         Z = z + d * sin(a)
       if (y === 32 && Math.abs(X - x) < 3.4 && Z < z - 4.4 && Z > z - 10.6) continue
+      const bare = clear(X,Z)
       const wave = sin(X * 0.98 + cos(Z * 1.2)) + cos(Z * 1.24 + sin(X))
       const h = (0.16 + 0.13 * rand() + wave * 0.045) * (d < r * 0.39 ? 0.44 : 1)
       for (let j = 0; j < 3; j++) {
@@ -339,6 +386,7 @@ export function createWorld(scene, islands) {
         const xx = X + rand() * 0.22,
           zz = Z + rand() * 0.22,
           height = h * (0.7 + 0.5 * rand())
+        if (bare) { rand(); continue }
         tri(
           [xx + dx, y, zz + dz],
           [xx - dx, y, zz - dz],
@@ -506,6 +554,14 @@ export function createWorld(scene, islands) {
       connect(rim,next,[color])
       rim = next
     }
+    for(let j=0;j<6;j++) {
+      const a = j*2.4+x, reach = radius*(1.6+.6*rand())
+      pole([x,y+cut*.48,z], [x+reach*cos(a),y+.06,z+reach*sin(a)],
+        radius*.58,radius*.27,0x634737,5)
+      pole([x+reach*cos(a),y+.06,z+reach*sin(a)],
+        [x+reach*1.39*cos(a+.2),y-.025,z+reach*1.39*sin(a+.2)],
+        radius*.275,.014,0x75513c,4)
+    }
     seed = savedSeed
   }
   // One transient draw for flying wood chips, even if two players chop at once.
@@ -538,6 +594,7 @@ export function createWorld(scene, islands) {
       positions = []; rgb = []
       terrain = -1
       pine(X, y, Z, scale, side, .27)
+      oldPine(X, y, Z, scale, side, i)
       terrain = i
       const tree = bake(land)
       tree.geometry.translate(-X,-y-cut,-Z)
@@ -565,7 +622,7 @@ export function createWorld(scene, islands) {
     const mesh = bake(land)
     mesh.receiveShadow = mesh.castShadow = true
     terrain = -1
-    blades(island)
+    blades(island,i)
   })
   for (let i = 0; i < 34; i++) {
     const x = (i % 2 ? 1 : -1) * (32 + rand() * 98),
@@ -674,34 +731,44 @@ export function createWorld(scene, islands) {
       .lerp(tint.setHex(dark), daylight.night.value)
   }
   function updateWorld(t, eye, p, hour = 12) {
+    if (scene.userData.groves) clearCrowns(scene.userData.groves,eye,p)
     const night = (daylight.night.value = THREE.MathUtils.smoothstep(hour, 18.32, 20.18))
     const warm = (daylight.warmth.value =
       (1 - THREE.MathUtils.smoothstep(hour, 6, 9.6)) * 0.71 +
       THREE.MathUtils.smoothstep(hour, 15, 18.44))
+    // Keep the original low-sun palette and the full dusk transition.
+    const noon = daylight.midsummer.value = THREE.MathUtils.smoothstep(hour, 8, 11.3) *
+      (1 - THREE.MathUtils.smoothstep(hour, 14.5, 17.8))
     daylight.time.value = t
     daylight.drift.value.set(.0047*t, .0013*t)
     solarOffset(hour, daylight.sunDir.value).normalize()
     grade(daylight.horizon.value, 0xe4f7ec, 0xffbd83, 0x514677)
     grade(daylight.zenith.value, 0x428fce, 0x63599a, 0x0b1c47)
     grade(daylight.glow.value, 0xffedb6, 0xff8038, 0x4875b6)
-    grade(grass.emissive, 0x435820, 0x573817, 0x152333)
+    grade(grass.emissive, 0x435820, 0x573817, 0x152333).lerp(tint.setHex(0x394d19), noon)
     grade(clouds[0].material.color, 0xd0eceb, 0xffc498, 0x534f7f)
     grade(clouds[1].material.color, 0xfffcef, 0xffbaa1, 0x534b78)
+    daylight.horizon.value.lerp(tint.setHex(0xc5ecfa), noon)
+    daylight.zenith.value.lerp(tint.setHex(0x177dcc), noon)
+    daylight.glow.value.lerp(tint.setHex(0xfff4cd), noon)
+    // Shift illumination from the sky to the sun while keeping the total
+    // irradiance of an upward-facing surface nearly constant at noon.
     if (key) {
-      grade(key.color, 0xfff1cf, 0xffaa69, 0xa0ceff)
-      key.intensity = THREE.MathUtils.lerp(2.08 - 0.18 * warm, 0.93, night)
+      grade(key.color, 0xfff1cf, 0xffaa69, 0xa0ceff).lerp(tint.setHex(0xfff6df), noon)
+      key.shadow.radius = 1 - .28 * noon
+      key.intensity = THREE.MathUtils.lerp(2.08 - 0.18 * warm + .62 * noon, 0.93, night)
     }
     if (fill) {
-      grade(fill.color, 0xfffbef, 0xffd2c1, 0xb3c2ff)
+      grade(fill.color, 0xfffbef, 0xffd2c1, 0xb3c2ff).lerp(tint.setHex(0xe2f3ff), noon)
       grade(fill.groundColor, 0xa8bfd1, 0xad94b8, 0x8378bb)
-      fill.intensity = THREE.MathUtils.lerp(1.8, 1.03, night)
+      fill.intensity = THREE.MathUtils.lerp(1.8 - .39 * noon, 1.03, night)
     }
     if (scene.fog) {
       grade(scene.fog.color, 0xb8ddec, 0xf6ad94, 0x474c77)
       const under = eye.y < -15
       if (under) grade(scene.fog.color, 0x087982, 0x176576, 0x0a354f)
-      scene.fog.near = under ? 1 : 30
-      scene.fog.far = under ? 47 : 223 - night * 29
+      scene.fog.near = under ? 1 : 30 + 9 * noon
+      scene.fog.far = under ? 47 : 223 - night * 29 + 26 * noon
     }
     chips.count = 0
     for (const { id, x:X, z:Z, y, felled } of trees) {
@@ -729,6 +796,8 @@ export function createWorld(scene, islands) {
         }
         continue
       }
+      // Small flex at the saw hinge. Both players see the same gust.
+      tree.rotation.z = .009*sin(.91*t+.27*X+.12*Z)+.003*sin(2.1*t+id)
       const dx = eye.x - p.x,
         dz = eye.z - p.z
       const u = THREE.MathUtils.clamp(
@@ -746,6 +815,11 @@ export function createWorld(scene, islands) {
       mesh.visible = !i || eye.y < 47
       mesh.position.x = sin(t * 0.026 + i) * 7
     })
+  }
+  updateWorld.footsteps = (p,q) => {
+    steps[0].set(p.x,p.y,p.z)
+    if (q) steps[1].set(q.x,q.y,q.z)
+    else steps[1].set(0,-100,0)
   }
   updateWorld.outcrops = outcrops
   updateWorld.trees = trees

@@ -122,3 +122,35 @@ test('the peaceful resident cannot duplicate a departing animal',()=>{
   for(let n=0;n<35;n++) tick(p,j,.05)
   assert.equal(peacefulSpecies(0,f),'늑대')
 })
+
+import { waveSite } from './combat-space.js'
+import { places } from './journey.js'
+test('a new boar avoids the moved rock, both travellers, fox and a rotated wall',()=>{
+  const den=places[1].den, rock={...den,r:.65,height:1.24}
+  const people=[{...den,x:den.x+2},{...den,x:den.x-2}], fox={...den,z:den.z+2,island:1}
+  scenerySolids.push({...den,z:den.z-2,w:.4,d:.2,c:.8,s:.6,top:den.y+3,bottom:den.y-3})
+  try {
+    const site=waveSite({solids:()=>[rock]},1,den,'멧돼지',people,fox)
+    assert.ok(site)
+    for (const o of [rock,...people,fox]) assert.ok(Math.hypot(site.x-o.x,site.z-o.z)>1.36+(o.r|| (o===fox ? .68 : .29)))
+    assert.ok(Math.abs((site.x-den.x)*.8-(site.z-den.z+2)*.6)>1.76 || Math.abs((site.x-den.x)*.6+(site.z-den.z+2)*.8)>1.56)
+  } finally { scenerySolids.pop() }
+})
+test('defer a blocked wave, pause away and resume only once without a second reward',()=>{
+  const j=fresh(), f=j.foes[1], p={...places[1].den,ground:1,auto:true}
+  Object.assign(f,{hp:0,wait:.01})
+  const rock={...p,r:12,height:4}
+  let tries=0
+  const spawn=(i,den,type)=>{tries++;return waveSite({solids:()=>[rock]},i,den,type,[p],null)}
+  const step=()=>tick(p,j,.05,null,spawn)
+  step()
+  assert.equal(f.hp,0)
+  assert.equal(peacefulSpecies(1,f),'')
+  p.ground=-1
+  for(let i=0;i<80;i++) step()
+  assert.equal(tries,1)
+  p.ground=1
+  rock.r=.65
+  for(let i=0;i<50;i++) step()
+  assert.deepEqual([f.hp,f.wave,f.type,tries,j.kills,j.leaves],[7,1,'멧돼지',2,0,0])
+})

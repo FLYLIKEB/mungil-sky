@@ -37,6 +37,7 @@ export function createSunlight(scene, trees) {
   const uniforms = {
     leafCanopy: { value: canopy }, leafTile: { value: leaves }, leafSlope: { value: slope },
     leafTime: day.time, leafDusk: day.night, leafWarmth: day.warmth,
+    leafNoon: day.midsummer, leafCloud: day.vapour, leafDrift: day.drift,
   }
   // The existing meadow material is shared with distant props. Patch only
   // the flagged copies, preserving the cloud shadow and blade wind shaders.
@@ -67,22 +68,37 @@ export function createSunlight(scene, trees) {
           leafUV=vec3(leafPoint.xz-(leafPoint.y-30.)*leafSlope,${path ? 'onTrail' : '1.'});
         `)
         shader.fragmentShader = `
-          uniform sampler2D leafCanopy,leafTile;
-          uniform float leafTime,leafDusk,leafWarmth;
+          uniform sampler2D leafCanopy,leafTile,leafCloud;
+          uniform vec2 leafDrift,leafSlope;
+          uniform float leafTime,leafDusk,leafWarmth,leafNoon;
           varying vec3 leafUV;
         ` + shader.fragmentShader.replace('#include <opaque_fragment>', `
           vec2 qLeaf=leafUV.xy;
           float cover=texture2D(leafCanopy,(qLeaf+vec2(128.,198.))/256.).r * leafUV.z * (1.-leafDusk);
+          float summer=leafNoon*leafUV.z;
+          if (summer>.0) {
+            // Keep the moving cloud bands continuous across the road shoulders.
+            vec2 cloudPos=(qLeaf+leafSlope*105.)*.0031-leafDrift;
+            float cloud=smoothstep(.495,.65,texture2D(leafCloud,cloudPos).r);
+            outgoingLight+=summer*reflectedLight.directDiffuse*mix(vec3(.29,.25,.09),vec3(-.38,-.30,-.16),cloud);
+          }
           if (cover>.005) {
             float sway=sin(dot(qLeaf,vec2(1.2,.59))-leafTime*2.7);
+            float gustLeaf=sin(dot(qLeaf,vec2(.32,.17))-leafTime*1.6);
             vec2 breeze=vec2(.049*sway+.023*sin(leafTime*1.3+qLeaf.y),.025*sway);
+            breeze=mix(breeze,-vec2(1.,.41)*(.083*gustLeaf+.035*sway),summer);
             float layers=texture2D(leafTile,(qLeaf+breeze)*.19).r
                        + texture2D(leafTile,(qLeaf-.65*breeze)*.33).r*.6;
-            float glint=1.-smoothstep(.15,.69,layers);
+            float glint=1.-smoothstep(.15+.08*summer,.69-.09*summer,layers);
             vec3 tint=mix(vec3(.78,.82,.88),vec3(1.34,1.24,1.08),glint);
+            tint+=summer*mix(vec3(-.12,-.095,-.045),vec3(.16,.115,.04),glint);
             outgoingLight*=mix(vec3(1.),tint,cover);
             outgoingLight+=vec3(.12,.083,.035)*glint*cover*(1.-.38*leafWarmth);
           }
+          // A soft shoulder on snow, pale trails and flowers retains their hue.
+          float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+          float excess=max(0.,peak-.82);
+          outgoingLight*=1.-summer*excess*excess/((.18+excess)*max(.82,peak));
           #include <opaque_fragment>
         `)
       }

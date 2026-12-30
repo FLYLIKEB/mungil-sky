@@ -265,3 +265,25 @@ export function leaveField(p,f,dt,i,other) {
   moveBody(home,shape(f,f.type,f.exitYaw),
     {x:f.x+stride*sin(f.exitYaw),z:f.z+stride*cos(f.exitYaw)},solids,people)
 }
+
+// Idle animals can turn before the next combat step. Reserve the entire
+// turning circle, even while the guide is taking the player off the island.
+export function waveSite(space,i,den,type,people,fox) {
+  const [r,rear,front,h]=profiles[type]
+  const radius=r+max(-rear,front)+.04, home=islands[i]
+  const solids=space.solids(i)
+  for (let n=0;n<=64;n++) {
+    const ring=Math.ceil(n/16)*.9, angle=n*Math.PI/8
+    const x=den.x+ring*sin(angle),z=den.z+ring*cos(angle),y=height(home,x,z)
+    if (gap(home,x,z)>-radius) continue
+    if (solids.some(o=>hypot(o.x-x,o.z-z)<radius+o.r &&
+      y<height(home,o.x,o.z)+o.height && y+h>height(home,o.x,o.z))) continue
+    if (scenerySolids.some(o=>y<o.top && y+h>o.bottom &&
+      abs((x-o.x)*o.c-(z-o.z)*o.s)<o.w+radius &&
+      abs((x-o.x)*o.s+(z-o.z)*o.c)<o.d+radius)) continue
+    if (people.some(a=>a && hypot(a.x-x,a.z-z)<radius+profiles.player[0])) continue
+    if (fox?.island===i && hypot(fox.x-x,fox.z-z)<radius+profiles.fox[0]+profiles.fox[2]) continue
+    return {x,y,z}
+  }
+  return null
+}

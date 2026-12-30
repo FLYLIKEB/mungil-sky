@@ -265,7 +265,7 @@ export function updateExits(p, j, dt, partner = null) {
     leaveField(leader, f, dt, i, leader === p ? partner : p)
   }
 }
-export function tick(p, j, dt, partner = null) {
+export function tick(p, j, dt, partner = null, spawnWave = (_i, den, _type) => den) {
   for (const key of [
     'slash',
     'chain',
@@ -295,13 +295,13 @@ export function tick(p, j, dt, partner = null) {
     partner.ground >= 0 &&
     (partner.ground !== p.ground || distance(partner, j.foes[p.ground]) < distance(p, j.foes[p.ground]))
   ) {
-    const msg = enemyTurn(partner, j, dt, partner.dodge)
+    const msg = enemyTurn(partner, j, dt, partner.dodge, spawnWave)
     if (partner.ground === p.ground) return msg
-    return enemyTurn(p, j, dt, j.dodge) || msg
+    return enemyTurn(p, j, dt, j.dodge, spawnWave) || msg
   }
-  return enemyTurn(p, j, dt, j.dodge)
+  return enemyTurn(p, j, dt, j.dodge, spawnWave)
 }
-function enemyTurn(p, j, dt, dodge) {
+function enemyTurn(p, j, dt, dodge, spawnWave) {
   const f = j.foes[p.ground]
   if (!f) return ''
   f.hit = Math.max(0, f.hit - dt)
@@ -311,7 +311,12 @@ function enemyTurn(p, j, dt, dodge) {
   const next = (f.wave || 0) + 1,
     type = waves[p.ground][next]
   if (!f.hp && type && f.wait > 0 && (f.wait -= dt) <= 0) {
-    Object.assign(f, places[p.ground].den, {
+    const site = spawnWave(p.ground, places[p.ground].den, type)
+    if (!site) {
+      f.wait = 0.75
+      return ''
+    }
+    Object.assign(f, site, {
       exit: 0,
       wave: next,
       type,
@@ -337,7 +342,7 @@ function enemyTurn(p, j, dt, dodge) {
   if (d < animal.alert) f.active = true
   if (!f.active) return ''
   if (d > (f.type === '반달가슴곰' ? 4.6 : 7) || near(p, j) === 'fire') {
-    Object.assign(f, places[p.ground].den, { active: false, wind: 0, cool: 0.55 })
+    Object.assign(f, spawnWave(p.ground, places[p.ground].den, f.type), { active: false, wind: 0, cool: 0.55 })
     return ''
   }
   const expert = p.ground !== 0
@@ -372,8 +377,9 @@ function enemyTurn(p, j, dt, dodge) {
       j.hurt = 0.5
       if (j.hp <= 0) {
         j.hp = 6
+        const island = p.ground
         reset(p, p.stage, p.home)
-        Object.assign(f, places[p.home].den, { active: false, wind: 0 })
+        Object.assign(f, spawnWave(island, places[island].den, f.type), { active: false, wind: 0 })
         return '솔바람이 문길을 일으켰다 · 기력 회복'
       }
       return '피격 · 금빛이 번쩍일 때 받아치기'

@@ -1,5 +1,5 @@
 import { inspectSave } from './save-guard.js'
-import { combatStep, battleView } from './combat-space.js'
+import { combatStep, battleView, waveSite } from './combat-space.js'
 import { createSunlight } from './sunlight.js'
 import { addTerrain, gap as gapToCoast, height } from './terrain.js'
 import { createBond } from './bond.js'
@@ -15,6 +15,7 @@ import { createLesson, createCeremony } from './ceremony.js'
 import { createTour } from './autoplay.js'
 import { createUnderwater } from './underwater.js'
 import { createWildlife } from './wildlife.js'
+import { createMeadow } from './meadow.js'
 import { addScenery, avoidScenery } from './scenery.js'
 import { addBeaches } from './beaches.js'
 import { createCliffs } from './cliffs.js'
@@ -103,6 +104,7 @@ addTerrain(scene, islands)
 createCliffs(scene)
 addBeaches(scene, islands)
 addScenery(scene, islands)
+const updateMeadow = createMeadow(scene, islands, matchMedia('(pointer: coarse)').matches || innerWidth < 700)
 const sunlight = createSunlight(scene, world.trees)
 const underwater = createUnderwater(scene),
   wildlife = createWildlife(scene)
@@ -1503,7 +1505,9 @@ function advance(now, background) {
     if (!j.slash) p.woodYaw = undefined
     if (!coop.p2.slash) coop.p2.woodYaw = undefined
     elapsed += dt
-    const msg = tick(p, j, dt, coop.enabled ? coop.p2 : null)
+    const partner = coop.enabled ? coop.p2 : null
+    const msg = tick(p, j, dt, partner, (i, den, type) =>
+      waveSite(foxSpace, i, den, type, [p, partner], wildlife.spot(j)))
     if (msg) {
       announce(msg)
       sound.cue(msg.startsWith('피했다') ? 'dodge' : 'hit')
@@ -1838,6 +1842,8 @@ function advance(now, background) {
     active && !tour.running && !path?.choice && !observing && !wildlife.calledBy &&
     !petPose.kind && !foxBlend && !team.state().held && !team.state().throwing, !!wildlife.hint(p,j))
   world(t, camera.position, p, hour)
+  world.footsteps(p, inset ? coop.p2 : null)
+  updateMeadow(t, p, inset ? coop.p2 : null, inset && split)
   sunlight()
   underwater(t, p, camera.position)
   effects(t, dt, p, camera)

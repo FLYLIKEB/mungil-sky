@@ -1,6 +1,22 @@
 # 문길 · 백합의 하늘
 
-개인 보관용입니다. GitHub에서 **Mungil-Tea.html**을 Download raw file로 내려받아 WebGL 2 지원 Chrome에서 여세요. 이 파일 하나로 오프라인에서 실행됩니다. Enter로 시작하고 WASD 또는 방향키로 이동합니다.
+[**Mungil-Tea.html 다운로드**](https://github.com/FLYLIKEB/mungil-sky/raw/refs/heads/main/Mungil-Tea.html)
+
+저장소에 접근할 수 있는 GitHub 계정으로 로그인한 뒤 파일을 내려받으세요. WebGL 2를 지원하는 Chrome에서 파일을 열면 오프라인으로 플레이할 수 있습니다. WASD나 방향키로 이동하고, 터치 화면에서는 왼쪽 조이스틱을 사용하세요.
+
+## 이어가기
+
+기존 여정을 계속하려면 같은 기기와 브라우저 프로필에서 같은 경로의 파일을 열고 **이어가기**를 누르세요. 저장 기록은 브라우저에 남습니다. 다른 기기나 새 파일 경로로 자동 이전되지 않습니다.
+
+## 모바일 게임 화면
+
+여름 숲길
+
+![햇살이 비치는 숲길을 걷는 문길](screenshots/after-touch-summer.png)
+
+여우와 함께한 공터
+
+![공터 너머로 보이는 상승 기류와 섬](screenshots/after-touch-clearing.png)
 
 ## 다시 빌드하기
 

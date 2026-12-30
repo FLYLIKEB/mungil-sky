@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { plantGrove, sway } from './grove.js'
 import { height, radius, routes } from './terrain.js'
 
 // Local axes run along the facade and towards the road. Collision and the
@@ -7,6 +8,7 @@ export const sceneryPlots = [], scenerySolids = []
 const solids = scenerySolids, overhead = []
 export function resolveScenery(p) {
   for (const b of solids) {
+    if (b.raised && p.y == null) continue
     if (p.y > b.top || p.y + 1.6 < b.bottom) continue
     const dx = p.x - b.x, dz = p.z - b.z
     const u = dx * b.c - dz * b.s, v = dx * b.s + dz * b.c
@@ -20,12 +22,13 @@ export function resolveScenery(p) {
 }
 
 // Share the oriented footprints with the fox's stride and portrait camera.
-export function sceneryHit(p, eye, pad, camera = false) {
+export function sceneryHit(p, eye, pad, camera = false, canopy = true) {
   const focus = p.y
   let t = 1, hit = null
   const dx = eye.x - p.x, dy = eye.y - focus, dz = eye.z - p.z
-  for (let k=0;k<solids.length+(camera ? overhead.length : 0);k++) {
+  for (let k=0;k<solids.length+(camera && canopy ? overhead.length : 0);k++) {
     const b = k < solids.length ? solids[k] : overhead[k-solids.length]
+    if (!camera && b.raised) continue
     const x = p.x - b.x, z = p.z - b.z
     if (Math.abs(x) > Math.abs(dx) + 6 || Math.abs(z) > Math.abs(dz) + 6) continue
     let lo = 0, hi = t
@@ -48,7 +51,7 @@ export function sceneryHit(p, eye, pad, camera = false) {
 
 export function avoidScenery(eye, p, focus) {
   const start = {x:p.x, y:focus, z:p.z}
-  const hit = sceneryHit(start, eye, .1, true)
+  const hit = sceneryHit(start, eye, .1, true, false)
   if (hit) eye.lerp(start, 1-Math.max(.075, hit.t-.035))
 }
 
@@ -60,10 +63,12 @@ const wood = 0x663e2d, cedar = 0xa06b45, tile = 0x394955, gold = 0xe9ad58, vermi
 export function addScenery(scene, islands) {
   solids.length = sceneryPlots.length = overhead.length = 0
   scene.userData.crowns = []
+  scene.userData.groves = []
   let seed = 50433
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const pick = a => a[Math.floor(rand() * a.length)]
   const material = new T.MeshLambertMaterial({ vertexColors:true, side:T.DoubleSide })
+  sway(material, scene.userData.daylight?.time ?? {value:0})
   const tint = new T.Color()
   islands.forEach((a,i) => {
     const autumn=i===2, snow=i===5
@@ -157,11 +162,19 @@ export function addScenery(scene, islands) {
       quad(at(0,.069,-.59),at(-.22,.069,.31),at(0,.069,1.18),at(.22,.069,.31),0xfff4cf)
     }
 
+    // High eaves block the lily and the camera, but leave the fox's
+    // ground route open. Upper tiers narrow towards the ridge.
+    function raised(f,u,v,w,d,low,high) {
+      f.solid(u,v,w,d,low,high)
+      solids.at(-1).raised = true
+    }
     // Upturned corners and a short ridge, with a lighter drip edge. Each
     // tier is a continuous strip so the eaves work from below as well.
     function roof(f,w,d,h,rise,metal) {
       // A low camera can still look through the open pavilion.
-      f.solid(0,0,w,d,h,h+rise,overhead)
+      raised(f,0,0,w,d,h-.09,h+rise*.36)
+      raised(f,0,0,w*.79,d*.65,h+rise*.36,h+rise*.77)
+      raised(f,0,0,w*.54,d*.26,h+rise*.77,h+rise+.17)
       let last
       for(const [scale,level,lift,col] of [[1,0,.28],[1,.1,.28,cedar],[1.02,.18,.28,tile],[.62,.38,.12,metal],[.22,.74,.04,tile],[0,1,0,metal]]) {
         const rim=[]
@@ -175,6 +188,16 @@ export function addScenery(scene, islands) {
         }
         last=rim
       }
+      // Exposed rafter tails, ridged tile seams and a copper drip line.
+      for(const side of [-1,1]) {
+        for(let k=-6;k<=6;k++) {
+          const t=k/6, e=h+.28*Math.abs(t)**3
+          f.box(t*w*.95,e-.073,side*(d-.23),.068,.091,.47,k%3?cedar:wood)
+          const drip=(q,l,r)=>f.at(w*t*(.38+.62*q)+r,h+rise*l+.008+Math.abs(t)**3*(q===1.02?.28:.12),side*d*q)
+          quad(drip(1.02,.18,-.021),drip(1.02,.18,.021),drip(.62,.38,.018),drip(.62,.38,-.018),snow?0xd8e4e8:0x384653)
+        }
+        f.box(0,h-.115,side*d*.78,1.67*w,.115,.16,wood)
+      }
       f.box(0,h+rise-.07,0,w*.89,.18,.2,snow?0xe1ebed:tile)
       for(const side of [-1,1])f.box(side*w*.43,h+rise,0,.15,.21,.19,metal)
     }
@@ -183,63 +206,137 @@ export function addScenery(scene, islands) {
       f.vessel(u,h-.4,v,.18,.18,[[0,.45],[.07,.6,wood],[.17,1,0xe19245],[.35,1,0xffdb89],[.43,.56,0xe19245],[.5,.53,wood],[.5,0,wood]])
     }
     function house(f,kind,color) {
-      const {box,solid,jar}=f
-      const open=kind==='pavilion', tower=kind==='bell'||kind==='temple', w=tower?1.13:1.57,d=tower?1:1.16,h=tower?3.75:2.53
-      if(!open){
-        box(0,-2.9,0,2*w,.3+2.9,2*d,0x786e61)
-        box(0,.3,0,2*w,h-.3,2*d,tower?0x984333:0xe2cda4)
-        solid(0,0,w,d,-3,h+.99)
-        for(let j=-3;j<=3;j++){
-          const u=w*j/4
-          box(u,.56,d,.31,1.37,.08,j%2?wood:0x986640)
-          box(u,1.09,d+.05,.245,.72,.035,0xffe3ac)
-          box(u,1.1,d+.071,.028,.72,.018,wood)
+      const {box,solid,jar,vessel}=f
+      const open=kind==='pavilion', temple=kind==='temple', tower=kind==='bell'||temple
+      const warehouse=kind==='warehouse', workshop=autumn&&kind==='store'&&plots.length===2
+      const large=workshop||temple||(i===0&&plots.length===2)||i===4
+      const w=temple?1.86:large?1.93:tower?1.49:warehouse?1.34:open?1.79:1.57
+      const d=large?1.41:open?1.34:warehouse?1.04:1.16
+      const h=temple?4.14:tower?3.81:open?3.02:large?3.31:warehouse?2.48:2.78
+      const wall=temple?0x933c30:tower?0xaa5039:warehouse?0x846046:workshop?0xcd955e:i===4?0xd5c893:0xead8ae
+      const trim=temple?0x427570:i===4?0x577c59:i===1?0x406272:0x4d6169
+      const beam=tower||open?vermilion:warehouse?0x554435:wood
+      const sill=temple?.93:large?.67:.47
+      if(!open) {
+        // Plinth stone courses and split timber joinery. Keep the original
+        // five glaze draws so the distant gardens retain their seed.
+        const wares=warehouse?[]:Array.from({length:5},()=>[.16+rand()*.065,pick([0x527d72,0xaa6444,0x65402d,0xb2aa75])])
+        box(0,-2.9,0,2*w+.14,2.9+sill,2*d+.16,0x6b6761)
+        box(0,sill-.14,0,2*w+.24,.15,2*d+.24,0x9a9180)
+        box(0,sill,0,2*w,h-sill,2*d,wall)
+        solid(0,0,w+.11,d+.1,-3,h)
+        for(const side of [-1,1]) {
+          for(let k=0;k<7;k++) {
+            const u=(k-3)*w*.28
+            box(u,sill-.42,side*(d+.08),w*.27,.26,.044,[0x8e8576,0x777069,0x857d71][k%3])
+          }
+          const edge=side*(w+.04)
+          box(edge,sill+.04,0,.09,.13,2*d,beam)
+          box(edge,h-.49,0,.09,.11,2*d,cedar)
+          box(edge,sill+.39,0,.09,.97,1.43,beam)
+          box(edge+side*.058,sill+.46,0,.03,.82,1.28,warehouse?0x584737:0xe8ca8f)
+          for(let k=-3;k<=3;k++)box(edge+side*.08,sill+.46,k*.176,.04,.82,.034,wood)
+          box(edge+side*.079,sill+.91,0,.05,.042,1.32,wood)
+          box(edge+side*.06,sill+1.37,0,.31,.08,1.6,tile)
+          box(side*w*.48,sill,-d-.025,.12,h-sill,.104,beam)
+          box(0,sill+.48,-d-.04,2*w,.09,.13,beam)
         }
-        // The gable lattice is visible long before the counter comes into view.
-        for(const side of [-1,1]){
-          const wall=side*(w+.026)
-          box(wall,.52,0,.075,.1,2*d,wood)
-          box(wall,h-.42,0,.077,.095,2*d,cedar)
-          box(wall,1.01,0,.09,.92,1.43,wood)
-          box(wall+side*.055,1.08,0,.03,.78,1.26,tower?0xe4a65f:0xe5c996)
-          for(let n=-3;n<=3;n++)box(wall+side*.077,1.08,n*.175,.048,.78,.032,wood)
-          box(wall+side*.077,1.53,0,.05,.046,1.31,wood)
-          box(wall+side*.059,1.94,0,.28,.073,1.61,tile)
-          if(tower)for(let n=-2;n<=2;n++)box(wall,2.61,n*.33,.069,.57,.061,cedar)
+        if(temple||warehouse){
+          for(const side of [-1,1]){
+            box(side*w*.42,sill,d+.075,w*.83,h-sill-.46,.14,warehouse?0x614431:0x702e28)
+            for(let k=0;k<6;k++)box(side*w*(.08+k*.14),sill,d+.155,.074,h-sill-.47,.045,k%2?cedar:0x9b6546)
+            for(const y of [sill+.24,h-.85])box(side*w*.42,y,d+.18,w*.85,.115,.082,beam)
+            box(side*.17,sill+.78,d+.23,.084,.24,.046,gold)
+          }
+          if(temple) {
+            // Stepped stone threshold to the closed sanctuary, kept off the through path.
+            for(let n=0;n<4;n++){
+              const v=d+.24+n*.27, top=sill-.155*n
+              box(0,-.84,v,2.43,top+.84,.29,0x706e69)
+              box(0,top-.082,v,2.48,.09,.31,snow?0xdfe5df:0xa9a192)
+              solid(0,v,1.24,.145,-.84,top)
+            }
+            for(const side of [-1,1]){
+              box(side*1.35,-.65,d+.65,.23,1.89,.94,0x8c8273)
+              box(side*1.35,1.24,d+.65,.29,.1,1.04,0xdbe4e4)
+              lantern(f,side*1.28,h-.52,d+.62)
+            }
+          } else {
+            for(const side of [-1,1]){
+              box(side*.68,-.74,d+.35,.93,1.61,.58,0x966843)
+              for(const u of [-.33,.33])box(side*.68+u,-.58,d+.655,.062,1.46,.045,0x493b33)
+              box(side*.68,.82,d+.35,.99,.11,.62,0xb18559)
+            }
+            solid(0,d+.36,1.2,.33,-.75,.94)
+          }
+        }else{
+          for(let k=-3;k<=3;k++) {
+            const u=w*k/4
+            box(u,sill,d,w*.24,1.63,.085,k%2?wood:0x8f5e40)
+            box(u,sill+.47,d+.053,w*.2,.92,.041,0xffe4aa)
+            box(u,sill+.48,d+.086,.036,.89,.022,wood)
+          }
+          for(const y of [sill+.82,sill+1.11])box(0,y,d+.085,2*w,.041,.027,wood)
+          for(let k=0;k<6;k++)box((k-2.5)*w*.29,h-.85,d+.32,w*.273,.56+.06*sin(k),.034,color)
+          box(0,-.82,d+.28,w*1.77,sill+1.17,.52,cedar)
+          solid(0,d+.28,w*.89,.27,-.82,sill+.36)
+          wares.forEach(([r,col],k)=>jar((k-2)*.52,sill+.35,d+.24,r,col))
         }
-        box(0,1.39,d+.073,2*w,.037,.027,wood)
-        for(let k=0;k<6;k++)box((k-2.5)*.44,1.79,d+.31,.412,.56+.06*sin(k),.034,color)
-        box(0,.09,d+.27,w*1.77,.6,.51,cedar)
-        solid(0,d+.25,w*.88,.25,-1,.72)
-        for(let j=0;j<5;j++)jar((j-2)*.51,.69,d+.24,.16+rand()*.065,pick([0x527d72,0xaa6444,0x65402d,0xb2aa75]))
       }
       for(const side of [-1,1])for(const front of [-1,1]){
-        box(w*side,-2.9,d*front,.17,h+2.9,.17,open?vermilion:wood)
-        box(w*side,h-.31,d*front,.35,.22,.36,0x30655c)
-        box(w*side,h-.12,d*front,.48,.16,.43,cedar)
-        if(open)solid(w*side,d*front,.09,.09,-3,h)
-        if(front===1)lantern(f,w*side,h-.55,d+.33)
-      }
-      for(const front of [-1,1])box(0,h-.21,d*front,2*w+.87,.19,.25,wood)
-      roof(f,w+.61,d+.68,h,1.18,open?0x477674:0x526573)
-      if(kind==='temple'){
-        // Twin snow roofs shelter an open bell chamber and bronze finial.
-        for(const side of [-1,1]){
-          box(side*.59,.32,d+.11,.87,2.48,.12,0x80402c)
-          for(let k=-2;k<=2;k++)box(side*.59+k*.158,.34,d+.2,.027,2.32,.047,0xc37f50)
-          box(side*.59,2.34,d+.23,.97,.1,.08,gold)
-          box(side*.59,.76,d+.23,.97,.1,.08,gold)
-          lantern(f,side*.86,h-.94,d+.59)
+        const u=w*side,v=d*front
+        box(u,-2.9,v,.19,h+2.9,.19,beam)
+        box(u,h-.43,v,.32,.16,.31,trim)
+        box(u,h-.28,v,.56,.14,.39,cedar)
+        box(u,h-.14,v,.39,.14,.68,trim)
+        if(open){
+          box(u,-1.3,v,.33,1.66,.33,0x847d70)
+          solid(u,v,.165,.165,-3,h)
         }
-        box(0,h+2.88,0,.86,1.63,.78,0x793a2c)
-        roof(f,1.07,.97,h+4.23,.83,0x56737b)
-        vesselCrown(f,h+5.02)
-        solid(0,0,.93,.85,h+.7,h+6.06)
+        if(front===1)lantern(f,u,h-.55,d+.33)
       }
-      if(tower) {
-        for(const u of [-.7,.7])for(const v of [-.61,.61])box(u,h+.61,v,.14,1.69,.14,vermilion)
-        f.vessel(0,h+1.11,0,.48,.48,[[0,.98],[.13,1,0x916740],[.74,.69,0x6e826d],[1,0,gold]])
-        roof(f,1.56,1.37,h+2.23,1.03,0x477674)
+      for(const front of [-1,1]){
+        box(0,h-.29,d*front,2*w+.87,.19,.25,beam)
+        box(0,h-.10,d*front,2*w+.96,.08,.27,trim)
+        if(open){
+          // Short rail returns leave both the sea view and middle aisle open.
+          for(const side of [-1,1]){
+            const u=side*(w-.39)
+            box(u,.73,front*d,.83,.095,.105,beam)
+            box(u,.28,front*d,.83,.08,.095,cedar)
+            for(const n of [0,.31,-.31])box(u+n,.31,front*d,.066,.43,.067,beam)
+            solid(u,front*d,.415,.065,-.2,.84)
+          }
+        }
+      }
+      roof(f,w+.62,d+.64,h,large?1.35:1.14,trim)
+      if(large&&!temple){
+        // A smaller set-back loft breaks the skyline of the trading house,
+        // pottery workshop and herb-drying house.
+        const y=h+.66
+        box(0,y,0,2.48,1.61,1.68,wall)
+        solid(0,0,1.24,.84,y,y+1.61)
+        for(const side of [-1,1]){
+          box(0,y+.54,side*.86,2.51,.82,.075,wood)
+          for(let k=-4;k<=4;k++)box(k*.257,y+.64,side*.91,.188,.61,.038,workshop?0xe6a65a:0xffe1a1)
+          for(const v of [-.83,.83])box(side*1.21,y,v,.13,1.62,.13,beam)
+        }
+        roof(f,1.84,1.3,y+1.54,1.04,trim)
+      }
+      if(tower){
+        const width=temple?1.17:.86
+        for(const u of [-width,width])for(const v of [-.77,.77])box(u,h+.57,v,.155,2.12,.155,vermilion)
+        vessel(0,h+1.28,0,.59,.59,[[0,.98],[.13,1,0x916740],[.74,.69,0x6e826d],[1,0,gold]])
+        raised(f,0,0,width+.08,.86,h+.86,h+2.65)
+        roof(f,width+.73,1.49,h+2.61,1.13,trim)
+        if(temple){
+          box(0,h+3.32,0,1.36,1.25,1.05,0x793a2c)
+          for(let k=-2;k<=2;k++)box(k*.23,h+3.71,.538,.155,.58,.075,0xf5c374)
+          roof(f,1.23,1.06,h+4.54,.93,trim)
+          vesselCrown(f,h+5.45)
+          raised(f,0,0,.68,.53,h+3.32,h+4.54)
+          raised(f,0,0,.24,.24,h+5.34,h+6.58)
+        }
       }
     }
     function vesselCrown(f,h) {
@@ -248,7 +345,21 @@ export function addScenery(scene, islands) {
     function kiln(f) {
       const {box,vessel,solid,jar}=f
       vessel(0,0,0,1.8,1.35,[[-3,.97],[.32,1,0x886453],[1.25,.93,0xb26b47],[1.91,.68,0xc88256],[2.3,.29,0xb57353],[2.3,0,0x804633]],14)
-      solid(0,0,1.64,1.25,-3,2.1)
+      solid(0,0,1.67,1.27,-3,2.1)
+      // A lean-to of split logs beside each kiln. Cut ends face the road.
+      for(const side of [-1,1]){
+        const u=side*2.02
+        box(u,-1.2,.12,.77,1.49,1.48,wood)
+        for(const v of [-.56,.78])for(const k of [-1,1])box(u+.32*k,.24,v,.078,1.54,.09,cedar)
+        box(u,1.68,.13,.96,.13,1.76,0x654131)
+        for(let j=0;j<5;j++)box(u+(j-2)*.18,1.81,.13,.174,.064,1.76,j%2?0x92643f:0xac7b48)
+        for(let row=0;row<5;row++)for(let k=-1;k<=1;k++){
+          const x=u+.183*k, y=.42+row*.205, z=.73+.052*sin(row*5+k)
+          box(x,y-.086,.14,.165,.17,2*(z-.14),row%2?0x563924:0x6c4128)
+          box(x,y-.067,z,.142,.139,.018,k===0?0xc4955a:0xb68048)
+        }
+        solid(u,.12,.408,.768,-1.2,1.88)
+      }
       solid(0,-.48,.42,.42,2.1,4.74)
       box(0,.03,1.24,1.29,1.06,.18,0x6d3628)
       box(0,.04,1.35,1,.83,.045,0x352727)
@@ -311,6 +422,7 @@ export function addScenery(scene, islands) {
       place(1,.67,1,'pavilion',0)
     }
 
+    if(i===1||i===3||i===4)place(1,.37,1,'warehouse',0)
     if(i===5) {
       // The stone-lined spring runs down the steepest side of the pass.
       const path=lines[0]
@@ -354,6 +466,7 @@ export function addScenery(scene, islands) {
       }
     }
 
+    const grove=plantGrove({a,i,lines,plots,crowns:scene.userData.crowns,overhead,frame,xyz,tri,quad})
     // Tea hedges follow the contour. Keep clear of both the flight lanes
     // and the traversable path widths, including on hairpin bends.
     for(let j=0;j<(autumn||snow?1750:1100);j++){
@@ -364,37 +477,7 @@ export function addScenery(scene, islands) {
       if(!distant(x,z,1.49)||!clear(x,z,.22))continue
       const f=frame(x,z,angle), size=.6+rand()*.69
       const wave=sin(x*.53+sin(z*.21))+cos(z*.68)
-      if(j<(autumn||snow?440:106)&&distant(x,z,3.2)&&clear(x,z,1.45)&&margin(x,z)>2) {
-        const s=size*(i===4?1.33:autumn||snow?1.38:1)
-        plots.push({x,z,r:1.05})
-        f.vessel(0,0,0,.16*s,.16*s,[[-.3,1.24],[2.7*s,.58,wood]],5)
-        f.solid(0,0,.12*s,.12*s,-.3,2.6*s)
-        const crown=(autumn?1.63:snow?.88:1.15)*s
-        scene.userData.crowns.push({x,y:height(a,x,z)+s*2.75,z,r:crown*1.18})
-        f.solid(0,0,crown,crown,(snow?.91:1.88)*s,(snow?4.3:autumn?4.13:3.62)*s,overhead)
-        if(snow){
-          for(let n=0;n<3;n++){
-            const h=(.94+n*.9)*s,w=(1.18-.237*n)*s
-            f.vessel(0,h,0,w,w,[[-.15*s,0],[0,1,0x214447],[.24*s,.86,0x33615c],[.29*s,.94,0xcbdee4],[1.77*s,0,0xeff5ed]],7)
-          }
-        }else if(autumn){
-          const tones=pick([[0x8b3824,0xc34d28,0xe26e27],[0xb75621,0xe79126,0xf3b939],[0x6b312c,0xb13a25,0xd44629],[0x85532d,0xbf6b28,0xda8b39]])
-          for(let n=0;n<5;n++){
-            const u=[-.91,.85,-.39,.54,0][n]*s, v=[.11,-.15,-.66,.59,0][n]*s
-            const h=(1.96+n*.37)*s,w=(1.07+rand()*.29)*s
-            if(n<4){
-              const start=f.at(0,h-.83*s,0),end=f.at(u,h,v)
-              tri(start,f.at(.16*s,h-.83*s,.11*s),end,wood)
-              tri(start,f.at(-.12*s,h-.83*s,.15*s),end,wood)
-            }
-            f.vessel(u,h,v,w,w*.89,[[-.39*s,0],[0,.95,tones[0]],[.47*s,1,tones[1]],[.82*s,.64,tones[2]],[.92*s,0,tones[2]]],7)
-          }
-        }else for(let n=0;n<3;n++){
-          const u=(n-1)*.56*s,h=(2.08+n*.44)*s,w=(1.17-.12*n)*s
-          const col=i===1&&j%3===0?pick([0xbb5832,0xe58644]):i===4&&j%3===0?0xf0c3ab:pick([0x497948,0x658d47,0x3d7352])
-          f.vessel(u,h,0,w,w*.82,[[-.33*s,0],[0,1,0x305d49],[.38*s,.84,col],[.67*s,0,col]],7)
-        }
-      } else if(autumn&&wave>.32){
+      if(autumn&&wave>.32){
         for(let n=-1;n<=1;n++){
           const h=size*(.42+.31*rand()),u=n*.15
           tri(f.at(u-.035,-.08,0),f.at(u+.035,-.08,0),f.at(u+.11,h,.07),0xb17b27)
@@ -415,8 +498,15 @@ export function addScenery(scene, islands) {
     const geometry=new T.BufferGeometry()
     geometry.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
     geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+    const flex=new Float32Array(xyz.length/3)
+    const mask = new T.BufferAttribute(new Uint8Array(flex.length),1).setUsage(T.DynamicDrawUsage)
+    geometry.setAttribute('hiddenCrown',mask)
+    scene.userData.groves.push([grove.trees,mask])
+    flex.set(grove.flex,grove.start)
+    geometry.setAttribute('flex',new T.BufferAttribute(flex,1))
     geometry.computeVertexNormals()
     const mesh=new T.Mesh(geometry,material)
+    mesh.userData.grove = grove.trees
     mesh.userData.leafLight = true
     mesh.userData.pathVertices = pathVertices
     mesh.name='찻길 '+i

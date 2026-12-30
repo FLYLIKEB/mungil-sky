@@ -32,7 +32,7 @@ export function createEffects(scene, islands) {
       uniform vec3 sunDir, horizon, glow, zenith;
       uniform sampler2D vapour;
       uniform vec2 drift;
-      uniform float night, warmth;
+      uniform float night, warmth, midsummer;
       uniform sampler2D shelf;
       void main(){
         vec3 ray=normalize(world-cameraPosition);
@@ -73,8 +73,12 @@ export function createEffects(scene, islands) {
         c=mix(c,sky,max(fresnel,.54*(1.-smoothstep(.03,.42,-ray.y))));
         c+=glow*pow(lens,430.)*(1.-.62*occlusion)*1.14;
         c+=glow*(.22*glitter+.008*wave);
+        // Break the reflected sun into short ripples, with fewer points of
+        // light under cloud cover and at distances too far to resolve a crest.
         float clarity=1.-smoothstep(.25,1.7,fwidth(wave));
-        c+=mix(vec3(1.,.99,.81),glow,.58)*smoothstep(2.83-1.36*glitter,3.,wave)*(1.-night*.62)*clarity;
+        float glints=midsummer*clarity*(1.-.82*occlusion)*smoothstep(.62,.985,lens);
+        c+=glow*glints*(.045+.44*smoothstep(1.56,2.67,wave));
+        c+=mix(vec3(1.,.99,.81),glow,.58)*smoothstep(2.83-1.36*glitter-.34*glints,3.,wave)*(1.-night*.62)*clarity;
         float d=min(distance(p,a),distance(p,b))+.23*wave;
         float foam=1.-smoothstep(.85,2.25,d);
         foam+=(1.-smoothstep(1.6,7.,d))*smoothstep(.74,.94,sin(4.*d-t*4.));
