@@ -318,39 +318,6 @@ func _process(dt: float) -> void:
 			hero.position = Vector3(player.x, player.y, player.z)
 			hero.rotation.y = player.heading
 		player.place_camera(cam, aspect)
-		if Probe.args.has("pick") and not has_meta("picked") and Engine.get_process_frames() >= 5:  # TEMP-PICK
-			set_meta("picked", 1)  # TEMP-PICK
-			for rr: String in Probe.value("hide", "0-0").split(","):  # TEMP-PICK
-				var hr := rr.split("-")  # TEMP-PICK
-				for i: int in range(int(hr[0]), int(hr[1]) + 1): if baked.mesh_nodes.has(i): baked.mesh_nodes[i].visible = false  # TEMP-PICK
-			var vp := Vector2(390, 844)  # TEMP-PICK
-		if Probe.args.has("pick") and not has_meta("rayed") and Engine.get_process_frames() >= int(Probe.value("frames", "10")):  # TEMP-PICK
-			set_meta("rayed", 1)  # TEMP-PICK
-			for px: Vector2 in [Vector2(70, 375), Vector2(20, 395), Vector2(140, 250)]:  # TEMP-PICK
-				var vs := cam.get_viewport().get_visible_rect().size  # TEMP-PICK
-				var q := px / Vector2(390, 844) * vs  # TEMP-PICK
-				var o := cam.project_ray_origin(q); var dir := cam.project_ray_normal(q)  # TEMP-PICK
-				var hits := []  # TEMP-PICK
-				var all := get_tree().root.find_children("*", "MeshInstance3D", true, false)  # TEMP-PICK
-				for i: int in all.size():  # TEMP-PICK
-					var n2: Node3D = all[i]  # TEMP-PICK
-					if not (n2 is GeometryInstance3D) or not n2.is_visible_in_tree(): continue  # TEMP-PICK
-					var inv := n2.global_transform.affine_inverse()  # TEMP-PICK
-					if not (n2 is MeshInstance3D) or (n2 as MeshInstance3D).mesh == null: continue  # TEMP-PICK
-					if (n2 as MeshInstance3D).get_aabb().intersects_ray(inv * o, inv.basis * dir) == null and not (n2 as MeshInstance3D).get_aabb().has_point(inv * o): continue  # TEMP-PICK
-					var tm := (n2 as MeshInstance3D).mesh.generate_triangle_mesh()  # TEMP-PICK
-					if tm == null: continue  # TEMP-PICK
-					var res := tm.intersect_ray(inv * o, (inv.basis * dir).normalized())  # TEMP-PICK
-					if not res.is_empty(): hits.append([snappedf((n2.global_transform * (res.position as Vector3)).distance_to(o), 0.01), baked.mesh_nodes.find_key(n2), str(n2.get_path()).right(60), (n2 as MeshInstance3D).mesh.get_class()])  # TEMP-PICK
-				hits.sort()  # TEMP-PICK
-				print("RAY ", px, " ", hits.slice(0, 6))  # TEMP-PICK
-			for i: int in []:  # TEMP-PICK
-				var n: Node3D = baked.mesh_nodes[i]  # TEMP-PICK
-				if n is VisualInstance3D:  # TEMP-PICK
-					var c: Vector3 = n.global_transform * (n as VisualInstance3D).get_aabb().get_center()  # TEMP-PICK
-					if cam.is_position_behind(c) or c.distance_to(cam.global_position) > 12.0: continue  # TEMP-PICK
-					var sp := cam.unproject_position(c) / Vector2(get_viewport().size) * vp  # TEMP-PICK
-					print("PICK ", i, " ", baked.manifest.meshes[i].geoType, " ", sp.round(), " ", snappedf(c.distance_to(cam.global_position), 0.1), " ", c.snappedf(0.1))  # TEMP-PICK
 		if sea:
 			sea.update(player, dt)  # reads the swimmer only
 		if not journey.is_empty():

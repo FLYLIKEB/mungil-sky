@@ -389,6 +389,16 @@ func _material(id: int) -> ShaderMaterial:
 	m.shader = _shader(str(d.program))
 	var values: Dictionary = (d.get("uniforms", {}) as Dictionary).duplicate()
 	values.merge(d.get("live", {}), true)
+	# three refreshes diffuse/opacity/emissive from the material only when an object is drawn, so
+	# "live" is stale (white) for anything off-screen or hidden in the bake frame. The material wins.
+	if d.get("color") is Array:
+		values.diffuse = {"color": d.color}
+	if d.get("opacity") != null and values.has("opacity"):
+		values.opacity = d.opacity
+	if d.get("emissive") is Array and (d.emissive as Array) != [0, 0, 0]:
+		var e: Variant = values.get("emissive")
+		if not (e is Dictionary and (e as Dictionary).get("color") is Array and (e.color as Array).any(func(c: float) -> bool: return c != 0.0)):
+			values.emissive = {"color": d.emissive}  # ponytail: emissiveIntensity not baked, 1 assumed when live is stale
 	var layout := _layout(str(d.program))
 	var declared: Array = layout.uniforms
 	var rename: Dictionary = layout.get("rename", {})
