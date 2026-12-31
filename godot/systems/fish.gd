@@ -115,8 +115,9 @@ func _init(baked: BakedScene) -> void:
 	for d: Dictionary in baked.manifest.meshes:
 		if d.get("name", "") == "fish" and d.has("inst"):
 			rec = int(d.inst)
-	if rec != null:
-		var arr := Array(FileAccess.get_file_as_bytes("%s/inst/%d.bin" % [baked.dir, rec]).to_float32_array())
+	var inst_file := "%s/inst/%d.bin" % [baked.dir, rec] if rec != null else ""
+	if rec != null and FileAccess.file_exists(inst_file):  # packed .scn builds (web) have no raw bake folder
+		var arr := Array(FileAccess.get_file_as_bytes(inst_file).to_float32_array())
 		for k in mini(fishes.size(), int(baked.manifest.inst[rec].count)):
 			var xf := BakedScene._matrix(arr, k * 16)
 			var f := fishes[k]

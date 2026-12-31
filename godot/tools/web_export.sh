@@ -17,8 +17,8 @@ date +%H:%M > build_stamp.txt
 log() { echo "[$(date +%H:%M:%S)] $*"; }
 
 # 1. smoke: the game scene loads and runs a few frames without script errors.
-if ! timeout 120 godot --headless --path . --import >/dev/null 2>&1; then log "import failed"; exit 1; fi
-SMOKE="$(timeout 120 godot --headless --path . res://game/soljae.tscn --quit-after 30 2>&1 || true)"
+if ! timeout 600 godot --headless --path . --import >/dev/null 2>&1; then log "import failed"; exit 1; fi
+SMOKE="$(timeout 300 godot --headless --path . res://game/soljae.tscn --quit-after 30 2>&1 || true)"
 if echo "$SMOKE" | grep -q "SCRIPT ERROR\|Parse Error\|Failed to load"; then
   log "smoke failed, live kept"; echo "$SMOKE" | grep -m5 "ERROR"; exit 1
 fi

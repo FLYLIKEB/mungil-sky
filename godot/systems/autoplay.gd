@@ -51,6 +51,12 @@ var laps := 0
 var flights: Array = []
 ## design/autoplay.md extension (systems/tour/tour_ext.gd). null = the original tour.
 var ext: TourExt = null
+var _stall_hp := -1.0  # ext only: a fight whose foe hp has not moved for STALL seconds is left
+var _stall_age := 0.0
+var _skip_fight := -1  # island whose fight was left (until the next landing)
+var _still := Vector2.INF  # ext only: where the walker stood when it last moved indoors
+var _still_age := 0.0
+const STALL := 60.0  # coordinator: original stops with no progress for 60 s are skipped
 ## main.js bond gate (design #1): the tour lets bond.update run only while it bonds.
 var bonding: bool:
 	get: return ext != null and ext.bonding(label)
@@ -137,6 +143,7 @@ func toggle(p: Object, on: bool) -> void:
 
 func plan(p: Object, j: Dictionary) -> void:
 	home = int(p.ground)
+	_skip_fight = -1
 	clearing = null
 	var next := CIRCUIT.find(home)
 	if CIRCUIT[route] != home:
@@ -268,12 +275,36 @@ func update(dt: float, p: Object, j: Dictionary, mode: String, narrating := fals
 	var f := _foe(j, home)
 	label = tasks[0] if not tasks.is_empty() else "출발"
 	var site: Variant = world.homes.get(home)
+	if ext and inside(site, p):  # coordinator: stuck on indoor furniture for 3 s → step out of the door
+		var at_now := Vector2(p.x, p.z)
+		if at_now.distance_to(_still) > 0.2:
+			_still = at_now
+			_still_age = 0.0
+		_still_age += dt
+		if _still_age > 3.0 and not visiting_now(site, j):
+			p.x = float(site.gate.x)
+			p.z = float(site.gate.z)
+			_still_age = 0.0
+			ext.skipped.append({"lap": laps, "route": route, "home": home, "label": label, "why": "indoor stuck", "age": 3.0})
+			return null
 	var visiting: bool = site != null and (label == "찻길의 기억" if site.role == "witness" else (label == "이야기" or (label == "답례" and ready(j))))
 	var island := Terrain.island(home)
 	if site != null and not visiting and distance(p, island) > island.w + 0.6 and not _t(f.get("active")) and not (ext and ext.roams(label)):
 		label = "마을로 돌아가기"
 		return walk(p, visit_aim(site, p, false))
-	if _t(f.get("hp")) and (label == "길 열기" or _t(f.get("active"))):
+	if _t(f.get("hp")) and (label == "길 열기" or _t(f.get("active"))) and _skip_fight != home:
+		if ext:  # a fight with no foe-hp progress for STALL s is skipped
+			if _n(f.hp) != _stall_hp:
+				_stall_hp = _n(f.hp)
+				_stall_age = 0.0
+			_stall_age += dt
+			if _stall_age > STALL:
+				_skip_fight = home
+				_stall_age = 0.0
+				ext.skipped.append({"lap": laps, "route": route, "home": home, "label": "길 열기", "why": "stall", "age": STALL})
+				if label == "길 열기":
+					_done()
+				return null
 		return _fight(p, j, f)
 	age += dt
 	if age > (ext.limit(self, label, visiting) if ext else (24.0 if visiting else 9.0)) and label != "출발":
@@ -285,6 +316,12 @@ func update(dt: float, p: Object, j: Dictionary, mode: String, narrating := fals
 	if HANDLERS.has(label):
 		return call(HANDLERS[label], p, j, narrating)
 	return _visit(p, j, site, visiting, narrating, companion)
+
+
+## The tour stands still on purpose while it talks or serves tea inside.
+func visiting_now(site: Variant, j: Dictionary) -> bool:
+	var l := tasks[0] if not tasks.is_empty() else "출발"
+	return l == "이야기" or l == "찻길의 기억" or (l == "답례" and ready(j)) or l == "차 한 잔" or (ext != null and ext.handles(l))
 
 
 func _fight(p: Object, j: Dictionary, f: Dictionary) -> Variant:
