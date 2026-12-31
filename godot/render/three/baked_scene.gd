@@ -57,7 +57,7 @@ func _build(path: String) -> void:
 	dir = path
 	manifest = JSON.parse_string(FileAccess.get_file_as_string(dir + "/manifest.json"))
 	_build_rigs()
-	for i in manifest.meshes.size():
+	for i: int in manifest.meshes.size():
 		_add_mesh(manifest.meshes[i], i)
 	t0 = _bake_clock()
 	_bytes.clear()
