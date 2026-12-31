@@ -136,7 +136,7 @@ func _ready() -> void:
 	_track = Probe.value("track")
 	var ext_on := not Probe.active or Probe.value("ext") == "1"  # --ext=1: a probe run with the live tour rows
 	tour = Tour.new(_press, obstacles.pines, wildlife) if ext_on else Tour.new(_press)  # probes keep the B11 golden setup
-	RenderingServer.global_shader_parameter_set(&"three_canopy_fade", 0.0 if Probe.active else 1.0)  # tour-bond: probes keep the original picture
+	RenderingServer.global_shader_parameter_set(&"three_canopy_fade", float(Probe.value("canopy", "0" if Probe.active else "1")))  # tour-bond: probes keep the original picture
 	if ext_on:
 		tour.ext = TourExt.new(TourSystems.new(player, _jj, wildlife, petting))  # tour-bond: bonding via B5; other rows skip with a record
 	tour.can_parry = Journey.can_parry
