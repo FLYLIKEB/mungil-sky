@@ -134,7 +134,7 @@ func _ready() -> void:
 	if Probe.args.has("drive"):
 		_drive = (JSON.parse_string(FileAccess.get_file_as_string(DRIVES)) as Dictionary)[Probe.value("drive")]
 	_track = Probe.value("track")
-	tour = Tour.new(_press)
+	tour = Tour.new(_press) if Probe.active else Tour.new(_press, obstacles.pines, wildlife)  # probes keep the B11 golden setup
 	if not Probe.active:
 		tour.ext = TourExt.new(null)  # a1-tour rows; no systems wired yet, so each skips with a record. Probes keep the original tour.
 	tour.can_parry = Journey.can_parry
