@@ -33,6 +33,7 @@ var _replace_at := 0.0
 var sea: SeaItems  # design/sea.md S1; placeholder props, only with --sea=1 until the new props exist
 var tour: Tour
 var narrative := Narrative.new()
+var _more := false  # morePanel open
 var journey: Dictionary = {}  # the save's j (read only here; main.js j)
 var obstacles: Obstacles
 var pressed: Array[String] = []
@@ -170,6 +171,15 @@ func _on_pressed(id: String) -> void:
 				_toggle_tour(not tour.running if id == "tour" else false)
 		"jump":
 			_jump()
+		"sound":  # main.js $('sound').onclick
+			Hud.put("sound", "text", "소리 켬" if Audio.toggle() else "소리 끔")
+		"music":
+			var on := Audio.music_toggle()
+			Hud.put("music", "text", "배경음악 켬" if on else "배경음악 끔")
+			Hud.put("music", "attr:aria-pressed", str(on))
+		"more":
+			_more = not _more
+			Hud.put("morePanel", "hidden", not _more)
 		"resume":  # main.js resume: a prologue checkpoint goes back to the ruins
 			if mode == "intro" and saved.get("data") is Dictionary:
 				if load("res://game/prologue.gd").can_resume(saved.data):

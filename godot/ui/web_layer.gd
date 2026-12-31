@@ -89,10 +89,13 @@ func _on_changed(id: String, prop: String, value: Variant) -> void:
 	_ui.put(id, prop, value)
 
 
+## main.js: sound.unlock() on any pointerdown/touchend/keydown, then cue('select') after a button's own click.
 func _from_js(args: Array) -> void:
+	Audio.unlock()
 	match str(args[0]):
 		"press":
 			Hud.press(str(args[1]))
+			Audio.cue("select")
 		"hold":
 			Hud.hold(str(args[1]), float(args[2]) > 0.0)
 		"stick":
