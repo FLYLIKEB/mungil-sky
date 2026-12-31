@@ -60,6 +60,7 @@ func _ready() -> void:
 	baked.apply_view(cam)
 	cam.current = true
 	var hud := TouchHud.new()
+	hud.controls = false  # the prologue has only its own buttons
 	if FileAccess.file_exists("res://build_stamp.txt"):
 		hud.stamp = FileAccess.get_file_as_string("res://build_stamp.txt").strip_edges()
 	var layer := CanvasLayer.new()
@@ -90,6 +91,13 @@ func _ready() -> void:
 		sip = float(s) if q.step == 1 and q.x == 3.0 and (s is float or s is int) and float(s) > 0.0 and float(s) < 3.2 else 0.0
 	Hud.show_screen("prologue")
 	_refresh()
+	if Probe.args.has("step"):  # captures: --step=N --sip=S --x=X
+		q.step = int(Probe.value("step"))
+		q.x = float(Probe.value("x", str(BEATS[q.step][0])))
+		sip = float(Probe.value("sip", "0"))
+		_refresh()
+	if Probe.args.has("shot"):
+		Probe.shoot(Probe.value("shot"), int(Probe.value("frames", "10")))
 
 
 func _goal() -> float:
