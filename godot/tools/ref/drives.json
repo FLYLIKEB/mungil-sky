@@ -6,5 +6,8 @@
   "flight": [[0.3, "move_forward", true], [1.2, "jump", true], [1.25, "jump", false], [1.7, "jump", true], [1.75, "jump", false],
     [3.6, "jump", true], [3.65, "jump", false], [4.3, "jump", true], [4.35, "jump", false],
     [4.6, "move_forward", false], [4.6, "move_right", true], [4.9, "move_right", false], [4.9, "move_forward", true]],
-  "swim": [[0.3, "move_forward", true], [4.6, "move_forward", false], [5.0, "jump", true], [5.6, "jump", false], [6.2, "move_back", true]]
+  "swim": [[0.3, "move_forward", true], [4.6, "move_forward", false], [5.0, "jump", true], [5.6, "jump", false], [6.2, "move_back", true]],
+  "idle": [],
+  "fox": [[0.5, "greet", true], [0.55, "greet", false], [4.5, "greet", true], [4.55, "greet", false], [6, "greet", true], [6.05, "greet", false], [7.5, "greet", true], [7.55, "greet", false], [12.5, "move_right", true], [13, "move_right", false], [13.5, "move_back", true], [13.9, "move_back", false], [14.6, "move_right", true], [14.9, "move_right", false]],
+  "pets": [[0.5, "greet", true], [0.55, "greet", false], [4.5, "greet", true], [4.55, "greet", false], [6, "greet", true], [6.05, "greet", false], [7.5, "greet", true], [7.55, "greet", false], [12.5, "move_right", true], [12.95, "move_right", false], [14.2, "choice_1", true], [14.25, "choice_1", false], [15.6, "choice_1", true], [15.65, "choice_1", false], [17, "choice_2", true], [17.05, "choice_2", false], [19.5, "cancel", true], [19.55, "cancel", false], [20.5, "move_back", true], [22.3, "move_back", false], [26.5, "choice_1", true], [26.55, "choice_1", false], [28.5, "choice_1", true], [28.55, "choice_1", false], [30.5, "choice_2", true], [30.55, "choice_2", false], [33, "cancel", true], [33.05, "cancel", false]]
 }

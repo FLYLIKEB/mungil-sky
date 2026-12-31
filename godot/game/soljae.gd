@@ -16,7 +16,7 @@ var view := ThreeView.new()
 var cam := Camera3D.new()
 var baked: BakedScene
 var player := Player.new()
-var rig: HeroRig
+var pose: HeroPose
 var tail: MungilTail
 var hero: Node3D
 var t := 0.0
@@ -38,6 +38,18 @@ var journey: Dictionary = {}  # the save's j (read only here; main.js j)
 var obstacles: Obstacles
 var pressed: Array[String] = []
 var _clock: Array = []
+# B5 animals (systems/wildlife.gd, fox_space.gd, petting.gd, fish.gd).
+var j: Dictionary = {"foes": []}  # journey state; SaveStore's j once B7 loads it
+var space: FoxSpace
+var wildlife: Wildlife
+var petting: Petting
+var fish: Fish
+var _animals := ""
+var _animal_trace: Array = []
+var _now := -1.0  # --now0=<ms> --t0=<s>: replay main.js's clock (dt = (now - last) / 1000) for traces
+var _t_js := 0.0
+var _replay: Array = []
+var _actor := Wildlife.Actor.new()  # --replay=<animals.cjs trace>: the original's player, frame by frame
 
 func _ready() -> void:
 	add_child(view)
@@ -83,7 +95,7 @@ func _ready() -> void:
 	player.solids = baked.manifest.get("solids", [])
 	obstacles = Obstacles.new(player.solids, (baked.manifest.get("obstacles", {}) as Dictionary).get("pines", []))
 	player.obstacles = obstacles
-	rig = HeroRig.new(baked)
+	pose = HeroPose.new(baked)
 	tail = MungilTail.new(baked)
 	t = baked.t0
 	_steps = [Vector3(0, -100, 0), Vector3(0, -100, 0), Vector3(0, -100, 0), Vector3(0, -100, 0)]
@@ -104,6 +116,19 @@ func _ready() -> void:
 		_show_launch()
 	else:
 		_enter_play()
+	space = FoxSpace.new(Probe.value("space", "res://baked/animals/space.json"))
+	wildlife = Wildlife.new(baked, space)
+	wildlife.start(t, _jj())
+	wildlife.yield_fix = Probe.value("yield_fix", "1") == "1"  # owner asked: fox steps around the legs (work/wildlife.js yieldPath); --yield_fix=0 = the original
+	petting = Petting.new(baked, space, wildlife)
+	fish = Fish.new(baked)
+	_animals = Probe.value("animals")
+	if Probe.args.has("replay"):
+		_replay = JSON.parse_string(FileAccess.get_file_as_string(Probe.value("replay")))
+	if Probe.args.has("now0"):
+		_now = float(Probe.value("now0"))
+		_t_js = float(Probe.value("t0"))
+		wildlife.start(_t_js, _jj())
 	if Probe.args.has("drive"):
 		_drive = (JSON.parse_string(FileAccess.get_file_as_string(DRIVES)) as Dictionary)[Probe.value("drive")]
 	_track = Probe.value("track")
@@ -137,6 +162,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e.is_action_pressed("jump") and not e.is_echo():
 		_jump()
+	_animal_keys(e)
 	if e is InputEventMouseMotion and (e as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT:
 		_look((e as InputEventMouseMotion).relative)
 
@@ -264,15 +290,8 @@ func _process(dt: float) -> void:
 		dt = _clock.pop_front()
 	if elapsed == 0.0:
 		print("mungil: first frame at %d ms" % Time.get_ticks_msec())
-	# Timeline keys land before this frame's step, like a keydown before a tick.
-	while not _drive.is_empty() and float(_drive[0][0]) <= elapsed + 1e-6:
-		var ev: Array = _drive.pop_front()
-		if ev[2]:
-			Input.action_press(ev[1])
-			if ev[1] == "jump":
-				_jump()
-		else:
-			Input.action_release(ev[1])
+	if elapsed == 0.0:
+		_keys()  # later keys land after the animals' step (_update_animals)
 	elapsed += dt
 	t += dt
 	if _replace_at > 0.0 and elapsed >= _replace_at:  # main.js confirmTimer (600 ms)
@@ -299,13 +318,29 @@ func _process(dt: float) -> void:
 			hero.position = Vector3(player.x, player.y, player.z)
 			hero.rotation.y = player.heading
 		player.place_camera(cam, aspect)
+		if Probe.args.has("pick") and not has_meta("picked") and Engine.get_process_frames() >= 5:  # TEMP-PICK
+			set_meta("picked", 1)  # TEMP-PICK
+			var hr := Probe.value("hide", "0-0").split("-")  # TEMP-PICK
+			for i: int in range(int(hr[0]), int(hr[1]) + 1): if baked.mesh_nodes.has(i): baked.mesh_nodes[i].visible = false  # TEMP-PICK
+			var vp := Vector2(390, 844)  # TEMP-PICK
+			for i: int in baked.mesh_nodes:  # TEMP-PICK
+				var n: Node3D = baked.mesh_nodes[i]  # TEMP-PICK
+				if n is VisualInstance3D:  # TEMP-PICK
+					var c: Vector3 = n.global_transform * (n as VisualInstance3D).get_aabb().get_center()  # TEMP-PICK
+					if cam.is_position_behind(c) or c.distance_to(cam.global_position) > 12.0: continue  # TEMP-PICK
+					var sp := cam.unproject_position(c) / Vector2(get_viewport().size) * vp  # TEMP-PICK
+					print("PICK ", i, " ", baked.manifest.meshes[i].geoType, " ", sp.round(), " ", snappedf(c.distance_to(cam.global_position), 0.1), " ", c.snappedf(0.1))  # TEMP-PICK
 		if sea:
 			sea.update(player, dt)  # reads the swimmer only
 		if not journey.is_empty():
 			narrative.update(dt, player, journey, mode, tour.running)
 		Audio.update(t, dt, _sound_state())
-	rig.update(t, dt, player.pose_state(), HeroRig.body(player))
+	pose.apply(player.pose_state(), t, elapsed - takeoff)
 	tail.update(t, dt, player)
+	if mode == "play":
+		_update_animals(dt)
+	else:
+		_keys()
 	_meadow(dt)
 	baked.set_clock(t)
 	if _track != "":
@@ -360,3 +395,103 @@ func _meadow(dt: float) -> void:
 	_steps[2] = Vector3(0, -100, 0)
 	_steps[3] = _steps[3] if _steps[3].distance_squared_to(_steps[2]) <= 16.0 else _steps[2]
 	baked.set_uniform(&"meadowSteps", _steps)
+
+
+func _keys() -> void:
+	while not _drive.is_empty() and float(_drive[0][0]) <= elapsed + 1e-6:
+		var ev: Array = _drive.pop_front()
+		if ev[2]:
+			Input.action_press(ev[1])
+			if ev[1] == "jump":
+				_jump()
+			var k := InputEventAction.new()
+			k.action = ev[1]
+			k.pressed = true
+			_animal_keys(k)
+		else:
+			Input.action_release(ev[1])
+
+
+## main.js loop order: wildlife, petting, bond, fish (after the hero's pose).
+func _update_animals(frame_dt: float) -> void:
+	var j := _jj()
+	var at := t
+	var dt := frame_dt
+	if _now >= 0.0:
+		var last := _now
+		_now += 1000.0 / 60.0
+		dt = maxf(0.0, minf(0.1, (_now - last) / 1000.0))
+		_t_js += dt
+		at = _t_js
+	if not _replay.is_empty():
+		var k := mini(_animal_trace.size() + 1, _replay.size() - 1)
+		var v: Array = _replay[k].pv
+		_actor.x = v[0]
+		_actor.y = v[1]
+		_actor.z = v[2]
+		_actor.vx = v[3]
+		_actor.vy = v[4]
+		_actor.vz = v[5]
+		_actor.ground = int(v[6])
+		_actor.swim = v[7]
+		_actor.dive = v[8]
+		for i in (_replay[k].foes as Array).size():
+			if j.foes.size() <= i:
+				j.foes.append({})
+			j.foes[i] = _replay[k].foes[i]
+		# The original's rolling rocks (environment.js, B3), as fox-space solids and scares.
+		var zones: Array = _replay[k].get("zones", [])
+		for i in zones.size():
+			space.set_rock(i, zones[i][0], zones[i][1])
+		if _actor.ground >= 0 and _actor.ground < zones.size():
+			var z: Array = zones[_actor.ground]
+			wildlife.warn(_actor.ground, Vector4(z[0], z[1], z[2], z[3]), Wildlife.foe(j, _actor.ground), null, Wildlife.truthy(z[5]), j)
+		if hero:
+			hero.position = Vector3(_actor.x, _actor.y, _actor.z)
+			hero.rotation.y = float(_replay[k - 1].get("hy", hero.rotation.y))
+	var p: Object = player if _replay.is_empty() else _actor
+	var us := Time.get_ticks_usec()
+	space.calls = 0
+	petting.update_call(at, p, j, true)
+	wildlife.update(at, p, null, j)
+	petting.update(at, dt, p, j, cam, float(view.viewport.size.x) / maxf(1.0, float(view.viewport.size.y)))
+	fish.update(at, dt, p, petting.bond_state(), petting.hand_point(), hero.rotation.y if hero else 0.0)
+	if hero:
+		player.heading = hero.rotation.y  # petting/bond turn 문길 (hero.root.rotation.y)
+	# Timeline keys land between frames, like a keydown before the next tick
+	# (and before record.cjs/animals.cjs sample that tick).
+	_keys()
+	if _animals != "":
+		var row := wildlife.trace_row(p, j)
+		row.merge({"us": Time.get_ticks_usec() - us, "obstacles": space.calls, "clock": _t_js if _now >= 0.0 else t, "bond": petting.bond_state(), "petting": petting.state(), "fish": fish.state()})
+		_animal_trace.append(row)
+		if elapsed >= float(Probe.value("track_for", "8")):
+			var fa := FileAccess.open(_animals, FileAccess.WRITE)
+			fa.store_string(JSON.stringify(_animal_trace))
+			fa.close()
+			_animals = ""
+
+
+## main.js keys: G greet, 1/2 bond and play, Esc leave, , and . belly / play with the fox.
+func _animal_keys(e: InputEvent) -> void:
+	if e.is_echo():
+		return
+	var q: Object = player if _replay.is_empty() else _actor
+	var j := _jj()
+	if e.is_action_pressed("greet"):
+		petting.greet(q, j)
+	elif e.is_action_pressed("choice_1") and petting.target_name() != "" and not petting.domestic():
+		petting.act(q, j)
+	elif e.is_action_pressed("choice_2") and petting.target_name() != "" and petting.trust >= 2:
+		petting.act(q, j, true)
+	elif e.is_action_pressed("cancel"):
+		petting.stop_bond(true)
+	elif e.is_action_pressed("belly") or e.is_action_pressed("play_fox"):
+		if Wildlife.truthy(Wildlife.pet_of(j).get("tamed")) and wildlife.hint(q, j) != "":
+			petting.pet(q, j, "belly" if e.is_action_pressed("belly") else "play")
+
+
+## main.js has one j: the save's journey once loaded. Trace runs (--now0/--replay)
+## keep this file's own, the state animals.cjs recorded from.
+func _jj() -> Dictionary:
+	return j if journey.is_empty() or _now >= 0.0 or not _replay.is_empty() else journey

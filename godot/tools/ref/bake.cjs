@@ -89,20 +89,39 @@ fs.mkdirSync(out + '/programs', { recursive: true })
     }
     // Heroes (character.js) keep their node tree so Godot can pose them.
     const rigs = [], rigOf = new Map(), nodes = []
-    // expression.js keeps rest positions only in its closure: relax every face
-    // first, so the exported vertices are the rest face HeroRig.express() binds.
-    for (const h of (window.__mgHeroes || [])) h.express(null, 0, 0)
-    for (const h of (window.__mgHeroes || [])) {
+    // Animals (wildlife.js, bond.js pets) are rigs too. Far ones are hidden by
+    // wildlife() at bake time; export them all and keep their visible flag.
+    const wild = mg.scene.userData.wildAnimals || [], pets = mg.scene.userData.domestics || []
+    const skin = mg.scene.children.filter((o) => o.isMesh && o.geometry.type === 'SphereGeometry' && o.material.color && o.material.color.getHex() === 0xffc49c)
+    const hand = [...skin, ...mg.scene.children.filter((o) => o.isGroup && o.children.length === 6 && o.children.every((c) => skin.some((w) => w.geometry === c.geometry)))]
+    for (const [k, o] of hand.entries()) o.name ||= k ? 'palm' : 'wrist'
+    // bond.js: the visitor fish (underwater.js) that meets a swimmer's hand.
+    if (mg.scene.userData.visitor) { hand.push(mg.scene.userData.visitor); mg.scene.userData.visitor.name ||= 'visitor' }
+    const rigShown = new Map([...wild, ...pets, ...hand.map((o) => ({ root: o }))].map((a) => [a.root, a.root.visible]))
+    for (const o of rigShown.keys()) o.visible = true
+    for (const h of [...(window.__mgHeroes || []), ...[...wild, ...pets].map((a) => ({ root: a.root, animal: a })), ...hand.map((o) => ({ root: o }))]) {
       if (!h.root.parent) continue
       const rig = { index: rigs.length, name: h.root.name, root: nodes.length }
       h.root.traverse((o) => {
         rigOf.set(o, nodes.length)
         nodes.push({ id: nodes.length, rig: rig.index, parent: o === h.root ? -1 : rigOf.get(o.parent), name: o.name, type: o.type,
-          matrix: (o === h.root ? o.matrixWorld : o.matrix).toArray(), visible: o.visible })
+          matrix: (o === h.root ? o.matrixWorld : o.matrix).toArray(), visible: rigShown.has(o) ? rigShown.get(o) : o.visible })
       })
       rig.count = nodes.length - rig.root
-      rigs.push({ ...rig, hero: h })
+      const id = (o) => (o && rigOf.has(o) ? rigOf.get(o) : -1)
+      if (h.teaRig) { const r = h.teaRig; rig.tea = { pivot: id(r.pivot), torso: id(r.torso), head: id(r.head), limbs: r.limbs.map((l) => ({ s: l.s, arm: id(l.arm), leg: id(l.leg), knee: id(l.knee), pleats: id(l.pleats), sleeve: id(l.sleeve) })) } }
+      if (h.animal) {
+        const a = h.animal, pet = pets.includes(a)
+        const eyes = pet ? a.head.children.find((c) => c.children.some((m) => m.isMesh && m.name.endsWith('눈'))) : null
+        rig.animal = { kind: pet ? (a === pets[1] ? 'dog' : 'cat') : a.fox ? 'fox' : a.bird ? 'bird' : 'hare', island: a.island, phase: pet ? 0 : a.phase, yaw: pet ? a.root.rotation.y : a.target, alarm: a.alarm || 0, cooldown: a.cooldown || 0, lift: a.lift || 0, stride: a.stride || 0,
+          body: id(a.body), head: id(a.head), tail: id(a.tail), legs: a.legs.map(id), ears: a.ears.map(id), wings: (a.wings || []).map(id), eyes: id(eyes),
+          knees: pet ? a.legs.map((l) => id(l.children[0])) : [], pelt: id(a.body.children.find((n) => n.isMesh)), home: pet ? a.home.toArray() : null }
+      }
+      rigs.push({ ...rig, hero: h.animal ? null : h })
     }
+    // fish.js: one InstancedMesh of fish, one of ripple rings, one of droplets.
+    for (const o of mg.scene.children) if (o.isInstancedMesh && (o.renderOrder === 2 || o.renderOrder === 3) && o.material.transparent)
+      o.name ||= o.renderOrder === 2 ? 'fish' : o.geometry.type === 'RingGeometry' ? 'fishRings' : 'fishDrops'
     let pass = 0
     const meshObj = new Map()
     const visit = (o) => {
@@ -129,10 +148,6 @@ fs.mkdirSync(out + '/programs', { recursive: true })
     if (shown.length) renderer.compile(scene, camera)
     scene.traverseVisible(visit)
     for (const o of shown) { o.visible = false; meshes.find((d) => meshObj.get(d) === o).hidden = true }
-    // Hero parts hidden at bake time (sword, cup, lily, blade wake) go out too:
-    // character.js update() shows them per pose, so Godot needs their meshes.
-    const shownChain = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true }
-    for (const r of rigs) r.hero.root.traverse((o) => { if (!shownChain(o)) visit(o) })
     // atmosphere.js draws an 'air' scene (light shafts, dust) over the world with
     // the same camera, then a full-screen 'finish' grade that samples the frame.
     let finish = null
@@ -256,6 +271,7 @@ fs.mkdirSync(out + '/programs', { recursive: true })
       prologuePoses = { rig: { pivot: id(rig.pivot), torso: id(rig.torso), head: id(rig.head), limbs }, wakeIds: wakeIds.map(id), sipIds: sipIds.map(id), dt: 1 / 60, wake, sip }
     }
     for (const r of rigs) delete r.hero
+    for (const [o, v] of rigShown) o.visible = v
     const view = { fov: camera.fov, near: camera.near, far: camera.far, aspect: camera.aspect, position: camera.getWorldPosition(camera.position.clone()).toArray(),
       quaternion: camera.getWorldQuaternion(camera.quaternion.clone()).toArray() }
     const fog = scene.fog ? { color: lin(scene.fog.color), near: scene.fog.near, far: scene.fog.far, density: scene.fog.density } : null
