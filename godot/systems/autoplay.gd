@@ -49,6 +49,11 @@ var pushed := false
 var pending: Variant = null
 var laps := 0
 var flights: Array = []
+## design/autoplay.md extension (systems/tour/tour_ext.gd). null = the original tour.
+var ext: TourExt = null
+## main.js bond gate (design #1): the tour lets bond.update run only while it bonds.
+var bonding: bool:
+	get: return ext != null and ext.bonding(label)
 
 
 func _init(on_click: Callable, pines: Array = [], animals: Object = null) -> void:
@@ -92,7 +97,7 @@ static func steps() -> Array:
 		# Each visit has a reason. Do not spend quest supplies on an idle cup.
 		[["샘물"], func(c: Dictionary) -> bool: return c.home == 0 and not _t(c.j.get("cups")) and not _t(c.j.get("water"))],
 		[["바위 굴리기"], func(c: Dictionary) -> bool: return c.home == 0 and not c.tour.pushed and not _t(c.j.get("kills"))],
-		[["길 열기"], func(c: Dictionary) -> bool: return _t(_foe(c.j, c.home).get("hp")) and c.home in [0, 1, 4]],
+		[["길 열기"], func(c: Dictionary) -> bool: return _t(_foe(c.j, c.home).get("hp")) and c.home in c.fights],
 		[["여우와 친해지기", "배 쓰다듬기", "여우와 놀기"], func(c: Dictionary) -> bool: return c.fox != null and (int(c.fox.island) == c.home or _t(c.fox.get("tamed"))) and not c.tour.played and (c.home == 0 or not c.first)],
 		[["이야기"], func(c: Dictionary) -> bool: return c.quest and not _flag(c.j, "questStarted", c.home)],
 		[["벌목"], func(c: Dictionary) -> bool: return c.home == 0 and (c.j.get("felled", []) as Array).is_empty()],
@@ -126,6 +131,8 @@ func toggle(p: Object, on: bool) -> void:
 	laps = 0
 	tea = ""
 	label = "산책"
+	if ext:
+		ext.reset()
 
 
 func plan(p: Object, j: Dictionary) -> void:
@@ -140,6 +147,7 @@ func plan(p: Object, j: Dictionary) -> void:
 		"quest": world.places[home].resident != null and not _flag(j, "questDone", home),
 		"first": not _t(j.get("finished")), "won": _t(p.get("won")),
 		"fox": wildlife.call("spot", j) if wildlife else null,
+		"fights": ext.fights(j) if ext else [0, 1, 4],
 	}
 	for row: Array in teas():
 		if (row[1] as Callable).call(c):
@@ -149,6 +157,8 @@ func plan(p: Object, j: Dictionary) -> void:
 		if (row[1] as Callable).call(c):
 			for t: String in row[0]:
 				tasks.append(t)
+	if ext:
+		ext.plan(self, p, j)
 
 
 func ready(j: Dictionary) -> bool:
@@ -207,16 +217,21 @@ func update(dt: float, p: Object, j: Dictionary, mode: String, narrating := fals
 				_act("leave")
 		elif phase == "choose":
 			# A rejected selection stays on the chooser. Never retry it indefinitely.
-			if tea != "" and _t(j.get("leaves")) and _t(j.get("water")):
+			if tea != "" and _leaves(j) and _t(j.get("water")):
 				_act(tea)
 			else:
 				_act("leave")
 			tea = ""
 		return null
 	if _t(p.get("swim")) or _t(p.get("climb")):
+		var swim: Variant = ext.water(self, p, j, dt) if ext else null
+		if swim != null or (ext and wait > 0.0):
+			return swim
 		label = "물가에서 등반"
 		var w := water_target(p)
 		return {"x": w.dx, "z": w.dz}
+	if g < 0 and ext and ext.plunging:
+		return {"x": 0.0, "z": 0.0}  # design #3: fall into the sea, no lily, no rescue
 	if g < 0:
 		p.set("auto", true)
 		flying = true
@@ -255,15 +270,18 @@ func update(dt: float, p: Object, j: Dictionary, mode: String, narrating := fals
 	var site: Variant = world.homes.get(home)
 	var visiting: bool = site != null and (label == "찻길의 기억" if site.role == "witness" else (label == "이야기" or (label == "답례" and ready(j))))
 	var island := Terrain.island(home)
-	if site != null and not visiting and distance(p, island) > island.w + 0.6 and not _t(f.get("active")):
+	if site != null and not visiting and distance(p, island) > island.w + 0.6 and not _t(f.get("active")) and not (ext and ext.roams(label)):
 		label = "마을로 돌아가기"
 		return walk(p, visit_aim(site, p, false))
 	if _t(f.get("hp")) and (label == "길 열기" or _t(f.get("active"))):
 		return _fight(p, j, f)
 	age += dt
-	if age > (24.0 if visiting else 9.0) and label != "출발":
-		_done()
+	if age > (ext.limit(self, label, visiting) if ext else (24.0 if visiting else 9.0)) and label != "출발":
+		if not (ext and ext.expire(self, label)):
+			_done()
 		return null
+	if ext and ext.handles(label):
+		return ext.step(self, p, j, dt, narrating)
 	if HANDLERS.has(label):
 		return call(HANDLERS[label], p, j, narrating)
 	return _visit(p, j, site, visiting, narrating, companion)
@@ -401,7 +419,7 @@ func _visit(p: Object, j: Dictionary, site: Variant, visiting: bool, narrating: 
 	var kind := str(KINDS.get(label, "?"))
 	var regrow: Array = j.get("regrow", [])
 	if (kind == "guest" and not _t(j.get("finished"))) \
-			or (label == "차 한 잔" and (not _t(j.get("leaves")) or not _t(j.get("water")) or (home == 3 and _n(j.get("build")) < 3))) \
+			or (label == "차 한 잔" and (not _leaves(j) or not _t(j.get("water")) or (home == 3 and _n(j.get("build")) < 3))) \
 			or (kind == "pick" and _t(regrow[home])) \
 			or (kind == "pick" and home == 1 and _t(j.get("leaves")) and _t(j.get("water"))) \
 			or (label == "답례" and not ready(j)):
@@ -428,6 +446,19 @@ func _visit(p: Object, j: Dictionary, site: Variant, visiting: bool, narrating: 
 
 func itinerary() -> Dictionary:
 	return {"pending": pending, "flights": flights}
+
+
+## main.js gameState tour fields; design §6 adds the extension's.
+func state() -> Dictionary:
+	var s := {"tour": running, "task": label, "itinerary": itinerary()}
+	if ext:
+		s.merge(ext.state())
+	return s
+
+
+## Leaves for the chosen cup: the caddy's own tea counts too (design #9).
+func _leaves(j: Dictionary) -> bool:
+	return _t(j.get("leaves")) or (ext != null and tea != "" and ext.caddy(j, tea))
 
 
 # ---- small ports the tour reads (owners: homes.js B3, journey.js B9, flight.js B6) ----

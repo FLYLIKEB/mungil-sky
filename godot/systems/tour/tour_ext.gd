@@ -1,0 +1,463 @@
+# design/autoplay.md §1–§6: the tour's new labels on top of autoplay.js createTour() (no original).
+class_name TourExt
+extends RefCounted
+## Plugs into Tour (systems/autoplay.gd) through `tour.ext`. With ext null the
+## tour is the original, tick for tick. Same principle as the original: only
+## walk vectors and the buttons a player presses. No item grants, no
+## teleports, no writes to progression.
+##
+## Every branch reaches the game through `systems`, one object whose methods
+## the owning bundles fill in (B5 animals, B6/S1 sea and cliffs, G garden,
+## pottery, kiln, tea making). A missing method reads as "nothing there", so
+## the branch skips with a record and the tour goes on.
+##   animal(j, home, species) -> {x, z, alarm, trust} | null   (residents too; brook fish = the bank spot)
+##   farewell(species) -> bool          spring-flight.js farewell still playing
+##   sea_open(j, quest) -> bool         sea quest open ('찻짐', '오리베', '도공')
+##   cliff_edge(home, n, high) -> {x, z, ox, oz} | null   n-th edge, outward direction
+##   sea_items(j, quest) -> [{x, z, deep}]               what is still on the sand
+##   school(j) -> {x, z, rest} | null   fish school around the buoy
+##   wall(p, n) -> {dx, dz} | null      n-th nearest wall (n = 0 is the original waterTarget)
+##   sea_reward(j, home) -> {x, z} | null
+##   craft(j, home, label) -> {x, z, act, open?, stage?, done?} | null   garden, tea making, clay, wheel, kiln
+##   caddy(j, tea) -> bool              that tea is in the caddy (§1 #9)
+
+const PREFIXES := ["교감", "바다로", "바다 의뢰", "물고기 떼", "벼랑 오르기", "다원", "제다", "흙", "물레", "가마"]
+
+var systems: Object
+var coop := false  # main.js coop.enabled: sea and cliff rows are left out
+var plunging := false
+var bonded := {}  # species → lap it was bonded on
+var sea := {"stage": "", "picked": 0}
+var climbs := 0
+var garden: Array[String] = []
+var skipped: Array = []
+var tries := {}
+var sea_off := -1  # lap the sea was dropped on
+var _lap := 0
+var _sub := 0
+var _left := 0
+var _timer := 0.0
+var _edge := 0
+var _wall := 0
+var _item := 0
+var _items := -1
+var _stage := ""
+var _wet := false
+var _missing := ""
+
+
+func _init(game: Object = null) -> void:
+	systems = game
+
+
+func reset() -> void:
+	plunging = false
+	bonded = {}
+	sea = {"stage": "", "picked": 0}
+	climbs = 0
+	garden = []
+	skipped = []
+	tries = {}
+	sea_off = -1
+	_lap = 0
+	_wet = false
+	_fresh()
+
+
+func _fresh() -> void:
+	_sub = 0
+	_left = 0
+	_timer = 0.0
+	_item = 0
+	_items = -1
+	_stage = ""
+
+
+func handles(label: String) -> bool:
+	for k: String in PREFIXES:
+		if label.begins_with(k):
+			return true
+	return false
+
+
+## Sea legs may start past the island rim, so the "back to the village" walk stays off.
+func roams(label: String) -> bool:
+	return TourTable.sea(label)
+
+
+func bonding(label: String) -> bool:
+	return label.begins_with("교감") or label == "물고기 떼"
+
+
+func fights(j: Dictionary) -> Array:
+	return TourTable.FIGHTS_AFTER if Tour._t(j.get("finished")) else [0, 1, 4]
+
+
+func caddy(j: Dictionary, tea: String) -> bool:
+	return Tour._t(_ask("caddy", [j, tea]))
+
+
+## plan() tail: new labels after the original errands, before '출발'.
+func plan(tour: Tour, p: Object, j: Dictionary) -> void:
+	if tour.laps != _lap:
+		_lap = tour.laps
+		climbs = 0
+		garden = []
+	tries = {}
+	_edge = 0
+	_wall = 0
+	_fresh()
+	var add: Array[String] = []
+	if int(Tour._n(p.get("stage"))) >= 3:
+		for r: Array in TourTable.ROWS:
+			if r[2] != tour.route or r[1] != tour.home or (r[3] as Array).is_empty():
+				continue
+			var need: String = r[6]
+			if need.begins_with("sea:") and not Tour._t(_ask("sea_open", [j, need.substr(4)])):
+				continue
+			for l: String in r[3]:
+				if _wanted(tour, l, add):
+					add.append(l)
+	else:
+		for sp: String in TourTable.SMALL.get(tour.home, []):
+			if _wanted(tour, "교감 · " + sp, add):
+				add.append("교감 · " + sp)
+				break
+		if tour.home == 4:
+			var at := tour.tasks.find("차 한 잔")
+			for l: String in ["제다 · 녹차", "다원 · 따기 · 재래종"]:
+				tour.tasks.insert(at if at >= 0 else maxi(0, tour.tasks.find("출발")), l)
+	var end := tour.tasks.find("출발")
+	for l: String in add:
+		tour.tasks.insert(end if end >= 0 else tour.tasks.size(), l)
+		if end >= 0:
+			end += 1
+
+
+func _wanted(tour: Tour, l: String, add: Array[String]) -> bool:
+	if l == "길 열기" or tour.tasks.has(l) or add.has(l):
+		return false  # fights come from the original plan row (fights() widens it)
+	if TourTable.sea(l) and (coop or sea_off == tour.laps):
+		return false
+	var sp := TourTable.species(l)
+	return sp == "" or bonded.get(sp, -1) != tour.laps
+
+
+func _row(tour: Tour, label: String) -> Array:
+	var r := TourTable.row(tour.route, label)
+	if r.is_empty():  # §4 labels before the chapter ends
+		return [0, tour.home, tour.route, [label], 15.0 if label.begins_with("교감") else 20.0, "again" if label.begins_with("교감") else "stage", ""]
+	return r
+
+
+func limit(tour: Tour, label: String, visiting: bool) -> float:
+	if not handles(label):
+		return 24.0 if visiting else 9.0
+	var r := _row(tour, label)
+	# A running minigame has its own per-stage clock; a finished bond only waits on its farewell.
+	if (TourTable.rule(r, label) == "stage" and _sub >= 1) or (label.begins_with("교감") and _sub >= 3):
+		return INF
+	return TourTable.timeout(r, label)
+
+
+## The tour's timeout hit. Returns true when ext already moved the itinerary on.
+func expire(tour: Tour, label: String) -> bool:
+	if not handles(label):
+		_record(tour, label, "시간 초과")
+		return false
+	var r := _row(tour, label)
+	var why := "시간 초과" if _missing == "" else "연결 전: " + _missing
+	if TourTable.rule(r, label) == "resident" and _sub == 0:
+		why = "상주 없음"
+	if label == "바다로":
+		_drop_sea(tour, "바다로 " + why)
+		return true
+	_record(tour, label, why)
+	_fresh()
+	return false
+
+
+func _record(tour: Tour, label: String, why: String) -> void:
+	skipped.append({"lap": tour.laps, "route": tour.route, "home": tour.home, "row": _row(tour, label)[0], "label": label, "why": why, "age": snappedf(tour.age, 0.01)})
+
+
+func _finish(tour: Tour, why := "") -> void:
+	if why != "":
+		_record(tour, tour.label, why)
+	_missing = ""
+	_fresh()
+	tour._done()
+
+
+func _fail(tour: Tour, why: String) -> Variant:
+	var l := tour.label
+	tries[l] = int(tries.get(l, 0)) + 1
+	if TourTable.rule(_row(tour, l), l) == "again" and int(tries[l]) < TourTable.RETRIES:
+		_fresh()
+		tour.wait = TourTable.STARTLE_WAIT
+		return null
+	_finish(tour, why)
+	return null
+
+
+func _drop_sea(tour: Tour, why: String) -> void:
+	_record(tour, tour.label, why)
+	sea_off = tour.laps
+	plunging = false
+	var keep: Array[String] = []
+	for l: String in tour.tasks:
+		if not TourTable.sea(l):
+			keep.append(l)
+	tour.tasks = keep
+	tour.age = 0.0
+	tour.wait = 0.22
+	_fresh()
+
+
+func _ask(name: String, args: Array) -> Variant:
+	if systems == null or not systems.has_method(name):
+		_missing = name
+		return null
+	return systems.callv(name, args)
+
+
+## Ground step for a new label (tour.update() after fights and timeouts).
+func step(tour: Tour, p: Object, j: Dictionary, dt: float, _narrating: bool) -> Variant:
+	_missing = ""
+	var l := tour.label
+	if l.begins_with("교감"):
+		return _bond(tour, p, j)
+	if l == "바다로":
+		return _plunge(tour, p, dt)
+	if l == "바다 의뢰 · 답례":
+		var spot: Variant = _ask("sea_reward", [j, tour.home])
+		if spot == null:
+			_finish(tour, "대상 없음" if _missing == "" else "연결 전: " + _missing)
+			return null
+		if Tour.distance(p, spot) > 1.4:
+			return Tour.walk(p, spot)
+		_finish(tour)
+		tour._act("use", 0.25)
+		return null
+	if l.begins_with("벼랑 오르기"):
+		# On the ground again: the summit, or a rescue (§5: both end the errand).
+		if _wet:
+			climbs += 1
+			_wet = false
+			sea.stage = ""
+			_finish(tour)
+		else:
+			_finish(tour, "물에 안 들어감")
+		return null
+	if TourTable.sea(l):  # 바다 의뢰 · …, 물고기 떼 on land
+		if _wet:  # rescue: back on the island, plan it again without the sea
+			_wet = false
+			_drop_sea(tour, "rescue")
+			tour.plan(p, j)
+		else:
+			_finish(tour, "물 밖")
+		return null
+	return _craft(tour, p, j, dt)
+
+
+func _bond(tour: Tour, p: Object, j: Dictionary) -> Variant:
+	var sp := TourTable.species(tour.label)
+	var spec: Array = TourTable.SPECIES.get(sp, [2.0, 1.0])
+	var fish := sp.begins_with("물고기")
+	var a: Variant = _ask("animal", [j, tour.home, sp])
+	if a == null:
+		if TourTable.rule(_row(tour, tour.label), tour.label) == "resident" and _missing == "":
+			return null  # wait for the resident until the table's timeout
+		_finish(tour, "대상 없음" if _missing == "" else "연결 전: " + _missing)
+		return null
+	match _sub:
+		0:
+			if Tour._t(a.get("alarm")):
+				return _fail(tour, "놀라 달아남")
+			var d := Tour.distance(p, a)
+			if d > float(spec[0]) + 0.15:
+				var v := Tour.walk(p, a)
+				if d < 5.0:
+					var k := minf(1.0, float(spec[1]) / maxf(1e-9, Vector2(v.x, v.z).length()))
+					v = {"x": v.x * k, "z": v.z * k}
+				return v
+			_sub = 1
+			return null
+		1:
+			if Vector2(Tour._n(p.get("vx")), Tour._n(p.get("vz"))).length() > TourTable.CAN_BOND:
+				return null
+			_left = maxi(1, 2 - int(Tour._n(a.get("trust")))) - 1
+			_sub = 2
+			tour._act("bond", TourTable.BOND_GAP)
+		2:
+			if _left > 0:
+				_left -= 1
+				tour._act("bond", TourTable.BOND_GAP)
+			else:
+				bonded[sp] = tour.laps
+				_sub = 3
+				tour._act("bondPlay", TourTable.BOND_LINGER)
+		3:
+			if fish:
+				_finish(tour)
+				return null
+			_sub = 4
+			tour._act("bondExit", 0.4)
+		_:
+			if not Tour._t(_ask("farewell", [sp])):
+				_missing = ""
+				_finish(tour)
+	return null
+
+
+func _plunge(tour: Tour, p: Object, dt: float) -> Variant:
+	var edge: Variant = _ask("cliff_edge", [tour.home, _edge, tour.home == 3])
+	if edge == null:
+		_drop_sea(tour, "벼랑 끝 없음" if _missing == "" else "연결 전: " + _missing)
+		return null
+	if not plunging:
+		if Tour.distance(p, edge) > 0.5:
+			return Tour.walk(p, edge)
+		plunging = true
+		_timer = 0.0
+	_timer += dt
+	if _timer > TourTable.EDGE_WAIT:  # a rail or a wall held us on the edge
+		plunging = false
+		_edge += 1
+		if _edge >= TourTable.RETRIES:
+			_drop_sea(tour, "벼랑에서 못 떨어짐")
+			return null
+		_record(tour, tour.label, "다른 벼랑 끝으로")
+		return null
+	return {"x": float(edge.ox), "z": float(edge.oz)}
+
+
+## Swimming or climbing (before the original waterTarget). null = original behaviour.
+func water(tour: Tour, p: Object, j: Dictionary, dt: float) -> Variant:
+	_missing = ""
+	if tour.tasks.is_empty():
+		return null
+	var l: String = tour.tasks[0]
+	if not TourTable.sea(l):
+		return null
+	tour.label = l
+	if l == "바다로":
+		plunging = false
+		_wet = true
+		sea.stage = "물속"
+		_finish(tour)
+		return null
+	_wet = true
+	tour.age += dt
+	if l.begins_with("바다 의뢰 · ") and l != "바다 의뢰 · 답례":
+		return _salvage(tour, p, j, l.substr(8), dt)
+	if l == "물고기 떼":
+		return _school(tour, p, j)
+	if l.begins_with("벼랑 오르기"):
+		if Tour._t(p.get("climb")):
+			return null
+		if tour.age > TourTable.timeout([], l):
+			_wall += 1
+			_record(tour, l, "다른 벽으로")
+			tour.age = 0.0
+		var w: Variant = _ask("wall", [p, _wall]) if _wall > 0 else null
+		return {"x": w.dx, "z": w.dz} if w != null else null
+	if tour.age > 9.0:  # 답례 in the water: nothing to do until the climb
+		_finish(tour, "물속")
+	return null
+
+
+func _salvage(tour: Tour, p: Object, j: Dictionary, quest: String, dt: float) -> Variant:
+	sea.stage = quest
+	var items: Variant = _ask("sea_items", [j, quest])
+	var left := (items as Array).size() if items != null else 0
+	if _items >= 0 and left < _items:
+		sea.picked += _items - left
+		_timer = 0.0
+	_items = left
+	if left == 0:
+		_finish(tour, "" if items != null else "연결 전: " + _missing)
+		return null
+	if tour.age > _row(tour, tour.label)[4]:
+		_finish(tour, "다음 바퀴로 (%d 남음)" % left)
+		return null
+	_timer += dt
+	if _timer > TourTable.ITEM:
+		_timer = 0.0
+		_item += 1
+		_record(tour, tour.label, "물건 건너뜀")
+	var it: Dictionary = items[_item % left]
+	if Tour._t(it.get("deep")) and Tour.distance(p, it) < 0.8:
+		tour._act("jump", 0.6)
+		_timer += 0.6  # the item and errand clocks are real seconds; the tour skips ticks while a button waits
+		tour.age += 0.6
+		return null
+	return Tour.walk(p, it)
+
+
+func _school(tour: Tour, p: Object, j: Dictionary) -> Variant:
+	var s: Variant = _ask("school", [j])
+	if s == null:
+		_finish(tour, "떼 없음" if _missing == "" else "연결 전: " + _missing)
+		return null
+	if _sub == 0 and tour.age < 8.0 and not Tour._t(s.get("rest")):
+		var ang := atan2(p.z - float(s.z), p.x - float(s.x)) + 0.6
+		return Tour.walk(p, {"x": float(s.x) + 6.0 * cos(ang), "z": float(s.z) + 6.0 * sin(ang)})
+	match _sub:
+		0, 1:
+			_sub += 1
+			tour._act("bond", TourTable.BOND_GAP)
+		_:
+			bonded["물고기(바다)"] = tour.laps
+			_finish(tour)
+			tour._act("bondPlay", TourTable.BOND_LINGER)
+	return null
+
+
+## 다원 · 제다 · 흙 · 물레 · 가마: walk to the spot, press its button; a
+## minigame plays itself (its own auto judge, §1 #7) while we watch the clock.
+func _craft(tour: Tour, p: Object, j: Dictionary, dt: float) -> Variant:
+	var s: Variant = _ask("craft", [j, tour.home, tour.label])
+	if s == null:
+		_finish(tour, "할 일 없음" if _missing == "" else "연결 전: " + _missing)
+		return null
+	if Tour._t(s.get("done")):
+		if tour.label.begins_with("다원"):
+			garden.append(tour.label)
+		_finish(tour)
+		return null
+	if _sub == 0:
+		if Tour.distance(p, s) > 1.2:
+			return Tour.walk(p, s)
+		_sub = 1
+		_timer = 0.0
+		tour._act(str(s.act), 0.5)
+		if not s.has("open"):  # a plain use spot is done with one press
+			if tour.label.begins_with("다원"):
+				garden.append(tour.label)
+			_sub = 0
+			_finish(tour)
+			tour.wait = 0.5
+		return null
+	_timer += dt
+	if not Tour._t(s.get("open")):
+		if _timer > TourTable.UI:
+			_finish(tour, "UI 안 뜸")
+		return null
+	if str(s.get("stage", "")) != _stage:
+		_stage = str(s.get("stage", ""))
+		_timer = 0.0
+	if _timer > TourTable.ITEM:  # 제다 한 단계 20초 → 고름으로 맡긴다
+		_timer = 0.0
+		_record(tour, tour.label, "단계 고름: " + _stage)
+		tour._act("settle", 0.4)
+	return null
+
+
+## §6: added to gameState next to tour/task/itinerary.
+func state() -> Dictionary:
+	var now: Array[String] = []
+	for sp: String in bonded:
+		if bonded[sp] == _lap:
+			now.append(sp)
+	return {"bonded": now, "sea": sea.duplicate(), "climbs": climbs, "garden": garden.duplicate(), "skipped": skipped.duplicate(true), "plunging": plunging}

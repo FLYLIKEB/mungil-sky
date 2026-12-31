@@ -119,6 +119,20 @@ fs.mkdirSync(out + '/programs', { recursive: true })
       }
       rigs.push({ ...rig, hero: h.animal ? null : h })
     }
+    // Predators (enemy-skins.js createAnimal: the root above 'trunk', one per
+    // camp encounter) keep their tree too, for systems/combat.gd (kind 'predator').
+    const predators = []
+    scene.traverse((o) => { if (o.name === 'trunk' && o.parent?.parent && !rigOf.has(o)) predators.push(o.parent) })
+    for (const root of predators) {
+      const rig = { index: rigs.length, name: root.name, root: nodes.length, kind: 'predator' }
+      root.traverse((o) => {
+        rigOf.set(o, nodes.length)
+        nodes.push({ id: nodes.length, rig: rig.index, parent: o === root ? -1 : rigOf.get(o.parent), name: o.name, type: o.type,
+          matrix: (o === root ? o.matrixWorld : o.matrix).toArray(), visible: o.visible })
+      })
+      rig.count = nodes.length - rig.root
+      rigs.push({ ...rig, hero: null })
+    }
     // fish.js: one InstancedMesh of fish, one of ripple rings, one of droplets.
     for (const o of mg.scene.children) if (o.isInstancedMesh && (o.renderOrder === 2 || o.renderOrder === 3) && o.material.transparent)
       o.name ||= o.renderOrder === 2 ? 'fish' : o.geometry.type === 'RingGeometry' ? 'fishRings' : 'fishDrops'

@@ -36,8 +36,10 @@ var narrative := Narrative.new()
 var _more := false  # morePanel open
 var journey: Dictionary = {}  # the save's j (read only here; main.js j)
 var obstacles: Obstacles
+var combat: Combat  # systems/combat.gd: journey.js fights, combat-space.js bodies, battleView
 var pressed: Array[String] = []
 var _clock: Array = []
+var _clock_raw := false  # --clock steps still need main.js's hit-stop
 # B5 animals (systems/wildlife.gd, fox_space.gd, petting.gd, fish.gd).
 var j: Dictionary = {"foes": []}  # journey state; SaveStore's j once B7 loads it
 var space: FoxSpace
@@ -133,17 +135,24 @@ func _ready() -> void:
 		_drive = (JSON.parse_string(FileAccess.get_file_as_string(DRIVES)) as Dictionary)[Probe.value("drive")]
 	_track = Probe.value("track")
 	tour = Tour.new(_press)
+	if not Probe.active:
+		tour.ext = TourExt.new(null)  # a1-tour rows; no systems wired yet, so each skips with a record. Probes keep the original tour.
+	tour.can_parry = Journey.can_parry
 	if Probe.args.has("tour"):
 		var start: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Probe.value("tour")))
 		_set_journey(start.j)
 		player.x = start.p.x
 		player.y = start.p.y
 		player.z = start.p.z
+		if start.has("t"):
+			t = start.t  # combat-record.cjs: main.js t (the impact shake's clock)
 		_toggle_tour(true)
 	if Probe.args.has("clock"):
 		var rows: Array = JSON.parse_string(FileAccess.get_file_as_string(Probe.value("clock")))
 		for k in range(1, rows.size()):
-			_clock.append(float(rows[k][9]) - float(rows[k - 1][9]))
+			# combat-record.cjs rows carry the page clock (ms): main.js dt = (now - last) / 1000, before hit-stop.
+			_clock.append((float(rows[k].now) - float(rows[k - 1].now)) / 1000.0 if rows[k] is Dictionary else float(rows[k][9]) - float(rows[k - 1][9]))
+		_clock_raw = rows.size() > 1 and rows[1] is Dictionary
 	if Probe.args.has("shot"):
 		Probe.shoot(Probe.value("shot"), int(Probe.value("frames", "10")))
 
@@ -162,6 +171,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e.is_action_pressed("jump") and not e.is_echo():
 		_jump()
+	for id: String in ["heavy", "cut", "roll"]:  # main.js KeyL / KeyJ / KeyK → $(id).click()
+		if combat and mode == "play" and e.is_action_pressed(id) and not e.is_echo():
+			combat.press(id)
 	_animal_keys(e)
 	if e is InputEventMouseMotion and (e as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT:
 		_look((e as InputEventMouseMotion).relative)
@@ -197,6 +209,9 @@ func _on_pressed(id: String) -> void:
 				_toggle_tour(not tour.running if id == "tour" else false)
 		"jump":
 			_jump()
+		"cut", "heavy", "roll":  # #act buttons (390x844 touch HUD)
+			if combat and mode == "play":
+				combat.press(id)
 		"sound":  # main.js $('sound').onclick
 			Hud.put("sound", "text", "소리 켬" if Audio.toggle() else "소리 끔")
 		"music":
@@ -256,6 +271,11 @@ func _enter_play() -> void:
 func _set_journey(j: Dictionary) -> void:
 	journey = j
 	obstacles.restore_trees(journey.get("felled", []))
+	if journey.get("foes") is Array:
+		Journey.restore_animals(journey)  # main.js load()
+	CombatSpace.scenery = player.solids
+	combat = Combat.new(player, journey, Combat.Field.new(obstacles))
+	combat.attach(baked)
 
 
 ## main.js toggleTour(). The journey comes from the save (fresh game: data/fresh_save.json).
@@ -275,6 +295,8 @@ func _press(id: String) -> void:
 		obstacles.act(player, journey)  # main.js extra('earth')
 	if id == "guide" or id == "jump":
 		_jump()
+	if combat and id in ["cut", "heavy", "roll"]:
+		combat.press(id)
 
 
 func _jump() -> void:
@@ -288,6 +310,8 @@ func _process(dt: float) -> void:
 	# --clock: the original's own frame steps (its ms clock rounds dt differently).
 	if not _clock.is_empty():
 		dt = _clock.pop_front()
+	if (_clock_raw or Probe.value("clock") == "") and mode == "play" and combat:
+		dt = combat.frame_dt(dt)  # main.js advance(): hit-stop
 	if elapsed == 0.0:
 		print("mungil: first frame at %d ms" % Time.get_ticks_msec())
 	if elapsed == 0.0:
@@ -303,21 +327,35 @@ func _process(dt: float) -> void:
 	else:
 		player.diving = Input.is_action_pressed("jump")  # main.js keys.has('Space')
 		pressed.clear()
+		var active: bool = combat != null and str(journey.get("phase", "")) == ""
+		if combat:
+			combat.begin(dt, active)  # main.js combatStep before the frame
 		var travel: Variant = tour.update(dt, player, journey, "play") if tour.running else null
+		if combat:
+			combat.clock = t
+			combat.tick(dt)  # journey.js tick: timers, regrow, foes
 		if tour.running:
-			var regrow: Array = journey.get("regrow", [])
-			for i in regrow.size():
-				regrow[i] = maxf(0.0, float(regrow[i]) - dt)
 			# main.js: actionLabel($('tour'), 'Ⅱ ' + tour.label + ' · ', 'P ', '멈춤')
 			var full := "Ⅱ " + tour.label + " · P 멈춤"
 			Hud.put("tour", "html", '<span class="actionLabel" data-full="%s"><span>Ⅱ %s · <span>P </span>멈춤</span></span>' % [full, tour.label])
 		player.update(dt, Tour.stick(travel, player.yaw) if travel != null else GameInput.move_vector())
+		if combat:
+			combat.status()
+			if t > combat.notice_until and combat.notice_until > -INF:  # main.js: t > noticeUntil
+				Hud.put("toast", "text", "")
+				combat.notice_until = -INF
 		if not journey.is_empty():
 			obstacles.update(dt, [player], journey, str(journey.get("phase", "")) == "", player)
+		if combat and active:
+			combat.settle()
+			player.heading = combat.face(player.heading, dt)
 		if hero:
 			hero.position = Vector3(player.x, player.y, player.z)
 			hero.rotation.y = player.heading
 		player.place_camera(cam, aspect)
+		if combat:
+			combat.camera(cam, dt, t, active)
+			combat.dress(t)
 		if sea:
 			sea.update(player, dt)  # reads the swimmer only
 		if not journey.is_empty():
@@ -332,7 +370,9 @@ func _process(dt: float) -> void:
 	_meadow(dt)
 	baked.set_clock(t)
 	if _track != "":
-		_trace.append([snappedf(elapsed, 0.001), player.x, player.y, player.z, cam.global_position.x, cam.global_position.y, cam.global_position.z, tour.label if tour.running else "", " ".join(pressed)])
+		var foe_now: Dictionary = combat.foe() if combat else {}
+		_trace.append([snappedf(elapsed, 0.001), player.x, player.y, player.z, cam.global_position.x, cam.global_position.y, cam.global_position.z, tour.label if tour.running else "", " ".join(pressed),
+			foe_now.get("x", 0.0), foe_now.get("z", 0.0), foe_now.get("hp", 0.0), foe_now.get("wind", 0.0), foe_now.get("active", false), journey.get("hp", 0.0)])
 		if elapsed >= float(Probe.value("track_for", "8")):
 			var fa := FileAccess.open(_track, FileAccess.WRITE)
 			fa.store_string(JSON.stringify(_trace))
@@ -356,7 +396,7 @@ func _sound_state() -> Dictionary:
 	return {"mode": mode, "ground": i, "vx": player.vx, "vy": player.vy, "vz": player.vz, "swim": player.swim, "climb": player.climb, "glide": player.glide,
 		"fire_dist": dist.call("fire"), "spring_dist": dist.call("spring"), "phase": str(journey.get("phase", "")), "heat": float(journey.get("heat", 0)),
 		"slash": int(journey.get("slash", 0)), "build": int(journey.get("build", 0)), "style": str(journey.get("style", "")),
-		"foe_active": foe.get("active", false), "foe_wind": float(foe.get("wind", 0)) > 0.0, "foe_swing": float(foe.get("swing", 0)) > 0.0, "ready": false}
+		"foe_active": foe.get("active", false), "foe_wind": float(foe.get("wind", 0)) > 0.0, "foe_swing": float(foe.get("swing", 0)) > 0.0, "ready": Journey.can_parry(player, journey, foe)}
 
 
 ## main.js tick, mode intro (not dressing): the hero turns on the island,
