@@ -134,16 +134,21 @@ func _ready() -> void:
 	if Probe.args.has("drive"):
 		_drive = (JSON.parse_string(FileAccess.get_file_as_string(DRIVES)) as Dictionary)[Probe.value("drive")]
 	_track = Probe.value("track")
-	tour = Tour.new(_press) if Probe.active else Tour.new(_press, obstacles.pines, wildlife)  # probes keep the B11 golden setup
-	if not Probe.active:
-		tour.ext = TourExt.new(null)  # a1-tour rows; no systems wired yet, so each skips with a record. Probes keep the original tour.
+	var ext_on := not Probe.active or Probe.value("ext") == "1"  # --ext=1: a probe run with the live tour rows
+	tour = Tour.new(_press, obstacles.pines, wildlife) if ext_on else Tour.new(_press)  # probes keep the B11 golden setup
+	RenderingServer.global_shader_parameter_set(&"three_canopy_fade", 0.0 if Probe.active else 1.0)  # tour-bond: probes keep the original picture
+	if ext_on:
+		tour.ext = TourExt.new(TourSystems.new(player, _jj, wildlife, petting))  # tour-bond: bonding via B5; other rows skip with a record
 	tour.can_parry = Journey.can_parry
 	if Probe.args.has("tour"):
 		var start: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Probe.value("tour")))
 		_set_journey(start.j)
-		player.x = start.p.x
-		player.y = start.p.y
-		player.z = start.p.z
+		if start.has("p"):
+			player.x = start.p.x
+			player.y = start.p.y
+			player.z = start.p.z
+		else:
+			Flight.reset(player, int(start.stage), int(start.home))  # a save without a position starts at its island
 		if start.has("t"):
 			t = start.t  # combat-record.cjs: main.js t (the impact shake's clock)
 		_toggle_tour(true)
@@ -291,6 +296,8 @@ func _toggle_tour(on: bool) -> void:
 ## not ported yet; they are recorded for the trace only.
 func _press(id: String) -> void:
 	pressed.append(id)
+	if tour and tour.ext and tour.ext.systems is TourSystems and (tour.ext.systems as TourSystems).press(id):
+		return  # tour-bond: bond / bondPlay / bondExit
 	if id == "earth":
 		obstacles.act(player, journey)  # main.js extra('earth')
 	if id == "guide" or id == "jump":
@@ -331,6 +338,8 @@ func _process(dt: float) -> void:
 		if combat:
 			combat.begin(dt, active)  # main.js combatStep before the frame
 		var travel: Variant = tour.update(dt, player, journey, "play") if tour.running else null
+		if Probe.value("tourlog") == "1" and tour.running:
+			_tour_log()
 		if combat:
 			combat.clock = t
 			combat.tick(dt)  # journey.js tick: timers, regrow, foes
@@ -351,6 +360,7 @@ func _process(dt: float) -> void:
 			player.heading = combat.face(player.heading, dt)
 		if hero:
 			hero.position = Vector3(player.x, player.y, player.z)
+			RenderingServer.global_shader_parameter_set(&"three_hero_pos", hero.position + Vector3(0.0, 0.9, 0.0))  # tour-bond: canopy thinning
 			hero.rotation.y = player.heading
 		player.place_camera(cam, aspect)
 		if combat:
@@ -523,3 +533,18 @@ func _animal_keys(e: InputEvent) -> void:
 ## keep this file's own, the state animals.cjs recorded from.
 func _jj() -> Dictionary:
 	return j if journey.is_empty() or _now >= 0.0 or not _replay.is_empty() else journey
+
+
+var _log_label := ""
+var _log_skips := 0
+
+
+## --tourlog=1: print each label change and skip record (checks of the live tour rows).
+func _tour_log() -> void:
+	if tour.label != _log_label:
+		_log_label = tour.label
+		print("TOUR %.1f %s home=%d at %.1f,%.1f" % [elapsed, tour.label, tour.home, player.x, player.z])
+	if tour.ext and tour.ext.skipped.size() > _log_skips:
+		for k in range(_log_skips, tour.ext.skipped.size()):
+			print("SKIP %.1f %s" % [elapsed, JSON.stringify(tour.ext.skipped[k])])
+		_log_skips = tour.ext.skipped.size()

@@ -11,6 +11,8 @@
 global uniform vec3 three_hemi_sky;      // linear rgb × intensity
 global uniform vec3 three_hemi_ground;   // linear rgb × intensity
 global uniform vec3 three_sun_color;     // linear rgb × intensity
+global uniform vec3 three_hero_pos;      // tour-bond: 문길 chest, for thinning leaves in front of the camera
+global uniform float three_canopy_fade;  // tour-bond: 0 = original picture, 1 = thin leaves on the view line
 global uniform vec3 three_sun_dir;       // world space, towards the light
 global uniform vec3 three_fog_color;     // the fog colour as three uploads it (output/sRGB space)
 global uniform vec2 three_fog_range;     // near, far

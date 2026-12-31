@@ -712,6 +712,8 @@ html #teaStory footer {font-size:12px;opacity:.9}
 body:has(#teaStory:not([hidden])) #hud #mission {display:none}
 @media(max-width:760px) {html #teaStory header {display:none}}
 @media(max-width:760px) and (min-height:561px) {html #teaStory {top:max(10px,env(safe-area-inset-top))}}
+/* tour-bond: while 여행 멈춤 shows top-right, the caption sits under it instead of behind it */
+@media(max-width:760px) and (min-height:561px) {html body:has(#stopTrip:not([hidden])) #teaStory {top:calc(max(14px,env(safe-area-inset-top)) + 56px)}}
 /* Round two: almost no words while playing. */
 @keyframes foldAway {to {opacity:0;max-height:0;margin:0;padding:0}}
 /* Action buttons: mark plus one verb. Keys only until learned, and never on touch. */
