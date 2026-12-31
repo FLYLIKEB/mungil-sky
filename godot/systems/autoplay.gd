@@ -276,12 +276,7 @@ func update(dt: float, p: Object, j: Dictionary, mode: String, narrating := fals
 	label = tasks[0] if not tasks.is_empty() else "출발"
 	var site: Variant = world.homes.get(home)
 	if ext and inside(site, p):  # coordinator: stuck on indoor furniture for 3 s → step out of the door
-		var at_now := Vector2(p.x, p.z)
-		if at_now.distance_to(_still) > 0.2:
-			_still = at_now
-			_still_age = 0.0
-		_still_age += dt
-		if _still_age > 3.0 and not visiting_now(site, j):
+		if _stuck(p, dt) and not visiting_now(site, j):
 			p.x = float(site.gate.x)
 			p.z = float(site.gate.z)
 			_still_age = 0.0
@@ -291,7 +286,14 @@ func update(dt: float, p: Object, j: Dictionary, mode: String, narrating := fals
 	var island := Terrain.island(home)
 	if site != null and not visiting and distance(p, island) > island.w + 0.6 and not _t(f.get("active")) and not (ext and ext.roams(label)):
 		label = "마을로 돌아가기"
-		return walk(p, visit_aim(site, p, false))
+		var aim: Variant = visit_aim(site, p, false)
+		if ext and _stuck(p, dt):  # coordinator: pottery house gate, no progress for 3 s → step onto the road
+			p.x = float(aim.x)
+			p.z = float(aim.z)
+			_still_age = 0.0
+			ext.skipped.append({"lap": laps, "route": route, "home": home, "label": label, "why": "return stuck", "age": 3.0})
+			return null
+		return walk(p, aim)
 	if _t(f.get("hp")) and (label == "길 열기" or _t(f.get("active"))) and _skip_fight != home:
 		if ext:  # a fight with no foe-hp progress for STALL s is skipped
 			if _n(f.hp) != _stall_hp:
@@ -316,6 +318,16 @@ func update(dt: float, p: Object, j: Dictionary, mode: String, narrating := fals
 	if HANDLERS.has(label):
 		return call(HANDLERS[label], p, j, narrating)
 	return _visit(p, j, site, visiting, narrating, companion)
+
+
+## Moved less than 0.2 m for 3 s (ext safety nets).
+func _stuck(p: Object, dt: float) -> bool:
+	var at_now := Vector2(p.x, p.z)
+	if at_now.distance_to(_still) > 0.2:
+		_still = at_now
+		_still_age = 0.0
+	_still_age += dt
+	return _still_age > 3.0
 
 
 ## The tour stands still on purpose while it talks or serves tea inside.
