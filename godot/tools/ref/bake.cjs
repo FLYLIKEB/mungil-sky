@@ -312,7 +312,9 @@ fs.mkdirSync(out + '/programs', { recursive: true })
       }
     }
     const solids = (window.__mgSolids || []).map((b) => ({ x: b.x, z: b.z, c: b.c, s: b.s, w: b.w, d: b.d, top: b.top, bottom: b.bottom, raised: !!b.raised }))
-    return { prologuePoses, solids, geometries: [...geos.values()], meshes, nodes, rigs, clips, clipBytes: (() => { const u = new Uint8Array(new Float32Array(clipFloats).buffer); let b = ''; for (let i = 0; i < u.length; i += 0x8000) b += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(b) })(), finish, warn, env, inst, textures: texOut, programs: [...programs.values()], materials: [...materials.values()], lights, view, fog, background,
+    // world.js pines (main.js boundaries() repel, environment.js stones and fires).
+    const obstacles = { pines: (mg.scene.userData.pines || []).map((t) => ({ id: t.id, x: t.x, z: t.z, felled: !!t.felled })) }
+    return { prologuePoses, solids, obstacles, geometries: [...geos.values()], meshes, nodes, rigs, clips, clipBytes: (() => { const u = new Uint8Array(new Float32Array(clipFloats).buffer); let b = ''; for (let i = 0; i < u.length; i += 0x8000) b += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(b) })(), finish, warn, env, inst, textures: texOut, programs: [...programs.values()], materials: [...materials.values()], lights, view, fog, background,
       player: mg.p ? { x: mg.p.x, y: mg.p.y, z: mg.p.z } : null, look: mg.view, hour: mg.hour, mode: mg.mode, pixelRatio: renderer.getPixelRatio(),
       clear: (() => { const c = new (renderer.getClearColor(scene.fog ? scene.fog.color.clone() : camera.position.clone()).constructor)(); renderer.getClearColor(c); return lin(c) })() }
   }, state)

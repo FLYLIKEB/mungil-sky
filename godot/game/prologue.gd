@@ -37,6 +37,8 @@ var _motes: Array[Node3D] = []
 var _ceramic: Node3D
 var _tea: Node3D
 var _done := false
+var _shown := ""  # the ruinsLine text (main.js speakPrologue reads #ruins p)
+var _line: Dictionary = {}
 
 
 ## prologue.js canResume.
@@ -108,7 +110,8 @@ func _refresh() -> void:
 	var b: Array = BEATS[q.step]
 	Hud.put("ruinsHealth", "text", "반요 문길　" + ("부상  2 / 6" if q.step < 2 else "회복  6 / 6"))
 	Hud.put("ruinsTitle", "text", "서막　·　" + str(b[1]))
-	Hud.put("ruinsLine", "text", str(b[2]))
+	_shown = str(b[2])
+	Hud.put("ruinsLine", "text", _shown)
 	var wide := get_viewport().get_visible_rect().size.x / get_tree().root.content_scale_factor > 600.0
 	if flight > 0.0:
 		Hud.put("ruinsUse", "text", "솔재에 닿기")
@@ -118,7 +121,8 @@ func _refresh() -> void:
 		Hud.label("ruinsUse", str(b[3]), ("　" + ("Space" if q.step == 4 else "E")) if wide else "")
 	if sip > 0.0:
 		Hud.put("ruinsHealth", "text", "반요 문길　" + ("부상  2 / 6" if sip < 1.15 else "회복 중  4 / 6"))
-		Hud.put("ruinsLine", "text", SIP_LINES[0 if sip < 1.55 else 1])
+		_shown = SIP_LINES[0 if sip < 1.55 else 1]
+		Hud.put("ruinsLine", "text", _shown)
 		Hud.label("ruinsUse", "계속", "　E")
 	Hud.label("ruinsAuto", "Ⅱ 멈춤" if automatic else "▷ 자동", " P")
 	var off: Variant = "" if (q.step == 0 or flight > 0.0) else null
@@ -228,6 +232,7 @@ func _unhandled_input(e: InputEvent) -> void:
 func _process(dt: float) -> void:
 	t += dt
 	_update(dt)
+	_speak_prologue()
 	if not _done:
 		_draw_world(dt)
 	baked.set_clock(t)
@@ -238,7 +243,7 @@ func _update(dt: float) -> void:
 	age += dt
 	var goal := _goal()
 	var old := float(q.x)
-	var speaking := false  # sound.dialogueBusy: no voice yet (B8)
+	var speaking := Audio.dialogue_busy()  # sound.dialogueBusy
 	if sip > 0.0:
 		var was := sip
 		if not (speaking and ((was < 1.55 and was + dt >= 1.55) or was + dt >= 3.2)):
@@ -324,3 +329,15 @@ func _serve() -> void:
 
 static func _mat(a: Array, o: int) -> Transform3D:
 	return Transform3D(Vector3(a[o], a[o + 1], a[o + 2]), Vector3(a[o + 4], a[o + 5], a[o + 6]), Vector3(a[o + 8], a[o + 9], a[o + 10]), Vector3(a[o + 12], a[o + 13], a[o + 14]))
+
+
+## main.js speakPrologue(): one line object per shown text, spoken until done.
+func _speak_prologue() -> void:
+	var parts := _shown.split("　")
+	if parts.size() < 2 or parts[1].is_empty():
+		return
+	if _line.get("shown", "") != _shown:
+		_line = Sound.make_line(parts[0], parts[1])
+		_line.shown = _shown
+	if Audio.enabled and not _line.done and not Audio.dialogue_busy():
+		Audio.speak(_line)

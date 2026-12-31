@@ -13,6 +13,7 @@ GameInput="*res://core/game_input.gd"
 SaveStore="*res://core/save_store.gd"
 Probe="*res://core/probe.gd"
 Hud="*res://ui/hud_model.gd"
+Audio="*res://systems/sound.gd"
 
 [audio]
 general/text_to_speech=true

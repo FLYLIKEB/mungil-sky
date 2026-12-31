@@ -47,6 +47,7 @@ var open_at := -1.0
 var clock := 0.0
 var diving := false  # main.js keys.has('Space') while swimming
 var solids: Array = []  # scenery.js oriented boxes (bake manifest.solids)
+var obstacles: Obstacles  # main.js boundaries(): residents, pines, the house (null: the house only)
 
 # main.js view state
 var yaw := 0.0
@@ -105,6 +106,9 @@ func update(dt: float, move: Vector2) -> String:
 
 ## main.js boundaries(): the house's walls and porch steps (residents: B5).
 func _boundaries() -> void:
+	if obstacles:
+		obstacles.boundaries(self)
+		return
 	if ground < 0:
 		return
 	var site := Flight.home(ground)
@@ -115,23 +119,7 @@ func _boundaries() -> void:
 
 ## scenery.js resolveScenery(): push out of each oriented box.
 func _resolve_scenery() -> void:
-	for b: Dictionary in solids:
-		if y > float(b.top) or y + 1.6 < float(b.bottom):
-			continue
-		var c: float = b.c
-		var s: float = b.s
-		var dx := x - float(b.x)
-		var dz := z - float(b.z)
-		var u := dx * c - dz * s
-		var v := dx * s + dz * c
-		var du := float(b.w) + 0.23 - absf(u)
-		var dv := float(b.d) + 0.23 - absf(v)
-		if du <= 0.0 or dv <= 0.0:
-			continue
-		var px := (signf(u) if u != 0.0 else 1.0) * du if du < dv else 0.0
-		var pz := 0.0 if du < dv else (signf(v) if v != 0.0 else 1.0) * dv
-		x += px * c + pz * s
-		z += pz * c - px * s
+	Obstacles.resolve_scenery(solids, self)
 
 
 func _reset() -> void:
