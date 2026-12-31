@@ -543,6 +543,8 @@ var _log_skips := 0
 
 ## --tourlog=1: print each label change and skip record (checks of the live tour rows).
 func _tour_log() -> void:
+	if tour.label == "이야기" and tour.home == 2 and fmod(elapsed, 1.0) < 0.017:
+		print("DBG pos %.2f,%.2f v %.2f,%.2f" % [player.x, player.z, player.vx, player.vz])  # TEMP-DBG
 	if tour.label != _log_label:
 		_log_label = tour.label
 		print("TOUR %.1f %s home=%d at %.1f,%.1f bonded=%s trust=%s" % [elapsed, tour.label, tour.home, player.x, player.z, JSON.stringify(tour.ext.bonded.keys()) if tour.ext else "", JSON.stringify(_jj().get("animalTrust", {}))])
