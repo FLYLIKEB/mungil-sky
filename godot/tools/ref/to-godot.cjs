@@ -227,7 +227,7 @@ function translate(id) {
     let hint = ''
     if (u.type === 'sampler2D') {
       const t = texInfo(name)
-      if (t) hint = ' : ' + [t.colorSpace === 'srgb' ? 'source_color' : null, t.minFilter >= 1007 ? (t.minFilter === 1008 || t.minFilter === 1005 ? 'filter_linear_mipmap' : 'filter_linear') : (t.minFilter === 1003 || t.minFilter === 1004 ? 'filter_nearest_mipmap' : 'filter_nearest'),
+      if (t) hint = ' : ' + [t.colorSpace === 'srgb' ? 'source_color' : null, t.minFilter >= 1006 ? (t.minFilter === 1006 ? 'filter_linear' : 'filter_linear_mipmap') : (t.minFilter === 1003 ? 'filter_nearest' : 'filter_nearest_mipmap'),
         t.wrapS === 1000 ? 'repeat_enable' : 'repeat_disable'].filter(Boolean).join(', ')
     }
     const nm = rename[name] || name

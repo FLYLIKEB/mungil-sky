@@ -89,6 +89,9 @@ fs.mkdirSync(out + '/programs', { recursive: true })
     }
     // Heroes (character.js) keep their node tree so Godot can pose them.
     const rigs = [], rigOf = new Map(), nodes = []
+    // expression.js keeps rest positions only in its closure: relax every face
+    // first, so the exported vertices are the rest face HeroRig.express() binds.
+    for (const h of (window.__mgHeroes || [])) h.express(null, 0, 0)
     for (const h of (window.__mgHeroes || [])) {
       if (!h.root.parent) continue
       const rig = { index: rigs.length, name: h.root.name, root: nodes.length }
@@ -126,6 +129,10 @@ fs.mkdirSync(out + '/programs', { recursive: true })
     if (shown.length) renderer.compile(scene, camera)
     scene.traverseVisible(visit)
     for (const o of shown) { o.visible = false; meshes.find((d) => meshObj.get(d) === o).hidden = true }
+    // Hero parts hidden at bake time (sword, cup, lily, blade wake) go out too:
+    // character.js update() shows them per pose, so Godot needs their meshes.
+    const shownChain = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true }
+    for (const r of rigs) r.hero.root.traverse((o) => { if (!shownChain(o)) visit(o) })
     // atmosphere.js draws an 'air' scene (light shafts, dust) over the world with
     // the same camera, then a full-screen 'finish' grade that samples the frame.
     let finish = null

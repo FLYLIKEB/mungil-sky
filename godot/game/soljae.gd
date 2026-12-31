@@ -16,7 +16,7 @@ var view := ThreeView.new()
 var cam := Camera3D.new()
 var baked: BakedScene
 var player := Player.new()
-var pose: HeroPose
+var rig: HeroRig
 var tail: MungilTail
 var hero: Node3D
 var t := 0.0
@@ -83,7 +83,7 @@ func _ready() -> void:
 	player.solids = baked.manifest.get("solids", [])
 	obstacles = Obstacles.new(player.solids, (baked.manifest.get("obstacles", {}) as Dictionary).get("pines", []))
 	player.obstacles = obstacles
-	pose = HeroPose.new(baked)
+	rig = HeroRig.new(baked)
 	tail = MungilTail.new(baked)
 	t = baked.t0
 	_steps = [Vector3(0, -100, 0), Vector3(0, -100, 0), Vector3(0, -100, 0), Vector3(0, -100, 0)]
@@ -304,7 +304,7 @@ func _process(dt: float) -> void:
 		if not journey.is_empty():
 			narrative.update(dt, player, journey, mode, tour.running)
 		Audio.update(t, dt, _sound_state())
-	pose.apply(player.pose_state(), t, elapsed - takeoff)
+	rig.update(t, dt, player.pose_state(), HeroRig.body(player))
 	tail.update(t, dt, player)
 	_meadow(dt)
 	baked.set_clock(t)
