@@ -49,6 +49,11 @@ func press(id: String) -> bool:
 			petting.act(player, j, true)
 		"bondExit":
 			petting.stop_bond(true)
+		"pet":  # autoplay.js _fox: G
+			petting.greet(player, j)
+		"belly", "playFox":  # , and . (soljae._animal_keys)
+			if Wildlife.truthy(Wildlife.pet_of(j).get("tamed")) and _near_fox():
+				petting.pet(player, j, "belly" if id == "belly" else "play")
 		_:
 			return false
 	return true
