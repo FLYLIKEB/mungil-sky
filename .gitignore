@@ -17,3 +17,12 @@ node_modules/
 *.jpg
 *.jpeg
 *.heic
+
+/v1-preserved/
+/Mungil-Tea.html
+/v2-captures/
+/Mungil-Preview.html
+
+# Private local soundtrack and standalone music preview
+/Morning_Tea_and_Iron.mp3
+/Mungil-Music.html

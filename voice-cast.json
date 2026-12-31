@@ -1,0 +1,89 @@
+{
+  "models": {
+    "design": "mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-bf16",
+    "clone": "mlx-community/Qwen3-TTS-12Hz-0.6B-Base-bf16",
+    "asr": "mlx-community/whisper-large-v3-turbo"
+  },
+  "bitrate": "32k",
+  "attempts": 4,
+  "max_cer": 0.2,
+  "voices": {
+    "mungil": {
+      "seed": 3,
+      "ref_text": "백합을 펴니 아버지의 글씨가 번져 나온다. 첫 잔이 돌아오거든, 장부에서 지워진 이름을 찾아라.",
+      "instruct": "Korean teenage boy, about eighteen or nineteen. Clear, light, slightly high boyish voice, youthful but not childish. Calm, quiet and understated delivery, plain conversational Korean. Not cartoonish, not exaggerated, not an announcer."
+    },
+    "yeoni": {
+      "seed": 7,
+      "ref_text": "내일은 돌샘에 같이 가자. 그날 노를 저었던 아이들이 차를 배우러 온대.",
+      "instruct": "Korean woman in her twenties. Relaxed, slightly indifferent tone that is warm underneath, medium pitch, casual everyday speech. Not dramatic, not an announcer."
+    },
+    "senrikyu": {
+      "seed": 1,
+      "ref_text": "찾지 못한 사람을 그리워하는 고통도, 원한다면 이 방에서 지워 주마.",
+      "instruct": "Elderly Korean man in his seventies, a tea master. Slow, soft, deep and serene voice with gentle pauses, calm and unhurried. Natural, not theatrical."
+    },
+    "mucha": {
+      "seed": 1,
+      "ref_text": "차를 들여온 사람의 등은 닳았는데 이름은 없네.",
+      "instruct": "Korean woman in her early twenties, a traveler searching for her lost father. Soft, warm, medium-low female voice, earnest and thoughtful, calm natural storytelling. Not childish, not dramatic, not an announcer."
+    },
+    "oribe": {
+      "seed": 1,
+      "ref_text": "네 아버지는 흠이 있어야 시간이 머문다 했지.",
+      "instruct": "Korean man in his fifties, an eccentric but warm tea master. Mellow, slightly playful, relaxed baritone, unhurried natural speech. Not theatrical."
+    },
+    "potter": {
+      "seed": 5,
+      "ref_text": "네 아버지는 흠을 남기라 했다. 선생은 덜어내라 했다. 어느 쪽이 길이지?",
+      "instruct": "Korean man in his sixties, a mountain potter. Deep, low-pitched, husky male bass voice, gruff and terse, plain working man's speech. Not theatrical."
+    },
+    "merchant": {
+      "seed": 1,
+      "ref_text": "찻짐을 나르던 사람들의 이름이 장부에서 지워졌어. 찻값만 남았지.",
+      "instruct": "Korean traveling tea merchant, a man in his forties. Friendly, brisk, mid-pitched voice, casual and practical, a little worldly. Not theatrical."
+    },
+    "father": {
+      "seed": 5,
+      "ref_text": "물이 끓기 전에 서두르지 마라. 길도 차도, 네가 닿을 때 비로소 한 번의 자리가 된단다.",
+      "instruct": "Korean father in his forties, gentle and warm. Mellow mid-range baritone, kind and soft-spoken, a little husky, speaking quietly to his grown child. Not theatrical."
+    },
+    "daimyo": {
+      "seed": 1,
+      "ref_text": "그 여우는 차가 사람보다 오래 남아서는 안 된다고 했지. 그래서 그의 지도를 빼앗았다.",
+      "instruct": "Korean feudal lord, a man in his fifties. Deep low male voice, cold and firm, measured and controlled authority. Not shouting, not theatrical."
+    },
+    "monk": {
+      "seed": 1,
+      "ref_text": "그 여우는 시간을 거슬러 향이 나는 숲으로 갔다.",
+      "instruct": "Elderly Korean Buddhist monk in his eighties. Very calm, airy, thin aged voice, slow and peaceful. Not theatrical."
+    },
+    "yokai": {
+      "seed": 1,
+      "ref_text": "힘으로 얻은 기억도 네가 책임져야 할 기억이다.",
+      "instruct": "Old Korean forest hermit and tea master, mysterious. Raspy, rough, low gravelly voice, slow and stern. Not theatrical, not a monster voice."
+    }
+  },
+  "speakers": {
+    "문길": "mungil",
+    "연이": "yeoni",
+    "연이의 글씨": "yeoni",
+    "센리큐": "senrikyu",
+    "평상의 노인": "senrikyu",
+    "이름 없는 노다인": "senrikyu",
+    "무차우": "mucha",
+    "무차우 · 백국의 빈집": "mucha",
+    "무차우의 찻길 수첩": "mucha",
+    "찻길 수첩": "mucha",
+    "사발의 굽": "mucha",
+    "설원 다실의 빈자리": "mucha",
+    "후루타 오리베": "oribe",
+    "산악 도공": "potter",
+    "떠돌이 차 상인": "merchant",
+    "찻물에 비친 아버지의 잔영": "father",
+    "아버지의 목소리": "father",
+    "다이묘": "daimyo",
+    "승려": "monk",
+    "요괴 다인": "yokai"
+  }
+}

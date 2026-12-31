@@ -5,17 +5,22 @@
   "type": "module",
   "scripts": {
     "build": "node build.cjs",
-    "test": "node --test flight.test.js",
+    "test": "node --test live-voice.test.js homes.test.js meadow.test.js combat-space.test.js bond.test.js pet-clearance.test.js terrain.test.js fox-terrain.test.js fox-space.test.js flight.test.js journey.test.js coop.test.js quests.test.js combat.test.js lab.test.js autoplay.test.js autoplay-combat.test.js character-pose.test.js mungil-tail.test.js wind-run.test.js fish.test.js",
     "lint": "eslint --no-config-lookup --rule 'no-unused-vars:[error,{\"args\":\"none\"}]' --rule 'no-unreachable:error' --rule 'no-dupe-keys:error' *.js *.cjs",
     "typecheck": "tsc --allowJs --checkJs --noEmit --target ES2022 --moduleResolution bundler --module esnext --skipLibCheck main.js",
-    "verify": "npm run lint && npm run typecheck && npm test && bash verify.sh"
+    "verify": "npm run lint && npm run typecheck && npm test && bash verify.sh && node journey-check.cjs"
   },
   "devDependencies": {
-    "three": "0.187.0",
+    "@types/three": "0.187.0",
     "esbuild": "0.27.7",
-    "playwright": "1.66.0",
     "eslint": "9.39.4",
-    "typescript": "5.9.3",
-    "@types/three": "0.187.0"
+    "playwright": "1.66.0",
+    "three": "0.187.0",
+    "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "@dgreenheck/ez-tree": "1.1.0",
+    "postprocessing": "6.39.6",
+    "zzfx": "1.4.0"
   }
 }

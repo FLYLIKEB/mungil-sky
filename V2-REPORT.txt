@@ -1,0 +1,197 @@
+문길 · 무차우의 찻길  |  로컬 두 번째 여정
+
+실행
+/Users/jwp/Developer/mungil-sky/Mungil-Preview.html
+/Users/jwp/Developer/mungil-sky/Mungil-Tea.html
+Chrome에서 같은 파일을 계속 열어야 저장이 이어진다. 웹 서버와 추가 설치가 필요 없다.
+새로고침하면 이어가기를 고르고 P를 눌러 여행을 재개한다. 창을 교체하거나 사용자의 저장을 덮지 않았다.
+첫 버전 Mungil.html 및 원래 캡처 8개는 v1-preserved에도 별도로 보관했다. 로컬 작업이며 배포·푸시는 하지 않았다.
+
+짧게 해보기
+• WASD나 방향키로 이동하고 드래그와 휠로 시점을 조절한다. 화면 조이스틱·동작 버튼도 있다.
+  가장자리에서 그대로 떨어진 뒤 Space로 백합을 편다. 점프한 경우 공중에서 한 번 더 누른다.
+  꽃잎을 접어 가속한 뒤 다시 펴거나 선회한다. 수면에서는 Space로 잠수하고 벽으로 계속 밀면 오른다.
+  Q 행선지, F 안내 비행, R 복귀, T 시간대, C 옷장, B 기록, P 자동 여행. 이동 입력이나 P로 자동을 중단한다.
+• E로 들샘에서 잎과 물을 모으고 화로에서 1~6 육대다류, 7 말차를 고른다. 기본은 감상이다.
+  A로 직접 우리기를 선택하고 E 또는 하단 버튼으로 온도와 우림을 정한다. 말차는 차선으로 격불한다.
+  음식은 제외했다. 돌샘물로 청차, 이슬터에서 말차, 약초섬과 솔재에서 녹차를 내면 각 의뢰를 진행할 수 있다.
+• 전투는 붉은 예고에 K 회피, 가까이 왔을 때 금빛 J 받아치기, J 베기, L 강공이다. 나무 옆 J 두 번으로 목재를 얻는다.
+  Y는 장소에 따라 바위 밀기·불 피우기와 끄기·개울에 벼락 흘리기다. M은 매번 경로가 바뀌는 깃발 도전, 1·2로 보상 선택.
+  G로 솔재 샘 곁 여우와 세 번 교감한다. 이후 쉼표는 배 쓰다듬기, 마침표는 놀이, X 관찰, Z 동물 도감이다.
+• 세 봉인 뒤에도 계속 탐험한다. 빈 다실의 화로에 목재 3개를 써서 마루·기둥·지붕과 자리를 갖춘다.
+  긴 평상은 노인, 돌정원은 누이 연이로 이어진다. 손님과 대화하고 한 잔 더 대접한 뒤 다시 말을 건다.
+  정체 공개 뒤 T로 센리큐 말차 시연을 볼 수 있다. 찻잎과 샘물이 필요하다. 대화 중 좌우로 시점을 돌린다.
+  이슬터·돌샘·약초섬에서 섬 중심으로부터 남쪽 약 5.5m의 금색 표식에 다가가 E로 기억을 끝까지 듣는다.
+  각각 다이묘의 지도, 승려의 빈자리, 다인의 숲 이야기가 B에 남는다. 전투·다도 분기의 대사를 회상으로 각색했다.
+• 동행 메뉴의 좌우 분할은 문길과 지우의 카메라를 각각 드래그한다. 지우는 8·4·5·6 이동, 0 점프·백합·잠수,
+  3 복귀, 7 채집, 9 검격, U 여우 교감. H 포옹, V 짧은 볼 뽀뽀, N 밀기·잡기·던지기와 협동 발판.
+  / 입력 예시 ‘문길 앞으로 0.3초, 지우 오른쪽 0.5초, 지우 점프, 지우 활공’. 이름이 있는 명령을 순서대로 해석한다.
+  2인은 한 기기의 공유 진행이다. 문길이 대화와 다도를 주도한다. 자동 음성 식별·동시 음성 처리·온라인 연결은 없다.
+• I 실험장에서는 O로 이름 붙인 조합을 쓴다. 이단점프와 착지 충격, 연쇄 번개, 질주 충돌, 폭발, 거대 회전,
+  분신과 자동 검격, 세 갈래 분열·약한 중력 등을 본편과 분리했다. 무한 분열과 무한 생성 세계는 구현하지 않았다.
+  본편은 여섯 섬과 지정된 지형·사물의 상호작용이다. 모든 표면에 오르거나 모든 사물을 잡는 물리 시뮬레이터는 아니다.
+
+원작과 참고 이미지
+원작 /Users/jwp/Developer/samurai-tea-fox/data/generated/events.json, characters.json, shops.json
+https://app.notion.com/p/3c9373699e6681c99fcef696011649ef
+https://app.notion.com/p/3c9373699e6681129603d149e97f20c1
+56개 사건의 대사와 장면을 수첩·현장에 연결했다. 원작 모든 분기 규칙을 옮기지는 않았다. NPC-REFERENCES.txt에 역할과 초상 경로가 있다.
+문길 참고 /Users/jwp/Library/Application Support/orca/agent-session-attachments/cf433e88-31a1-4f7a-ab39-0d7bb1b70bef/IMG_8220.jpg
+/Users/jwp/Documents/Muchau-fox-approved
+/Users/jwp/Documents/t-approved.png
+/Users/jwp/Documents/Muchau-bird-approved.png
+/Users/jwp/Documents/Muchau-wolf-approved.png
+/Users/jwp/Documents/Muchau-bear-approved.png
+/Users/jwp/Documents/Muchau-leopard-approved.png
+/Users/jwp/Documents/Muchau-boar-approved.png
+/Users/jwp/Documents/Muchau-SenRikyu-approved
+/Users/jwp/Documents/Yeoni.png
+/Users/jwp/Documents/Merchant.png
+/Users/jwp/Documents/Potter.png
+/Users/jwp/Documents/Oribe.png
+/Users/jwp/Documents/Father.png
+/Users/jwp/Documents/Daimyo.png
+/Users/jwp/Documents/SnowMonk.png
+/Users/jwp/Documents/TeaMaster.png
+위 파일은 외형 참고용이다. 3D 메시와 동작은 코드로 만들었다. 호랑이는 기존 모델을 유지했다. 새 호랑이·격자 오리베는 미적용이다.
+‘산리 피거스’는 정확한 프로젝트를 특정하지 못했다. 참고 UI는 로컬 선립 티버스다.
+
+검증과 한계
+• Chrome 159, WebGL 2, Playwright 격리 세션에서 file:// 직접 실행, 외부 요청 차단. 데스크톱 1280×800, 1152×720과
+  터치 모사 390×844 등으로 확인했다. 실제 휴대폰과 듀얼 모니터 OS 포커스 전환, Mac 절전은 직접 검증하지 않았다.
+• npm run verify는 린트·타입·단위 테스트와 빈 루프백 포트의 preview_server.py 검사, 오프라인 여정 검사다.
+  최종 린트·타입·테스트 65개 통과. 기존 3봉인 안내·수동 착지·저고도 복귀·재건·이어가기를 포함한다.
+  1280×800 짧은 렌더 표본은 활공 60.08fps, 일반 60.73fps로 측정했다. 전 기기·장시간·분할 화면 성능 보장은 아니다.
+  자동 멧돼지전은 오프라인 Chrome에서 세 차례 예고·회피·반격과 약 14초 뒤 다음 행동을 확인했다.
+  autoplay-combat.test.js는 5종 × 4주사율 × 차 효과 유무, autoplay.test.js는 재착륙과 4주사율 경로를 검사한다.
+  cast-check.cjs, boar-check.cjs, voice-check.cjs, hall-check.cjs 등은 반복 시험을 위해 별도 저장 슬롯에 상황을 준비한다.
+  게임의 수동 입력과 테스트용 시작 상태를 구분했다. 모든 분기를 처음부터 수동 완주한 것은 아니다.
+• 자동 여행은 브라우저의 타이머가 실행될 때만 진행한다. 렌더 정지 중 계산은 깨어날 때 최대 5초씩 처리한다.
+  창을 최소화하지 않고 게임을 별도 창에 보이는 상태로 두는 편이 좋다. 숨김 탭 365초 시험에서 270초까지 의뢰 4건,
+  302초 출발지에서 330초 착지권으로 안내가 바뀌었지만 그 뒤 35초는 정체 여부를 판별하지 못했다.
+  복귀 직후 1초 동안 중복 보상이 없었고 W·P로 멈췄다. 숨김 중 gameState는 마지막 렌더 표본이라 DOM과 저장도 대조했다.
+• 오프라인 한국어 대사는 기존 macOS 합성 음성 14개로 일부 대사만 낭독한다. 성우나 새 AI 모델이 아니다.
+  자동 진행 수정 전 약 2초마다 대사가 잘렸다. 수정 후 센리큐 세 대사 모두 끝까지 재생, 동시 피크 1, 퇴장 후 신호 0.
+  사용자 환경의 실제 겹침은 재현하지 못했다. 생략·음소거와 디코드 지연 중 나가기를 별도로 검사했다.
+  외부 서비스 연결이나 모델 설치 없이 유지했다. 선택 후 로컬에서 미리 합성해 AAC로 넣는 방식을 검토할 수 있다.
+  한국어 Qwen3-TTS 1.7B VoiceDesign은 Apache-2.0, 원본 약 4.52GB(3.83GB와 토크나이저 682MB), Python 3.9+와 PyTorch, qwen-tts가 필요하다.
+  https://github.com/QwenLM/Qwen3-TTS
+  https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign/tree/main
+  Apple Silicon용 MLX 4비트 변환본은 약 2.31GB, Python 3.11+와 MLX Audio가 필요하다.
+  https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-4bit/tree/main
+  한국어 Supertonic 3은 약 415MB, ONNX 약 398MB와 음색당 약 292KB, Python 3.9+, ONNX Runtime, NumPy, SoundFile이 필요하다.
+  코드 MIT와 모델 OpenRAIL-M 사용 제한을 구분해야 한다. 별도 의존성의 설치 용량과 한국어 실청 품질은 미측정이다.
+  https://github.com/supertone-oss-archive/supertonic
+  https://huggingface.co/supertone-oss-archive/supertonic-3/tree/main
+  https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE
+
+가시 창과 숨김 탭 구분
+격리한 Chrome 159에서 다른 창에 wasdp를 실제 전송했다. 두 창 모두 document.hasFocus()가 true여서 blur 이벤트만 모사했다.
+이는 가시 창에서 입력이 분리되는 시험이며 실제 Mac 앱 전환과는 다르다. 절전이나 스로틀 정책은 바꾸지 않았다.
+해당 시험이 시작된 프리뷰 기준으로 15초 여우 신뢰 3, 90초 봉인과 의뢰 각 2, 150초 다실 완공 및 세 봉인,
+210초 의뢰 3, 270초 의뢰 4·차 6·전투 6, 302초 다실 착지권(플레이 256.40초), 315초 손님(269.40초),
+330초 솔바람뜰 비행(278.48초), 365초 이슬터 늑대전(313.33초)으로 포커스 복귀 전에도 움직였다.
+365초와 복귀 직후 좌표 (-9.42,21,-46.24), 차 7, 전투 9, 찻잎 17, 물 2로 같았다. 1초 후까지 중복 보상 없고 W·P 중지 성공.
+이후 추가한 세 인물과 길어진 동물 공방·낭독은 개별 검사했다. 이 변경을 전부 포함한 365초 반복이나 절전 후 동작은 미검증이다.
+별도 장시간 시험 원본은 v2-captures/window-test.log 및 hidden-test.log이다. npm run verify 65개·브라우저·오프라인 통과.
+다음 미세 조정인 약초섬 바위 시작 위치·따르기 표시 이동은 별도 Chrome 멧돼지전과 다도, 전체 인물 검사 및 65개 재검사에 포함했다.
+렌더와 캡처를 여러 Chrome 세션에서 동시 실행하면 시뮬레이션이 실제 시간보다 느려졌다. 교감 검사는 게임 시간으로 동기화했다.
+동물 시안·인물 조형·음성·다도·전투는 파일을 나눠 병렬 작업했고 빌드와 프리뷰 교체는 한 곳에서 담당했다.
+
+실제 화면 폴더 /Users/jwp/Developer/mungil-sky/v2-captures/
+face-new.png, landscape.png, landing.png, mobile-play.png, boar-wind.png, leopard-contact.png, jiwoo-dive.png,
+oolong-hands.png, matcha-hands.png, master-whisk.png, master-sip.png, pet-play.png, pet-angle.png, pet-phone.png,
+cast-daimyo.png, cast-monk.png, cast-master.png 및 각 -side.png. 기록용 캡처는 기능별 검증 시점이 다르다.
+최종 단일 HTML SHA-256 985df57f93a27975649dd78aca0c984cb1d44bfe93407c544cf6eecb347fcc3d
+
+변경 파일 목록 (빌드·캡처 제외)
+.gitignore
+SOURCES.txt
+build.cjs
+character.js
+check.cjs
+effects.js
+flight.js
+flight.test.js
+main.js
+package.json
+shell.html
+wind.js
+world.js
+NPC-REFERENCES.txt
+V2-REPORT.txt
+adventure-check.cjs
+affection.js
+animals-check.cjs
+autoplay-combat.test.js
+autoplay.js
+autoplay.test.js
+background-check.cjs
+background-long.cjs
+boar-check.cjs
+camp.js
+cast-check.cjs
+ceremony-check.cjs
+ceremony.js
+chronicle.js
+cliffs.js
+combat-check.cjs
+combat.test.js
+command-check.cjs
+companion.js
+coop.js
+coop.test.js
+daimyo.js
+diversity-check.cjs
+enemy-skins.js
+environment.js
+father.js
+field-guide.js
+forest-models.js
+fox-model.js
+hall-check.cjs
+journey-check.cjs
+journey.js
+journey.test.js
+lab.js
+lab.test.js
+leopard-check.cjs
+meadow-models.js
+merchant.js
+narrative-check.cjs
+narrative.js
+oribe.js
+pair-check.cjs
+party-check.cjs
+pet-check.cjs
+petting.js
+potter.js
+predator-models.js
+preview.cjs
+quests.js
+quests.test.js
+rikyu.js
+shore-check.cjs
+sky-check.cjs
+snow-monk.js
+sound.js
+story.js
+swim-check.cjs
+tea-check.cjs
+tea-master.js
+tea-ui.js
+teamwork-check.cjs
+teamwork.js
+teaware.js
+timing-check.cjs
+tour-check.cjs
+trails.js
+underwater.js
+villagers.js
+voice-check.cjs
+voices.json
+voices.mjs
+waterfall.js
+wildlife.js
+witnesses.js
+yeoni.js

@@ -1,0 +1,109 @@
+문길 · 무차우 인물 참고표
+결말과 인물 정체 포함 / 로컬 원본 열람용
+
+원작의 명명 인물 9명은 주인공 1명과 그 밖의 인물 8명이다. 별도 화자 3명은 아래에 따로 적었다.
+현재 섬에서 대화할 수 있는 3D 인물은 차 상인, 오리베, 도공, 아버지의 잔영 4명, 다이묘·승려·다인 3명과 다실 손님 2종이다. 다실의 두 조형은 선택한 양식에 따라 한 명씩 등장한다.
+‘원작’은 데이터에 명시된 이름과 사건, ‘그림’은 실제 초상과 전신을 보고 기록한 관찰, ‘현재’는 로컬 코드에서 확인한 구현이다. 복식 명칭과 색은 그림을 설명하는 표현이며 별도 의상 설정으로 확정된 것이 아니다.
+
+원작 자료
+/Users/jwp/Developer/samurai-tea-fox/data/generated/characters.json
+/Users/jwp/Developer/samurai-tea-fox/data/generated/events.json
+/Users/jwp/Developer/samurai-tea-fox/data/generated/shops.json
+현 게임의 모델과 사건
+/Users/jwp/Developer/mungil-sky/villagers.js
+/Users/jwp/Developer/mungil-sky/quests.js
+/Users/jwp/Developer/mungil-sky/camp.js
+/Users/jwp/Developer/mungil-sky/story.js
+/Users/jwp/Developer/mungil-sky/narrative.js
+/Users/jwp/Developer/mungil-sky/chronicle.js
+
+CHR-1　아버지 — 차를 사랑하는 구미호
+원작　무차우가 백국에서 찾아 나서는 아버지. 첫 여정의 쪽지와 차통, 반복되는 꿈과 향의 흔적으로 등장한다. PRO-01~05, repeat_run_father_dream, veteran_run_father_memory.
+그림　주황 갈색 여우 귀, 흰 눈썹과 볼털, 웃는 눈. 짙은 갈색 겉옷과 흰 깃, 손에 든 갈색 다완. 전신은 흰 털과 여러 갈래 꼬리가 두드러져 초상과 색 차이가 있다.
+현재　약초섬. 실물 재회가 아닌 찻물 위의 청록빛 반투명 잔영. 주황빛 바탕과 흰 볼, 아홉 꼬리, 찻잔을 든 자세. 두 섬의 녹차를 비교하는 의뢰는 현 게임에서 만든 진행 방식이다.
+초상　/Users/jwp/Developer/samurai-tea-fox/assets/sprites/portraits/major/chr_1_kitsune_father_96x96.png
+전신　/Users/jwp/Developer/samurai-tea-fox/assets/sprites/characters/family/chr-1-kitsune-father/kitsune_father_front_64x64.png
+
+CHR-2　황무지 보스 — 다이묘
+원작　황무지 보스. 무차우 아버지의 지도를 빼앗았다고 밝힌다. B03-03, B03-P.
+그림　상투, 짙은 눈썹과 수염, 넓은 어깨를 덮는 검은 털 장식, 붉은 갈색 갑주와 금빛 끈. 전신에는 긴 무기와 등 뒤 깃발이 보인다.
+현재　이슬터 남쪽. 검은 털과 갑주, 팔짱, 해와 물결 깃발. 지도를 빼앗은 이유를 들려준다.
+초상　/Users/jwp/Developer/samurai-tea-fox/assets/sprites/portraits/major/chr_2_wasteland_daimyo_96x96.png
+전신　/Users/jwp/Developer/samurai-tea-fox/assets/sprites/characters/bosses/chr-2-wasteland-daimyo/wasteland_daimyo_front_64x64.png
+
+CHR-3　후루타 오리베 — 불완전함의 다인
+원작　불완전함의 다인. 무차우 아버지가 맡긴 잔을 지켰고, 다도와 검에 따라 다른 응답을 한다. B01-02, B01-P, B01-C, B01-OUT.
+그림　검은 머리를 높이 묶고 밝은 겹깃, 어두운 바탕에 주황·금빛 꽃무늬가 있는 옷을 입었다. 전신에서는 녹색 잔이 보인다.
+현재　이슬터. 짙은 갈색 꽃무늬 도포, 상투, 녹유 사발과 좌판. 니시오 말차 격불 7회와 차 효과 연장은 현 게임에서 정한 의뢰와 보상이다.
+초상　/Users/jwp/Developer/samurai-tea-fox/assets/sprites/portraits/major/chr_3_furuta_oribe_96x96.png
+전신　/Users/jwp/Developer/samurai-tea-fox/assets/sprites/characters/rivals/chr-3-furuta-oribe/furuta_oribe_front_64x64.png
+
+CHR-4　설원 보스 — 승려
+원작　설원 보스. 아버지가 시간을 거슬러 향이 나는 숲으로 갔다는 단서를 준다. B04-P, B04-OUT.
+그림　삭발, 길고 흰 눈썹과 수염, 큼직한 염주, 눈 덮인 짙은 겉옷과 지팡이. 전신은 황토색 가사에 가까운 옷과 지팡이로 단순화됐다.
+현재　돌샘 남쪽. 눈이 내린 어깨와 흰 수염, 염주와 지팡이. 설원 다실의 빈자리와 숲으로 향한 아버지를 증언한다.
+초상　/Users/jwp/Developer/samurai-tea-fox/assets/sprites/portraits/major/chr_4_snow_monk_96x96.png
+전신　/Users/jwp/Developer/samurai-tea-fox/assets/sprites/characters/bosses/chr-4-snow-monk/snow_monk_front_64x64.png
+
+CHR-5　센리큐 — 이름 없는 노다인
+원작　이름 없는 노다인. 국경에서 첫 차를 건네며 마지막 다실에서 역사와 통제에 관해 무차우와 맞선다. PRO-07~08, FIN-02~06, FIN-T. ???와 다실의 주인도 CHR-5다.
+그림　검은 높은 모자, 굵은 회백색 눈썹, 주름진 얼굴, 먹색 겹옷과 어두운 다완. 설원 승려의 긴 흰 수염과 구별된다.
+현재　긴 평상 다실의 손님. 이름을 묻고 한 잔 더 내면 정체를 밝힌다. 모자를 벗은 삭발, 회백색 눈썹과 짧은 턱수염, 먹회색 법의, 갈색 다완을 갖췄다. 정체를 밝힌 뒤 T로 말차 시연을 청한다. 연이와 다리를 건넌 이야기는 현 게임의 각색이다.
+초상　/Users/jwp/Developer/samurai-tea-fox/assets/sprites/portraits/major/chr_5_sen_rikyu_96x96.png
+전신　/Users/jwp/Developer/samurai-tea-fox/assets/sprites/characters/bosses/chr-5-sen-rikyu/sen_rikyu_front_64x64.png
+
+CHR-6　열대우림 보스 — 요괴 다인
+원작　열대우림 보스. 아버지가 숲과 사람을 따로 셀 수 없다고 말했음을 전한다. 힘으로 얻은 기억의 책임을 묻는다. B05-03, B05-C.
+그림　초상에는 올이 풀린 넓은 삿갓, 어두운 얼굴에 빛나는 두 눈, 긴 흰 수염과 거친 갈색 겉옷이 보인다. 전신은 여우 귀와 흰 가면 같은 얼굴, 보랏빛 불꽃과 남색 옷으로 다르게 표현된다.
+현재　약초섬 남쪽. 거친 겉옷과 삿갓, 흰 수염과 지팡이. 숲과 사람을 따로 셀 수 없다는 아버지의 말을 전한다.
+초상　/Users/jwp/Developer/samurai-tea-fox/assets/sprites/portraits/major/chr_6_yokai_tea_master_96x96.png
+전신　/Users/jwp/Developer/samurai-tea-fox/assets/sprites/characters/bosses/chr-6-yokai-tea-master/yokai_tea_master_front_64x64.png
+
+CHR-7　산악 지역 보스 — 도공
+원작　산악 지역 보스. 흠을 남기라는 아버지와 덜어내라는 선생의 가르침 사이에서 묻는다. B02-01~03, B02-P.
+그림　굵은 팔, 검은 상투와 풍성한 수염, 드러난 어깨, 흙빛 작업복과 붉은 갈색 항아리. 전신에는 등짐이 보인다.
+현재　솔바람뜰. 수염과 상투, 걷어 올린 소매에 해당하는 맨팔, 앞에서 감싸 든 흙 항아리와 옹기 좌판. 돌샘물을 구해 무이수선을 우리는 의뢰는 현 게임의 각색이다.
+초상　/Users/jwp/Developer/samurai-tea-fox/assets/sprites/portraits/major/chr_7_mountain_potter_96x96.png
+전신　/Users/jwp/Developer/samurai-tea-fox/assets/sprites/characters/bosses/chr-7-mountain-potter/mountain_potter_front_64x64.png
+
+CHR-8　무차우
+원작　원작의 주인공. 사라진 아버지를 찾아 홍국의 시대를 지나며 역사에 남지 않은 사람들의 흔적을 좇는다. PRO-01, B01-01, FIN-T, FIN-EP.
+그림　여우 귀와 흰 주둥이, 삿갓, 주황 목도리, 짙은 청색 옷, 어깨 뒤 칼자루. 전신에는 흰 꼬리 끝이 보인다.
+현재　현 게임에서는 일지와 장면 자막의 화자다. 플레이어 문길 또는 들판의 동행 여우를 무차우의 3D 모델로 단정할 근거는 없다.
+초상　/Users/jwp/Developer/samurai-tea-fox/assets/sprites/portraits/major/chr_8_muchau_96x96.png
+전신　/Users/jwp/Developer/samurai-tea-fox/assets/sprites/characters/player/chr-8-fox-samurai/fox_samurai_front_idle_64x64.png
+
+CHR-9　떠돌이 차 상인
+원작　떠돌이 차 상인. shops.json의 판매자 wandering_tea_merchant다. 판매 항목의 상태는 테스트로 적혀 있다.
+그림　검은 머리, 황갈색 삿갓, 흰 깃과 짙은 겉옷, 등짐과 어깨끈. 전신에는 茶가 적힌 상자가 보인다.
+현재　솔재. 삿갓과 넓은 나무 등짐, 찻잔과 좌판을 갖췄다. 짐꾼의 장부와 찻잎 교환은 원작 B01-01의 짐꾼 이야기를 현 게임에 연결한 의뢰다.
+초상　/Users/jwp/Developer/samurai-tea-fox/assets/sprites/portraits/major/chr_9_wandering_tea_merchant_96x96.png
+전신　/Users/jwp/Developer/samurai-tea-fox/assets/sprites/characters/npcs/chr-9-wandering-tea-merchant/wandering_tea_merchant_front_64x64.png
+
+원작에 대사가 있지만 위 9명과 별개인 화자
+백국 노인　NPC-BAEK-ELDER-01, PRO-05. 자신의 어린 시절에도 아버지의 얼굴이 같았다고 증언한다. 이름 없는 노다인과 별개 ID다.
+신사 지기　shrine_keeper, mountain_shrine_echo. 산길에 남은 향을 묻는다.
+길가 찻집 주인　traveler_host, roadside_teahouse_intro. 낡은 다관과 첫 물맛을 전한다. 차 상인과 별개 ID다.
+세 사람의 전용 초상과 복장은 위 원작 인물표와 초상 묶음에서 확인되지 않았다. 현 게임에는 일지로만 등장한다. 일반 주민 그림을 특정 인물의 전용 시안으로 사용했다는 근거는 없다.
+일반 주민 그림　/Users/jwp/Developer/samurai-tea-fox/assets/sprites/characters/npcs/ambient/robed-villager/robed_villager_front_64x64.png
+
+현 게임 고유 인물
+연이　문길의 누이. 피란선과 편지의 주인공이며 돌정원 다실의 손님이다. 검은 머리를 뒤로 묶고 비녀를 꽂았다. 청회색 옷과 밝은 깃, 회녹색 다완은 현 게임의 선택이다. 원작 9명에 포함되지 않는다.
+모델　/Users/jwp/Developer/mungil-sky/camp.js
+대사　/Users/jwp/Developer/mungil-sky/story.js
+문길　현재 조작하는 검은 가르마 머리의 주인공. 쪽빛 기본 의상과 칼집, 백합을 사용한다. NPC가 아니다.
+모델　/Users/jwp/Developer/mungil-sky/character.js
+지우　협동 모드에서 조작하는 동행 캐릭터. 녹색 계열 복식과 별도 머리 모양을 쓴다. 원작 인물표의 NPC가 아니다.
+모델　/Users/jwp/Developer/mungil-sky/companion.js
+
+보조 참고용 기존 캡처
+아래는 시점에 따라 현재 버전과 차이가 있을 수 있는 과거 로컬 캡처다.
+/Users/jwp/Developer/mungil-sky/v2-captures/guest-front.png
+/Users/jwp/Developer/mungil-sky/v2-captures/guest-side.png
+/Users/jwp/Developer/mungil-sky/v2-captures/tour-손님31.png
+/Users/jwp/Developer/mungil-sky/v2-captures/tour-이야기00.png
+/Users/jwp/Developer/mungil-sky/v2-captures/tour-이야기11.png
+/Users/jwp/Developer/mungil-sky/v2-captures/tour-이야기21.png
+/Users/jwp/Developer/mungil-sky/v2-captures/face-new.png
+
+범위　인물과 대사가 있는 화자를 기준으로 정리했다. 야생동물과 전투 몬스터, 시스템 화자, 런타임 샘플은 인물 수에 넣지 않았다.

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>무차우 · 개발용 저장 복사</title>
+<style>
+body{margin:10vh auto;max-width:38rem;padding:0 1rem;background:#10272c;color:#fff7df;font:17px/1.7 system-ui}
+textarea{box-sizing:border-box;display:block;width:100%;margin:.8rem 0;padding:1rem;background:#fff9ea}
+button,a{padding:.7rem 1rem;background:#f3dc98;color:#13272c;border:none;border-radius:.4rem;font:inherit}
+button:disabled{opacity:.45}
+</style>
+<h1>개발용 저장 복사</h1>
+<p>원래 게임에서 직접 복사한 <code>mungil.tea.v2</code> 값만 넣으세요. 이 브라우저의 빈 개발 저장칸에만 복사합니다. 원본은 바뀌지 않습니다.</p>
+<p>마지막 저장 섬에서 이어집니다. 비행 위치와 대화, 자동 여행 순서는 저장되지 않습니다. 이어하기 후 자동 여행 버튼으로 다시 출발하세요.</p>
+<label>V2 저장값<textarea id="source" rows="6" spellcheck="false" autocomplete="off" maxlength="1048576"></textarea></label>
+<p id="status" role="status"></p>
+<button id="copy" disabled>이 주소에 복사</button>
+<a href="/" hidden id="openGame">게임 열기 · 이어하기 선택</a>
+<script>
+const slot = 'mungil.tea.v2'
+const source = document.querySelector('#source')
+const statusText = document.querySelector('#status')
+const copyButton = document.querySelector('#copy')
+function check() {
+  copyButton.disabled = true
+  try {
+    if (localStorage.getItem(slot) !== null) {
+      statusText.textContent = '이 주소에 저장이 있어 덮어쓰지 않습니다. 빈 포트를 사용하세요.'
+      return
+    }
+    if (!source.value.trim()) {
+      statusText.textContent = '아직 복사하지 않았습니다.'
+      return
+    }
+    const d = JSON.parse(source.value)
+    const j = d.j
+    const island = n => Number.isInteger(n) && n >= 0 && n < 6
+    if (d.version !== 2 || !island(d.home) || !island(d.stage) || d.stage > 3 ||
+        !Number.isFinite(d.elapsed) || d.elapsed < 0 || ![6.7,12,18.28,20.1].includes(d.hour) ||
+        !['ink','rust','moss','snow','plum','ash','river','ember'].includes(d.outfit) ||
+        !Array.isArray(j.foes) || j.foes.length !== 6 || !j.foes.every(f => Number.isFinite(f.hp)) ||
+        !Array.isArray(j.felled) || !Array.isArray(j.regrow) || j.regrow.length !== 6 ||
+        !Number.isFinite(j.hp) || !Number.isFinite(j.cups) || j.phase !== '' || j.clock !== 0)
+      throw Error()
+    statusText.textContent = ['솔재','이슬터','솔바람뜰','빈 다실','약초섬','돌샘'][d.home] +
+      ' · 진행 ' + d.stage + ' · 차 ' + j.cups + '잔 · ' + Math.floor(d.elapsed) + '초'
+    copyButton.disabled = false
+    return source.value.trim()
+  } catch {
+    statusText.textContent = '저장값이나 저장소를 확인하세요. 복사하지 않았습니다.'
+  }
+}
+source.oninput = check
+copyButton.onclick = () => {
+  const raw = check()
+  if (!raw) return
+  try {
+    localStorage.setItem(slot, raw)
+    if (localStorage.getItem(slot) !== raw) throw Error()
+    source.value = ''
+    source.disabled = copyButton.disabled = true
+    statusText.textContent += ' · 복사 확인 완료'
+    document.querySelector('#openGame').hidden = false
+  } catch {
+    statusText.textContent = '저장을 확인할 수 없습니다. 원래 게임을 유지하세요.'
+  }
+}
+check()
+</script>
+</html>
