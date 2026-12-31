@@ -543,7 +543,7 @@ var _log_skips := 0
 func _tour_log() -> void:
 	if tour.label != _log_label:
 		_log_label = tour.label
-		print("TOUR %.1f %s home=%d at %.1f,%.1f" % [elapsed, tour.label, tour.home, player.x, player.z])
+		print("TOUR %.1f %s home=%d at %.1f,%.1f bonded=%s trust=%s" % [elapsed, tour.label, tour.home, player.x, player.z, JSON.stringify(tour.ext.bonded.keys()) if tour.ext else "", JSON.stringify(_jj().get("animalTrust", {}))])
 	if tour.ext and tour.ext.skipped.size() > _log_skips:
 		for k in range(_log_skips, tour.ext.skipped.size()):
 			print("SKIP %.1f %s" % [elapsed, JSON.stringify(tour.ext.skipped[k])])

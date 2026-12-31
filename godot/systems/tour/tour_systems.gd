@@ -12,6 +12,7 @@ var player: Object
 var journey: Callable  # () -> Dictionary, soljae._jj()
 var wildlife: Wildlife
 var petting: Petting
+var _want := ""  # the species TourExt last asked for; bond presses go to it, not the nearest animal
 
 
 func _init(p: Object, j: Callable, wild: Wildlife, pet: Petting) -> void:
@@ -23,6 +24,7 @@ func _init(p: Object, j: Callable, wild: Wildlife, pet: Petting) -> void:
 
 ## TourExt: animal(j, home, species) -> {x, z, alarm, trust} | null
 func animal(j: Dictionary, home: int, species: String) -> Variant:
+	_want = species
 	var a := _find(home, species)
 	if a == null:
 		return null
@@ -41,11 +43,13 @@ func press(id: String) -> bool:
 	var j: Dictionary = journey.call()
 	match id:
 		"bond":
-			if petting.target_name() == "붉은여우" or (petting.target_name() == "" and _near_fox()):
+			if _want == "붉은여우" or (_want == "" and _near_fox()):
 				petting.greet(player, j, true)
 			else:
+				_aim(j)
 				petting.act(player, j)
 		"bondPlay":
+			_aim(j)
 			petting.act(player, j, true)
 		"bondExit":
 			petting.stop_bond(true)
@@ -82,3 +86,15 @@ func _find(home: int, species: String) -> Wildlife.Animal:
 
 func _near_fox() -> bool:
 	return wildlife.hint(player, journey.call()) != ""
+
+
+## Petting picks the nearest animal; point it at the tour's own species first.
+func _aim(j: Dictionary) -> void:
+	if petting.bond_kind != "" or _want == "" or _want.begins_with("물고기"):
+		return
+	var a := _find(int(player.ground), _want)
+	if a == null or a == petting.target:
+		return
+	petting.target = a
+	var at: Variant = j.get("animalTrust")
+	petting.trust = int((at as Dictionary).get(a.name, 0)) if at is Dictionary else 0
