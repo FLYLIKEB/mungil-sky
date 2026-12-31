@@ -367,18 +367,20 @@ func _fox(p: Object, j: Dictionary, _narrating: bool) -> Variant:
 	var d := distance(p, fox)
 	# A companion comes to us. Never chase it through a wall or off a ledge.
 	var space: Variant = wildlife.get("space")
-	if space != null and (not space.safe(home, p) or (_t(fox.get("tamed")) and age > 1.5 and not space.clear(home, p, fox))):
+	var at := Vector3(_n(p.get("x")), _n(p.get("y")), _n(p.get("z")))  # FoxSpace takes Vector3, not the body
+	var fat := Vector3(_n(fox.get("x")), _n(fox.get("y")), _n(fox.get("z")))
+	if space != null and (not space.safe(home, at) or (_t(fox.get("tamed")) and age > 1.5 and not space.clear(home, at, fat))):
 		if clearing == null:
-			clearing = space.clearing(home, p)
+			clearing = space.clearing(home, at)
 		if clearing == null or age > 4.0:
 			_done()
 			return null
 	if clearing != null and distance(p, clearing) > 0.32:
 		return walk(p, clearing)
-	if d > 2.15 or (space != null and not space.clear(home, p, fox)):
+	if d > 2.15 or (space != null and not space.clear(home, at, fat)):
 		if _t(fox.get("tamed")):
 			return null
-		var via: Variant = space.waypoint(home, p, fox) if space != null else fox
+		var via: Variant = space.waypoint(home, at, fat) if space != null else fox
 		if via == null:
 			_done()
 			return null
