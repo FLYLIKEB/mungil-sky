@@ -25,5 +25,9 @@ h = h.replace(hero[0], `return((o)=>((window.__mgHeroes=window.__mgHeroes||[]).p
 // scenery.js resolveScenery(): its oriented boxes (window.__mgSolids).
 const solids = need(/function ([\w$]+)\(([\w$]+)\)\{for\((let|const) ([\w$]+) of ([\w$]+)\)\{if\(\4\.raised&&\2\.y==null/, 'resolveScenery')
 h = h.replace(solids[0], solids[0].replace(`of ${solids[5]})`, `of (window.__mgSolids=${solids[5]}))`))
+// enemy-skins.js createAnimal(parent) (window.__mgAnimal): bake.cjs dresses one
+// hidden template per species, since a camp only builds the animal it has met.
+const animal = need(/function ([\w$]+)\(([\w$]+)\)\{let [^;]*;[\w$]+\.transparent=!0;let [\w$]+=!1;function [\w$]+\([\w$]+\)\{[\w$]+=!1,[\w$]+&&\2\.remove\(/, 'createAnimal')
+h = h.replace(animal[0], `window.__mgAnimal=${animal[1]};` + animal[0])
 fs.writeFileSync(dst, h)
 console.log(JSON.stringify({ renderer, scene, camera, hour: hr[1], setHour: hr[2], player: pl[1], mode: vw[1], yaw: vw[2], pitch: vw[3], zoom: zm[1] }))

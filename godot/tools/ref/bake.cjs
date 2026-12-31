@@ -19,6 +19,20 @@ fs.mkdirSync(out + '/programs', { recursive: true })
     const mg = window.__mg, renderer = mg.renderer, gl = renderer.getContext()
     const screen = state === 'prologue' && mg.screen ? mg.screen : { scene: mg.scene, camera: mg.camera }
     const scene = screen.scene, camera = screen.camera
+    // enemy-skins.js createAnimal: one template per species (rig.species), so Godot
+    // can dress every later wave (systems/combat.gd _model()). Added after the
+    // reference frame was taken; kept visible for compile and export, saved hidden.
+    const species = new Map(), speciesWarn = []
+    if (state === 'play' && window.__mgAnimal) {
+      for (const type of ['호랑이', '표범', '반달가슴곰', '멧돼지', '늑대']) {
+        const before = new Set(scene.children)
+        window.__mgAnimal(scene)(0, { x: 0, z: 1 }, window.gameState?.journey || {}, { type, hp: 1, x: 0, z: 0, y: 0 }, 0)
+        const root = scene.children.find((o) => !before.has(o))
+        if (!root) { speciesWarn.push('species ' + type); continue }
+        root.name ||= 'species ' + type
+        species.set(root, type)
+      }
+    } else if (state === 'play') speciesWarn.push('no window.__mgAnimal (patch-ref.cjs): species templates missing')
     renderer.compile(scene, camera) // every material gets its program, even if culled this frame
     const lin = (c) => c ? [c.r, c.g, c.b] : null
     const programs = new Map(), materials = new Map(), inst = [], lights = [], textures = new Map()
@@ -89,6 +103,9 @@ fs.mkdirSync(out + '/programs', { recursive: true })
     }
     // Heroes (character.js) keep their node tree so Godot can pose them.
     const rigs = [], rigOf = new Map(), nodes = []
+    // expression.js keeps rest positions only in its closure: relax every face
+    // first, so the exported vertices are the rest face HeroRig.express() binds.
+    for (const h of (window.__mgHeroes || [])) h.express(null, 0, 0)
     // Animals (wildlife.js, bond.js pets) are rigs too. Far ones are hidden by
     // wildlife() at bake time; export them all and keep their visible flag.
     const wild = mg.scene.userData.wildAnimals || [], pets = mg.scene.userData.domestics || []
@@ -121,14 +138,15 @@ fs.mkdirSync(out + '/programs', { recursive: true })
     }
     // Predators (enemy-skins.js createAnimal: the root above 'trunk', one per
     // camp encounter) keep their tree too, for systems/combat.gd (kind 'predator').
+    warn.push(...speciesWarn)
     const predators = []
     scene.traverse((o) => { if (o.name === 'trunk' && o.parent?.parent && !rigOf.has(o)) predators.push(o.parent) })
     for (const root of predators) {
-      const rig = { index: rigs.length, name: root.name, root: nodes.length, kind: 'predator' }
+      const rig = { index: rigs.length, name: root.name, root: nodes.length, kind: 'predator', species: species.get(root) || null }
       root.traverse((o) => {
         rigOf.set(o, nodes.length)
         nodes.push({ id: nodes.length, rig: rig.index, parent: o === root ? -1 : rigOf.get(o.parent), name: o.name, type: o.type,
-          matrix: (o === root ? o.matrixWorld : o.matrix).toArray(), visible: o.visible })
+          matrix: (o === root ? o.matrixWorld : o.matrix).toArray(), visible: o.visible && !species.has(o) })
       })
       rig.count = nodes.length - rig.root
       rigs.push({ ...rig, hero: null })
@@ -161,7 +179,12 @@ fs.mkdirSync(out + '/programs', { recursive: true })
     if (state === 'prologue') scene.traverse((o) => { if (o.isMesh && !o.visible && o.geometry.type === 'OctahedronGeometry') { o.visible = true; shown.push(o) } })
     if (shown.length) renderer.compile(scene, camera)
     scene.traverseVisible(visit)
+    for (const root of species.keys()) scene.remove(root)
     for (const o of shown) { o.visible = false; meshes.find((d) => meshObj.get(d) === o).hidden = true }
+    // Hero parts hidden at bake time (sword, cup, lily, blade wake) go out too:
+    // character.js update() shows them per pose, so Godot needs their meshes.
+    const shownChain = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true }
+    for (const r of rigs) if (r.hero) r.hero.root.traverse((o) => { if (!shownChain(o)) visit(o) })
     // atmosphere.js draws an 'air' scene (light shafts, dust) over the world with
     // the same camera, then a full-screen 'finish' grade that samples the frame.
     let finish = null
@@ -351,6 +374,10 @@ fs.mkdirSync(out + '/programs', { recursive: true })
     const solids = (window.__mgSolids || []).map((b) => ({ x: b.x, z: b.z, c: b.c, s: b.s, w: b.w, d: b.d, top: b.top, bottom: b.bottom, raised: !!b.raised }))
     // world.js pines (main.js boundaries() repel, environment.js stones and fires).
     const obstacles = { pines: (mg.scene.userData.pines || []).map((t) => ({ id: t.id, x: t.x, z: t.z, felled: !!t.felled })) }
+    // grove.js clearCrowns(): each grove's trees and the mesh whose hiddenCrown mask they own.
+    obstacles.groves = (mg.scene.userData.groves || []).map(([trees, mask]) => ({
+      mesh: meshes.findIndex((d) => meshObj.get(d)?.geometry?.attributes?.hiddenCrown === mask),
+      trees: trees.map(({ x, y, z, r, h, first, end }) => ({ x, y, z, r, h, first, end })) }))
     return { prologuePoses, solids, obstacles, geometries: [...geos.values()], meshes, nodes, rigs, clips, clipBytes: (() => { const u = new Uint8Array(new Float32Array(clipFloats).buffer); let b = ''; for (let i = 0; i < u.length; i += 0x8000) b += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(b) })(), finish, warn, env, inst, textures: texOut, programs: [...programs.values()], materials: [...materials.values()], lights, view, fog, background,
       player: mg.p ? { x: mg.p.x, y: mg.p.y, z: mg.p.z } : null, look: mg.view, hour: mg.hour, mode: mg.mode, pixelRatio: renderer.getPixelRatio(),
       clear: (() => { const c = new (renderer.getClearColor(scene.fog ? scene.fog.color.clone() : camera.position.clone()).constructor)(); renderer.getClearColor(c); return lin(c) })() }

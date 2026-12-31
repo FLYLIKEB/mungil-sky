@@ -265,7 +265,7 @@ ${[...structs.values()].join('\n')}
 ${[...consts.values()].join('\n')}
 ${uniformDecl.join('\n')}${perInstance.length ? `\nuniform sampler2D t3_instance_data : filter_nearest;\n#define three_instance_fetch(tex, slot) texelFetch(tex, ivec2((INSTANCE_ID * ${perInstance.length} + slot) % 2048, (INSTANCE_ID * ${perInstance.length} + slot) / 2048), 0)` : ''}
 ${varyingDecl.join('\n')}
-varying vec3 t3_world;${attrs.some((a) => a.name === 'canopy') ? '\nvarying float t3_canopy;' : ''}
+varying vec3 t3_world;
 
 ${fnText}
 
@@ -276,7 +276,14 @@ void vertex() {
 		VERTEX = (MODELVIEW_MATRIX * vec4(t3_in, 1.0)).xyz;
 		POSITION = PROJECTION_MATRIX * vec4(VERTEX, 1.0);
 	} else {
-	${vertPrelude.join('\n\t')}${attrs.some((a) => a.name === 'canopy') ? (attrs.some((a) => a.name === 'flex') && attrs.some((a) => a.name === 'finishKind') ? '\n\tt3_canopy = max(canopy, (abs(finishKind.x - 6.0) < 0.5 && flex > 0.0) ? 1.0 : 0.0);  // coordinator: trunks and branches (timber that sways) thin too' : '\n\tt3_canopy = canopy;') : ''}
+	${vertPrelude.join('\n\t')}${attrs.some((a) => a.name === 'hiddenCrown') && attrs.some((a) => a.name === 'finishKind') && attrs.some((a) => a.name === 'canopy') ? `
+	// tour-bond: grove.js clearCrowns(), colour pass only: soljae.gd picks up to 4 trees on the camera→문길 line.
+	if (three_canopy_fade > 0.0 && (canopy > 0.5 || abs(finishKind.x - 6.0) < 0.5)) {
+		vec3 t3_wp = (MODEL_MATRIX * vec4(position, 1.0)).xyz;
+		vec4 t3_c[4] = vec4[4](three_crown0, three_crown1, three_crown2, three_crown3);
+		for (int t3_k = 0; t3_k < 4; t3_k++)
+			if (t3_c[t3_k].z > 0.0 && length(t3_wp.xz - t3_c[t3_k].xy) < t3_c[t3_k].z && t3_wp.y > t3_c[t3_k].w - 0.3) hiddenCrown = 1.0;
+	}` : ''}
 ${scenePrelude('vert', usedIn(vbody))}
 	vec4 t3_pos = vec4(0.0);${kind === 'points' ? '\n\tfloat t3_point_size = 1.0;' : ''}
 	{
@@ -296,15 +303,7 @@ ${scenePrelude('frag', usedIn(fbody))}
 	{
 ${fbody}
 	}
-${attrs.some((a) => a.name === 'canopy') ? `
-	// tour-bond: thin leaves near the camera→문길 line (screen-door, colour pass only; shadows untouched).
-	if (t3_canopy > 0.5 && three_canopy_fade > 0.0) {
-		vec3 t3_a = CAMERA_POSITION_WORLD, t3_ab = three_hero_pos - CAMERA_POSITION_WORLD;
-		float t3_h = clamp(dot(t3_world - t3_a, t3_ab) / max(dot(t3_ab, t3_ab), 1e-4), 0.0, 1.0);
-		float t3_d = length(t3_world - (t3_a + t3_ab * t3_h));
-		float t3_fade = three_canopy_fade * 0.85 * (1.0 - smoothstep(0.9, 1.8, t3_d)) * smoothstep(0.02, 0.1, t3_h) * (1.0 - smoothstep(0.9, 0.99, t3_h));
-		if (t3_fade > fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))))) discard;
-	}` : ''}
+
 	ALBEDO = three_output(t3_frag.rgb);${transparent ? '\n\tALPHA = t3_frag.a;' : ''}
 	}
 }

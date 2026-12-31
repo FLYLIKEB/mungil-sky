@@ -270,8 +270,8 @@ static func _n(v: Variant) -> float:
 func attach(baked: BakedScene) -> void:
 	_animals.clear()
 	for r: Dictionary in baked.manifest.get("rigs", []):
-		if r.get("kind") != "predator":
-			continue
+		if r.get("kind") != "predator" or r.get("species"):
+			continue  # species templates (b9-combat-fx bake) are not camp animals
 		var root: Node3D = baked.rig_nodes[int(r.root)]
 		var best := 0
 		for i in 6:

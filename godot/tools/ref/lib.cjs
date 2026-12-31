@@ -12,7 +12,7 @@ fs.mkdirSync(tmp, { recursive: true })
 // A hooked copy of the baseline HTML in /tmp (window.__mg). Cached per sha.
 function hooked(sha = BASELINE) {
   const src = `${REFERENCE}/Mungil-Tea-${sha}.html`
-  const dst = `${tmp}/hooked-${sha}.html`
+  const dst = `${tmp}/hooked-${sha}.v2.html` // v2: + window.__mgAnimal (patch-ref.cjs)
   if (!fs.existsSync(dst)) execFileSync('node', [path.join(__dirname, 'patch-ref.cjs'), src, dst], { stdio: 'inherit' })
   return dst
 }

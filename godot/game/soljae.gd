@@ -362,7 +362,7 @@ func _process(dt: float) -> void:
 			player.heading = combat.face(player.heading, dt)
 		if hero:
 			hero.position = Vector3(player.x, player.y, player.z)
-			RenderingServer.global_shader_parameter_set(&"three_hero_pos", hero.position + Vector3(0.0, 0.9, 0.0))  # tour-bond: canopy thinning
+			_clear_crowns()
 			hero.rotation.y = player.heading
 		player.place_camera(cam, aspect)
 		if combat:
@@ -602,3 +602,32 @@ func _chop(q: Object, kind: String) -> bool:
 		Audio.cue("chop")
 	combat.say(result)
 	return true
+
+
+var _crowns: Array = []  # grove.js trees {x, y, z, r, h, hidden} from the bake (obstacles.groves)
+
+
+## grove.js clearCrowns(groves, eye, p): trees on the camera→문길 line are hidden
+## (colour pass only; the shader takes the first 4 as x, z, radius, base y).
+func _clear_crowns() -> void:
+	if _crowns.is_empty():
+		for g: Dictionary in (baked.manifest.get("obstacles", {}) as Dictionary).get("groves", []):
+			for tr: Dictionary in g.trees:
+				_crowns.append({"x": float(tr.x), "y": float(tr.y), "z": float(tr.z), "r": float(tr.r), "h": float(tr.h), "hidden": false})
+	var eye := cam.global_position
+	var dx := eye.x - player.x
+	var dy := eye.y - player.y - 1.05
+	var dz := eye.z - player.z
+	var out: Array[Vector4] = []
+	for tr: Dictionary in _crowns:
+		var vx: float = tr.x - player.x
+		var vz: float = tr.z - player.z
+		var vy: float = tr.y + 0.68 * tr.h - player.y - 1.05
+		var k := pow((tr.r + 0.38) / (0.39 * tr.h + 0.22), 2.0)
+		var u := clampf((vx * dx + vy * dy * k + vz * dz) / (dx * dx + dy * dy * k + dz * dz + 0.0001), 0.0, 1.0)
+		tr.hidden = (vx - u * dx) ** 2 + k * (vy - u * dy) ** 2 + (vz - u * dz) ** 2 < (tr.r + (0.52 if tr.hidden else 0.36)) ** 2
+		if tr.hidden and out.size() < 4:
+			out.append(Vector4(tr.x, tr.z, tr.r + 0.25, tr.y))
+	# ponytail: 4 slots; the original hides any number. Raise when a view line crosses more trees.
+	for i in 4:
+		RenderingServer.global_shader_parameter_set(StringName("three_crown%d" % i), out[i] if i < out.size() else Vector4.ZERO)
