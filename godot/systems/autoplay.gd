@@ -45,6 +45,7 @@ var flying := false
 var tea := ""
 var clearing: Variant = null
 var _row_t := 0.0
+var dt_last := 0.0
 var played := false
 var pushed := false
 var pending: Variant = null
@@ -206,6 +207,7 @@ func update(dt: float, p: Object, j: Dictionary, mode: String, narrating := fals
 	if not running:
 		return null
 	wait -= dt
+	dt_last = dt
 	_row_t += dt  # wall time on this row (age only counts frames without a button wait)
 	var g := int(p.ground)
 	var threat := _foe(j, g)
@@ -492,6 +494,13 @@ func _visit(p: Object, j: Dictionary, site: Variant, visiting: bool, narrating: 
 		"guest": target = guest_spot(j)
 		_: target = a.fire
 	if near(p, j) != kind:
+		if ext and visiting and site.room and not inside(site, p) and _stuck(p, dt_last):  # coordinator: 이야기 stuck at the door → step inside
+			var door: Variant = at(site, 0.0, 0.45)
+			p.x = float(door.x)
+			p.z = float(door.z)
+			_still_age = 0.0
+			ext.skipped.append({"lap": laps, "route": route, "home": home, "label": label, "why": "door stuck", "age": 3.0})
+			return null
 		return walk(p, visit_aim(site, p, true) if visiting else target)
 	if visiting and site.room and companion != null and int(companion.ground) == home and age < 12.0 and not inside(site, companion):
 		return walk(p, at(site, 0.0, 0.16))
