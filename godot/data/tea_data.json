@@ -1,0 +1,448 @@
+{
+  "version": 1,
+  "about": "문길 다원·제다·그릇 데이터 표 (설계안, 2027-01-01). 수치는 게임 값이며 real 필드는 실제 제다·도자 과정의 참고값이다. certainty: sure(널리 알려진 사실) / likely(대체로 맞지만 지역·방식마다 다름) / unsure(확인 필요). 원본 journey.js의 teas 키(green, white, yellow, oolong, red, dark, matcha)와 수치(온도·초·±6℃·±1.5초·120/45초)는 바꾸지 않는다.",
+
+  "time": {
+    "garden_day": {
+      "rule": "섬 사이 비행이 4번 끝나면 다원 하루가 지난다. 실시간 타이머는 쓰지 않는다.",
+      "counter": "j.garden.flights (착지할 때 +1, 4가 되면 0으로 돌리고 j.garden.day +1)",
+      "why": "앱을 꺼 두어도 손해가 없고, 기다리라고 부르는 알림이 없다. 자동 여행 한 바퀴(비행 10번)는 다원 2.5일."
+    },
+    "active_seconds_note": "아래 seconds는 플레이어가 손으로 하는 시간이다. 위조·산화·숙성·건조처럼 실제로 몇 시간~몇 해 걸리는 일은 다원 하루 단위로 접는다."
+  },
+
+  "cultivars": [
+    {
+      "id": "native",
+      "name": "약초섬 재래종",
+      "real": "한국 재래종(실생 번식) 소엽종, Camellia sinensis var. sinensis",
+      "certainty": "sure",
+      "where": 4,
+      "how_found": "약초섬 샘 뒤 오래된 덤불. 처음부터 있다.",
+      "leaf": "작고 두꺼운 잎",
+      "best_for": ["green", "yellow", "white"],
+      "hardy": true,
+      "days_to_first_pick": 3,
+      "regrow_days": 2
+    },
+    {
+      "id": "shade",
+      "name": "돌샘 그늘 차나무",
+      "real": "말차용으로 그늘(차광) 재배하는 일본 품종 계열. 특정 품종명은 쓰지 않는다.",
+      "certainty": "likely",
+      "where": 5,
+      "how_found": "돌샘 바위 그늘 아래. 동행 여우가 냄새로 먼저 찾아 앉는다.",
+      "leaf": "얇고 짙은 초록 잎",
+      "best_for": ["matcha", "green"],
+      "hardy": true,
+      "days_to_first_pick": 4,
+      "regrow_days": 3,
+      "needs": "따기 전 이틀 동안 짚 덮개(차광)를 씌워야 연차 등급이 된다."
+    },
+    {
+      "id": "broad",
+      "name": "솔바람뜰 큰잎",
+      "real": "대엽종, Camellia sinensis var. assamica. 홍차·흑차에 흔히 쓰고 추위에 약하다.",
+      "certainty": "sure",
+      "where": 2,
+      "how_found": "도공의 가마 뒤 따뜻한 비탈. 가마 열 덕에 산다는 설정(게임 설정).",
+      "leaf": "넓고 부드러운 잎",
+      "best_for": ["red", "dark"],
+      "hardy": false,
+      "days_to_first_pick": 4,
+      "regrow_days": 2,
+      "needs": "바람막이(대나무 울)를 세워야 자란다. 돌샘(눈 섬)에는 심을 수 없다."
+    },
+    {
+      "id": "rock",
+      "name": "바다 건너 온 수선",
+      "real": "무이암차의 수선(水仙) 계열. 도공 의뢰의 '무이수선'과 같은 이름.",
+      "certainty": "likely",
+      "where": null,
+      "how_found": "바다 의뢰 '가라앉은 찻짐'의 보상 씨앗. 바위가 많은 자리에 잘 자란다(게임 설정, 실제 암차의 바위 산지와 맞춤).",
+      "leaf": "두껍고 큰 잎",
+      "best_for": ["oolong"],
+      "hardy": true,
+      "days_to_first_pick": 5,
+      "regrow_days": 3
+    }
+  ],
+
+  "propagation": {
+    "seed": {
+      "real": "차 씨는 가을(대략 10~11월)에 익는 둥근 열매 속 갈색 씨앗이며 마르기 전에 바로 심는 편이 잘 난다.",
+      "certainty": "likely",
+      "game": "익은 덤불을 흔들면 씨 1~2개. 씨는 마르지 않게 바로 심는다(가진 채 다원 하루가 3번 지나면 '마른 씨'가 되어 싹틀 확률이 절반)."
+    },
+    "cutting": {
+      "real": "실제 다원은 품종을 그대로 이으려고 꺾꽂이(삽목)를 많이 한다.",
+      "certainty": "sure",
+      "game": "다 자란 내 차나무에서 가지 하나를 잘라 심을 수 있다. 같은 품종이 그대로 난다. 하루에 한 번."
+    }
+  },
+
+  "growth": [
+    {"id": "seed", "name": "씨", "look": "흙 위 작은 흙무덤", "next_days": 1},
+    {"id": "sprout", "name": "떡잎", "look": "두 잎", "next_days": 1},
+    {"id": "young", "name": "어린나무", "look": "무릎 높이", "next_days": 1, "note": "이때부터 가꾸기가 의미 있다"},
+    {"id": "mature", "name": "다 자란 차나무", "look": "허리 높이, 둥글게 다듬은 모양", "next_days": null, "note": "새순(순)이 돋았다 따인다를 반복"}
+  ],
+  "growth_note": "실제로는 씨에서 첫 수확까지 대략 3년 이상 걸린다(certainty: likely). 게임은 다원 사흘~닷새로 접는다.",
+
+  "care": [
+    {"id": "water", "name": "물 주기", "how": "물병(j.water) 하나를 들고 덤불 앞에서 행동 버튼", "when": "심은 날과 가문 날(표시: 잎끝이 처짐)", "skip_effect": "그날은 자라지 않는다. 죽지 않는다."},
+    {"id": "weed", "name": "풀 뽑기", "how": "덤불 둘레 풀 무더기를 한 번 누르기", "when": "다원 이틀에 한 번 풀이 다시 난다", "skip_effect": "새순이 1개 덜 난다. 산토끼 신뢰 2 이상이면 토끼가 둘레 풀을 뜯어 이 일이 한 번 없어진다(게임 설정)."},
+    {"id": "prune", "name": "다듬기", "how": "다 자란 나무의 튀어나온 가지를 한 번 쓸기(스와이프)", "when": "따기를 3번 한 뒤", "skip_effect": "다음 새순의 등급이 한 단계 거칠어진다. 실제 다원도 다듬기로 새순 높이와 고르기를 맞춘다(certainty: sure)."},
+    {"id": "shade", "name": "차광 덮기", "how": "짚 덮개를 덤불 위로 끌어 올리기", "when": "돌샘 그늘 차나무, 따기 전 이틀", "skip_effect": "연차 대신 보통 녹차 잎이 된다."},
+    {"id": "windbreak", "name": "바람막이", "how": "대나무 울 한 번 세우기(영구)", "when": "솔바람뜰 큰잎을 심을 때", "skip_effect": "자라지 않는다."}
+  ],
+
+  "leaf_grades": [
+    {"id": "bud", "name": "싹", "real": "펴지지 않은 싹만(은침류)", "flush_day": 0, "yield": 1, "best_for": ["white"], "also": ["green"]},
+    {"id": "one_leaf", "name": "일창일기", "real": "싹 하나 잎 하나. 한국 녹차의 우전·세작급에 가깝다", "certainty": "likely", "flush_day": 1, "yield": 2, "best_for": ["green", "matcha"], "also": ["yellow", "white"]},
+    {"id": "two_leaf", "name": "일창이기", "real": "싹 하나 잎 둘. 중작급", "certainty": "likely", "flush_day": 2, "yield": 3, "best_for": ["green", "yellow", "red"], "also": ["oolong"]},
+    {"id": "open_leaf", "name": "핀 잎", "real": "싹이 다 펴진 서너 잎(우롱용 개면 채엽)", "certainty": "sure", "flush_day": 3, "yield": 4, "best_for": ["oolong", "dark"], "also": ["red"]},
+    {"id": "coarse", "name": "쇤잎", "real": "늦게 딴 억센 잎(대작)", "flush_day": 4, "yield": 4, "best_for": ["dark"], "also": ["cooking"]}
+  ],
+  "grade_rule": "새순이 돋은 날을 0일로 하여 지난 날수로 등급이 정해진다. 늦게 딸수록 양은 많고 잎은 거칠어진다. 어떤 등급도 '나쁜' 등급이 아니며 맞는 차가 다르다. best_for로 만들면 품질 보너스, also는 보통, 그 밖은 '어울리지 않음'(만들 수는 있고 맛 문구만 달라진다).",
+  "yield_unit": "한 줌. 차 한 통(=우리기 1번)에 2줌.",
+
+  "processing_steps": {
+    "pick": {
+      "name": "따기", "real": "손으로 순을 꺾어 딴다. 손톱으로 짓누르지 않게 꺾는다(certainty: likely).",
+      "seconds": 3, "minigame": null,
+      "control": "덤불 앞 행동 버튼 한 번. 손이 순을 꺾는 클로즈업 1.5초.",
+      "auto": "행동 버튼 한 번"
+    },
+    "spread": {
+      "name": "펴 널기(위조)", "real": "딴 잎을 채반에 얇게 펴 숨을 죽인다. 녹차는 짧게(몇 시간), 홍차·우롱·백차는 길게.",
+      "certainty": "sure",
+      "seconds": 2, "minigame": null,
+      "control": "채반 앞 행동 버튼. 이후는 다원 날수로 진행.",
+      "days": {"green": 0, "matcha": 0, "yellow": 0, "white": 2, "oolong": 1, "red": 1, "dark": 0},
+      "auto": "행동 버튼 한 번"
+    },
+    "shake": {
+      "name": "흔들기(요청)", "real": "우롱 제다. 대바구니에 잎을 흔들어 잎 가장자리에 상처를 내고 쉬기를 여러 번 되풀이해 산화를 일부만 일으킨다.",
+      "certainty": "sure",
+      "seconds": 6,
+      "minigame": {
+        "id": "shake",
+        "gesture": "위아래로 빠르게 문지르기 3번 → 잎 가장자리가 붉어질 때까지 손 떼고 쉬기 → 다시",
+        "rounds": 3,
+        "target": "세 번째 쉼에서 가장자리 붉은 테가 금빛 구간(40~60%)일 때 멈추기",
+        "tolerance": 10,
+        "fail": "너무 일찍: 풋내(녹차에 가까운 맛). 너무 늦게: 홍차에 가까운 맛. 둘 다 우롱으로는 남는다."
+      },
+      "auto": "세 번째 쉼에서 게이지 50%일 때 손 떼기"
+    },
+    "fix": {
+      "name": "덖기(살청)", "real": "뜨거운 무쇠솥에서 잎을 덖어 산화 효소를 죽인다. 한국 덖음차의 핵심. 솥 온도는 흔히 250~350℃ 정도로 알려져 있다.",
+      "certainty": "unsure (솥 온도 범위)",
+      "steam_variant": "말차(연차)는 덖지 않고 찐다(증제 살청). 일본 녹차 대부분도 찐다(certainty: sure).",
+      "seconds": 10,
+      "minigame": {
+        "id": "pan",
+        "gesture": "솥 위에서 엄지로 원 그리기(잎을 뒤집어 털기). 손을 멈추면 바닥 잎이 탄다.",
+        "gauge": "풋내 → 단 향 → 탄내. 화면에는 숫자 대신 김 색과 잎 윤기.",
+        "target": "단 향 구간(게이지 60~80)에서 들어 올리기(위로 쓸기)",
+        "tolerance": 10,
+        "first_time_tolerance": 16,
+        "fail": "일찍: 풋내(맛 문구). 늦게: 탄내. 아주 늦게(게이지 100): 탄 잎 → 요리·거름으로."
+      },
+      "repeat": {"green": 3, "yellow": 1, "oolong": 1, "dark": 1},
+      "repeat_note": "녹차는 덖기·비비기를 세 번 되풀이한다(두 번째부터 솥이 덜 뜨거워 게이지가 느리다). 전해지는 '구증구포(아홉 번)'는 집마다 다르고 실제 횟수는 확정이 아니다(certainty: unsure). 게임은 3번.",
+      "auto": "게이지 70에서 위로 쓸기. 원 그리기는 초당 1바퀴"
+    },
+    "steam": {
+      "name": "찌기", "real": "말차용 연차. 찐 뒤 바로 바람에 날려 식힌다.",
+      "certainty": "sure",
+      "seconds": 4, "minigame": null,
+      "control": "시루 뚜껑 덮기 한 번, 김이 하얗게 바뀌면 자동으로 열린다.",
+      "auto": "행동 버튼 한 번"
+    },
+    "roll": {
+      "name": "비비기(유념)", "real": "멍석이나 대자리에서 잎을 비벼 세포를 조금 터뜨리고 모양을 잡는다. 말차용 연차는 비비지 않는다.",
+      "certainty": "sure",
+      "seconds": 6,
+      "minigame": {
+        "id": "roll",
+        "gesture": "좌우로 문지르기. 격불과 같은 손짓(원본 whisk: 24px 이상 좌우 이동마다 1번)",
+        "count": {"green": 10, "yellow": 8, "oolong": 12, "red": 14, "dark": 8},
+        "fail": "없음. 세다가 멈추면 모자란 만큼 맛 문구가 '옅음'."
+      },
+      "auto": "원본 autoTea whisk 간격(0.48초)으로 한 번씩"
+    },
+    "oxidize": {
+      "name": "띄우기(산화)", "real": "홍차. 비빈 잎을 따뜻하고 축축한 곳에 두어 구릿빛이 될 때까지 산화시킨다(실제 몇 시간).",
+      "certainty": "sure",
+      "seconds": 5,
+      "minigame": {
+        "id": "copper",
+        "gesture": "젖은 천을 덮어 두고, 잎이 구릿빛이 될 때 천 걷기(한 번 누르기)",
+        "gauge": "초록 → 구리 → 어두운 갈색. 천천히 차오른다(원본 steep 게이지와 같은 금빛 구간 표시 방식).",
+        "target": 70, "tolerance": 12,
+        "fail": "일찍: 풋풋한 홍차. 늦게: 시큼함(맛 문구)."
+      },
+      "auto": "게이지 70에서 누르기"
+    },
+    "yellowing": {
+      "name": "민황(띄워 누렇게)", "real": "중국식 황차. 덖고 비빈 잎을 젖은 채로 천에 싸 쌓아 두어 누렇게 만든다. 한국에서 '황차'라 부르는 차는 이와 달리 비빈 뒤 띄워 산화시킨 발효차인 경우가 많다.",
+      "certainty": "likely",
+      "seconds": 2, "minigame": null,
+      "control": "천으로 싸서 화로 옆 따뜻한 자리에 놓기. 다원 하루 뒤 완성.",
+      "days": 1,
+      "auto": "행동 버튼 한 번"
+    },
+    "pile": {
+      "name": "쌓아 띄우기(악퇴)", "real": "흑차(숙차). 비빈 잎을 쌓고 물을 뿌려 미생물 발효를 시킨다. 실제로는 몇 주.",
+      "certainty": "sure",
+      "seconds": 3, "minigame": null,
+      "control": "잎 더미에 물 한 번 뿌리고 거적 덮기. 다원 이틀 뒤 한 번 뒤집기(행동 버튼).",
+      "days": 3,
+      "auto": "행동 버튼, 이틀 뒤 다시 한 번"
+    },
+    "press": {
+      "name": "누르기(긴압)", "real": "흑차를 쪄서 둥근 떡 모양으로 눌러 굳힌다.",
+      "certainty": "sure",
+      "seconds": 3, "minigame": null,
+      "control": "천에 싼 잎을 돌판 아래 놓고 한 번 누르기(길게 누르기 1초).",
+      "auto": "1초 길게 누르기"
+    },
+    "dry": {
+      "name": "말리기", "real": "덖은 솥에 약한 불로, 또는 햇볕·채반에 말린다.",
+      "certainty": "sure",
+      "seconds": 4, "minigame": null,
+      "control": "솥 불을 줄이고 잎을 한 번 펴 두기. 손을 떼고 김이 그치는 것을 본다.",
+      "auto": "행동 버튼 한 번"
+    },
+    "finish": {
+      "name": "맛내기(마무리 덖음)", "real": "한국 덖음차. 마지막에 약한 불로 한 번 더 덖어 구수한 향을 낸다.",
+      "certainty": "likely",
+      "seconds": 4,
+      "minigame": {"id": "pan", "note": "덖기와 같은 손짓, 게이지가 느리고 금빛 구간이 넓다(tolerance 14)"},
+      "optional": true,
+      "auto": "게이지 70에서 위로 쓸기"
+    },
+    "roast": {
+      "name": "불에 쬐기(홍배)", "real": "우롱. 숯불 위에서 몇 시간 말리며 굽는다. 세기에 따라 향이 바뀐다.",
+      "certainty": "sure",
+      "seconds": 2, "minigame": null,
+      "control": "숯 세기 고르기: 약 · 중 · 강 (아이콘 셋). 고르면 다원 하루 뒤 완성.",
+      "choices": {"light": "꽃향", "medium": "볶은 곡물", "heavy": "숯 향과 단맛"},
+      "days": 1,
+      "auto": "중"
+    },
+    "grind": {
+      "name": "맷돌에 갈기", "real": "연차(텐차)의 잎맥·줄기를 고른 뒤 돌맷돌로 천천히 간다. 빨리 갈면 열이 나 향이 상한다고 한다. 실제로는 한 시간에 수십 그램 정도로 알려져 있다.",
+      "certainty": "likely (속도 수치는 unsure)",
+      "seconds": 8,
+      "minigame": {
+        "id": "millstone",
+        "gesture": "맷돌 손잡이를 엄지로 원 그리기. 너무 빠르면 김이 오르고(향 손실), 너무 느리면 가루가 안 나온다.",
+        "band": "초당 0.5~0.9바퀴",
+        "fail": "빠름: 맛 문구 '탄 듯한 쓴맛'. 품질만 내려가고 말차는 된다."
+      },
+      "auto": "초당 0.7바퀴"
+    },
+    "sort": {
+      "name": "고르기", "real": "연차는 잎맥·줄기를 골라낸다. 녹차도 마지막에 부스러기를 고른다.",
+      "certainty": "sure",
+      "seconds": 3, "minigame": null,
+      "control": "채반을 한 번 털기(아래로 쓸기).",
+      "optional_for": ["green"],
+      "auto": "아래로 쓸기 한 번"
+    }
+  },
+
+  "teas": {
+    "green":  {"name": "녹차(덖음차)", "steps": ["pick", "spread", "fix", "roll", "fix", "roll", "fix", "roll", "dry", "finish"], "real_order_certainty": "sure (되풀이 횟수는 unsure)", "hands_seconds": 61, "days": 0, "makes_cans": 1},
+    "matcha": {"name": "말차", "steps": ["pick", "spread", "steam", "dry", "sort", "grind"], "requires": "돌샘 그늘 차나무 + 차광 덮기 + 싹·일창일기", "real_order_certainty": "sure", "hands_seconds": 24, "days": 0, "makes_cans": 1, "note": "갈기 전 상태가 연차(碾茶, 텐차)다. 연차를 차통에 보관해 두었다가 우리기 직전에 갈 수도 있다."},
+    "white":  {"name": "백차", "steps": ["pick", "spread", "dry"], "real_order_certainty": "sure (덖지도 비비지도 않음)", "hands_seconds": 9, "days": 2, "makes_cans": 1},
+    "yellow": {"name": "황차", "steps": ["pick", "spread", "fix", "roll", "yellowing", "dry"], "real_order_certainty": "likely", "hands_seconds": 27, "days": 1, "makes_cans": 1},
+    "oolong": {"name": "청차 · 우롱", "steps": ["pick", "spread", "shake", "fix", "roll", "dry", "roast"], "real_order_certainty": "sure", "hands_seconds": 33, "days": 2, "makes_cans": 1},
+    "red":    {"name": "홍차", "steps": ["pick", "spread", "roll", "oxidize", "dry"], "real_order_certainty": "sure (살청 없음)", "hands_seconds": 20, "days": 1, "makes_cans": 1},
+    "dark":   {"name": "흑차", "steps": ["pick", "spread", "fix", "roll", "pile", "dry", "press"], "real_order_certainty": "likely (생차·숙차 갈래 중 숙차 쪽)", "hands_seconds": 31, "days": 3, "makes_cans": 2}
+  },
+
+  "quality": {
+    "score": "각 미니게임 결과를 0~1로 내 평균한다. 미니게임이 없는 단계는 1. 품종 best_for +0.1, 등급 best_for +0.1, 어울리지 않음 -0.2. 0~1로 자른다.",
+    "bands": [
+      {"min": 0.0, "id": "rough", "word": "거침"},
+      {"min": 0.45, "id": "even", "word": "고름"},
+      {"min": 0.8, "id": "clear", "word": "맑음"}
+    ],
+    "effect": "원본 serve()의 good 판정(±6℃, ±1.5초)과 120초/45초 지속은 그대로. 내 차로 good이면 지속에 곱하기: 거침 1.0 · 고름 1.05 · 맑음 1.12. good이 아니면 보너스 없음(원본 45초).",
+    "flavor_notes": {
+      "early_fix": "풋내", "late_fix": "탄내", "light_roll": "옅음", "late_oxidize": "시큼함", "fast_grind": "쓴맛", "long_age": "깊음"
+    },
+    "flavor_rule": "원본 j.flavor 문장 끝에 맛 문구 하나만 붙인다(예: '녹차 · 젖은 풀잎의 긴 여운 · 손에 남은 풋내'). 문구는 소유자 확인 후 확정."
+  },
+
+  "storage": {
+    "can": {"name": "차통", "slots": 6, "note": "차 한 통 = 우리기 2번. 차통 칸은 여섯. 가득 차면 새로 만든 차는 손님에게 건네진다(쌓아 두기보다 나누기)."},
+    "aging": [
+      {"tea": "green", "rule": "다원 6일이 지나면 '묵은 녹차'(맛 문구: 묵은 향). 품질 -0.1. 실제로 녹차는 햇차가 좋다(certainty: sure)."},
+      {"tea": "white", "rule": "다원 5일마다 품질 +0.05, 최대 +0.15. 백차는 묵힐수록 좋다는 말이 있다(certainty: likely)."},
+      {"tea": "dark", "rule": "다원 4일마다 품질 +0.05, 최대 +0.2. 흑차는 오래 묵히는 차다(certainty: sure)."},
+      {"tea": "oolong", "rule": "다원 6일 뒤 다시 불에 쬐기(홍배)를 하면 향이 돌아온다(certainty: likely)."},
+      {"tea": "matcha", "rule": "간 말차는 다원 3일 안에 마시면 품질 그대로, 그 뒤 -0.1. 연차로 두면 변하지 않는다(게임 단순화)."},
+      {"tea": "red", "rule": "변화 없음"},
+      {"tea": "yellow", "rule": "변화 없음"}
+    ]
+  },
+
+  "byproducts": {
+    "burnt_leaf": "탄 잎 → 거름(차나무 한 그루 다음 새순 +1) 또는 요리 재료 자리(원본에 요리 시스템이 없어 자리만 둔다)",
+    "stems": "고르기에서 나온 줄기 → 줄기차는 만들지 않고 거름",
+    "ash": "화로에서 차를 우릴 때마다 재 1줌(j.ware.ash). 나무재 유약 재료. 실제 재유도 나무재로 만든다(certainty: sure)."
+  },
+
+  "clays": [
+    {"id": "red", "name": "붉은 흙", "where": 2, "spot": "도공 가마 옆 비탈의 붉은 흙층", "real": "철분이 많은 흙. 구우면 갈색·적갈색. 거칠고 단단하다.", "certainty": "sure", "texture": "거침", "fire_shrink": 0.12, "crack_risk": 0.06, "slump_risk": 0.04, "color": "#8a5a3c"},
+    {"id": "white", "name": "흰 흙", "where": 5, "spot": "돌샘 눈 덮인 개울가 흰 흙", "real": "백토(고령토 계열). 높은 불에 견디고 하얗게 구워진다. 빚기는 덜 찰지다.", "certainty": "likely", "texture": "고움", "fire_shrink": 0.15, "crack_risk": 0.1, "slump_risk": 0.02, "color": "#e9e3d6"},
+    {"id": "mixed", "name": "섞은 흙", "where": 2, "spot": "붉은 흙에 흰 흙 물(분장토)을 입힘", "real": "분청사기 방식: 회색·붉은 몸에 흰 흙을 바른다.", "certainty": "sure", "texture": "보통", "fire_shrink": 0.13, "crack_risk": 0.07, "slump_risk": 0.03, "color": "#b7a58f", "requires": ["red", "white"]}
+  ],
+  "clay_prep": {
+    "dig": {"seconds": 2, "control": "흙층을 한 번 누르기. 한 줌 = 그릇 1개 몫."},
+    "levigate": {"name": "수비(물에 풀어 거르기)", "real": "흙을 물에 풀어 돌·뿌리를 가라앉히고 고운 앙금만 쓴다.", "certainty": "sure", "seconds": 0, "control": "도공이 해 둔다. 흙을 맡기면 다원 하루 뒤 받는다(사람이 서로 돕는 일)."},
+    "wedge": {
+      "name": "꼬박밀기(반죽)", "real": "흙 속 공기를 빼고 고르게 한다. 공기가 남으면 구울 때 터질 수 있다.", "certainty": "sure",
+      "seconds": 5,
+      "minigame": {"id": "wedge", "gesture": "엄지로 누르고 앞으로 밀기를 8번(리듬). 표면에 보이는 공기 방울이 사라지면 끝.", "count": 8, "fail": "덜 밀면 공기 방울이 남음 → 가마에서 터짐 위험 +0.15"},
+      "auto": "0.5초 간격 8번"
+    }
+  },
+
+  "forms": [
+    {
+      "id": "chawan", "name": "다완", "for": ["matcha"], "real": "말차 사발. 손으로 빚는 라쿠식 또는 물레.", "certainty": "sure",
+      "method": "물레 또는 손빚기",
+      "parts": ["몸통"],
+      "clay_handfuls": 2,
+      "minigame": {"id": "wheel", "gesture": "물레 위 흙에 엄지를 대고 위로 끌면 벽이 오르고 바깥으로 밀면 벌어진다. 손을 떼면 끝.", "seconds": 8, "measures": ["height", "wall", "flare", "warp"]},
+      "unlock": "처음부터"
+    },
+    {
+      "id": "cup", "name": "찻잔", "for": ["green", "white", "yellow", "oolong", "red", "dark"], "real": "작은 잔.", "certainty": "sure",
+      "method": "물레", "parts": ["몸통"], "clay_handfuls": 1,
+      "minigame": {"id": "wheel", "seconds": 5},
+      "unlock": "처음부터"
+    },
+    {
+      "id": "gaiwan", "name": "개완", "for": ["green", "white", "yellow", "oolong"], "real": "뚜껑·몸통·받침 세 부분. 흔히 백자로 얇게 만든다.", "certainty": "sure",
+      "method": "물레, 세 번", "parts": ["뚜껑", "몸통", "받침"], "clay_handfuls": 2,
+      "minigame": {"id": "wheel", "seconds": 5, "repeat": 3, "fit": "뚜껑 지름과 몸통 입 지름 차가 크면 '덜그럭'(흠, 맛 영향 없음)"},
+      "unlock": "도공 의뢰 완료 후"
+    },
+    {
+      "id": "teapot", "name": "다관", "for": ["green", "oolong", "red", "dark"], "real": "몸통·주둥이·손잡이·뚜껑. 붙이기가 어렵다. 무유 자사호처럼 유약 없이 쓰기도 한다.", "certainty": "sure",
+      "method": "물레 + 붙이기", "parts": ["몸통", "주둥이", "손잡이", "뚜껑"], "clay_handfuls": 3,
+      "minigame": {"id": "wheel", "seconds": 6, "then": {"id": "attach", "gesture": "주둥이와 손잡이를 끌어다 몸통에 놓기(두 번). 놓은 각도가 그대로 남는다.", "seconds": 4}},
+      "unlock": "개완을 한 번 구운 뒤"
+    }
+  ],
+  "shape_measures": {
+    "height": {"range": [0, 1], "from": "위로 끈 거리"},
+    "wall": {"range": [0, 1], "from": "엄지 누른 시간. 0 = 얇음, 1 = 두꺼움"},
+    "flare": {"range": [0, 1], "from": "바깥으로 민 거리"},
+    "warp": {"range": [0, 1], "from": "엄지 흔들림(물레 중심 맞추기). 0이 반듯함. 일부러 흔들 수도 있다"},
+    "note": "목표 모양이 없다. 어떤 모양이든 그릇이 된다. 원본 teaware.js가 LatheGeometry 단면 점으로 그릇을 만들듯, 이 넷으로 단면 점(약 12개)을 만들고 warp는 둘레 방향으로 입을 일그러뜨린다."
+  },
+  "trim": {
+    "name": "굽깎기", "real": "가죽처럼 굳었을 때(반건조) 뒤집어 굽을 깎는다.", "certainty": "sure",
+    "seconds": 4,
+    "minigame": {"id": "trim", "gesture": "길게 누르면 칼이 들어간다. 손을 떼는 순간 굽 높이가 정해진다. 너무 오래 누르면 바닥에 구멍(그릇 → 화분).", "safe_until": 2.2, "hole_at": 3.0},
+    "auto": "1.4초 누르기"
+  },
+  "drying": {
+    "real": "그늘에서 천천히 말린다. 급히 말리면 갈라진다.", "certainty": "sure",
+    "choices": [
+      {"id": "shade", "name": "그늘 선반", "days": 2, "crack_risk_add": 0},
+      {"id": "sun", "name": "햇볕", "days": 1, "crack_risk_add": 0.12}
+    ],
+    "bisque": {"real": "초벌(대략 700~900℃)", "certainty": "likely", "game": "말리기가 끝나면 도공이 초벌까지 해 둔다. 플레이어 조작 없음."},
+    "paw_mark": "말리는 동안 신뢰 2인 고양이·여우·반달가슴곰이 그 섬에 있으면 다원 하루에 한 번 0.2 확률로 '발자국' 흔적이 남는다(게임 설정)."
+  },
+
+  "glazes": [
+    {"id": "none", "name": "유약 없음", "real": "무유. 흙빛 그대로 높은 불에 굽는다.", "certainty": "sure", "source": "처음부터", "look": "흙빛, 불 맞은 쪽이 짙다", "kiln_bias": {"natural_ash": 0.15}},
+    {"id": "ash", "name": "재유", "real": "나무재 유약. 소나무 재를 물에 걸러 흙과 섞는다.", "certainty": "sure", "source": "솔재 화로 재 3줌", "look": "옅은 녹갈색, 흘러내린 줄", "kiln_bias": {"drip": 0.2}},
+    {"id": "green", "name": "녹유", "real": "구리를 넣은 초록 유약. 오리베 도자기의 녹색.", "certainty": "sure", "source": "오리베 의뢰 완료 후 오리베에게 받는다", "look": "짙은 초록이 고인 곳", "kiln_bias": {"pool": 0.25}},
+    {"id": "iron", "name": "철유", "real": "철분 유약. 검은색·갈색(흑유·천목 계열).", "certainty": "sure", "source": "붉은 흙 물 + 재", "look": "검은 바탕에 갈색 테", "kiln_bias": {"kiln_change": 0.08}},
+    {"id": "clear", "name": "맑은 유약", "real": "석회를 넣은 투명 유약. 흰 흙 위에 쓰면 백자처럼 보인다. 조개껍데기 석회를 쓰는 방식이 있다고 알려져 있다.", "certainty": "unsure (조개 석회 사용 지역·시대)", "source": "바다 의뢰 '흰 조개' 보상", "look": "흙빛이 비침, 가는 빙렬"}
+  ],
+  "glaze_dip": {
+    "minigame": {"id": "dip", "gesture": "그릇을 유약 통에 넣은 채 길게 누르기. 누른 시간 = 유약 두께.", "thin": [0, 0.8], "even": [0.8, 1.6], "thick": [1.6, 3]},
+    "effects": {"thin": "흙빛이 비침", "even": "고름", "thick": "흘러내림·고임 확률 +, 굽에 붙음 위험 +0.1"},
+    "auto": "1.2초"
+  },
+
+  "kiln": {
+    "name": "솔바람뜰 오름가마",
+    "real": "비탈을 따라 칸을 이은 장작 가마(등요). 앞칸이 가장 뜨겁고 재가 많이 앉는다. 고화도 재벌은 대략 1200~1300℃.",
+    "certainty": "likely",
+    "chambers": [
+      {"id": "front", "name": "앞칸", "heat": 1.0, "ash": 1.0, "slump_mul": 2.0, "underfire": 0},
+      {"id": "middle", "name": "가운데칸", "heat": 0.85, "ash": 0.4, "slump_mul": 1.0, "underfire": 0},
+      {"id": "back", "name": "뒤칸", "heat": 0.7, "ash": 0.1, "slump_mul": 0.5, "underfire": 0.3}
+    ],
+    "stoke": {
+      "seconds": 15,
+      "minigame": {"id": "stoke", "gesture": "불구멍 앞에서 불빛이 붉게 가라앉을 때 장작 넣기(한 번 누르기). 불빛을 주황~흰 노랑 띠에 두기.", "band": [0.55, 0.85], "decay_per_second": 0.09, "per_log": 0.22},
+      "score": "띠 안에 있던 시간의 비율 = 불 고르기(0~1)",
+      "real": "도공은 불 색으로 온도를 가늠한다(certainty: likely).",
+      "auto": "불빛이 0.6 아래로 내려가면 넣기"
+    },
+    "cool": {"days": 1, "real": "가마는 며칠에 걸쳐 식힌 뒤 연다(certainty: likely).", "game": "다원 하루 뒤 가마 문 열기(행동 버튼). 열 때 결과가 하나씩 보인다."},
+    "capacity": 6
+  },
+
+  "results": {
+    "rng": "그릇 id로 씨를 정한 고정 난수. 다시 불러와도 같은 결과(저장 되돌리기로 바꿀 수 없음). 자동 여행도 같은 결과.",
+    "outcomes": [
+      {"id": "whole", "name": "온전함", "chance": "나머지 전부", "keep": true},
+      {"id": "burst", "name": "터짐", "chance": "clay.crack_risk + 반죽 공기 0~0.15", "keep": false, "becomes": "조각 → 금 이음(오리베 바다 의뢰 뒤 가능) 또는 화분"},
+      {"id": "crack", "name": "금 감", "chance": "clay.crack_risk + drying.crack_risk_add", "keep": true, "note": "물이 새지 않는 가는 금. 그대로 쓴다. 금 이음으로 메울 수 있다."},
+      {"id": "slump", "name": "주저앉음", "chance": "clay.slump_risk × chamber.slump_mul × (1 + 1 - wall) × (stoke > 0.9 ? 1.5 : 1)", "keep": true, "note": "더 일그러진 그릇. warp +0.3"},
+      {"id": "stuck", "name": "굽 붙음", "chance": "glaze thick 0.1 × chamber.heat", "keep": true, "note": "떼어 낸 굽 자국이 남는다"}
+    ],
+    "marks": [
+      {"id": "natural_ash", "name": "자연유", "chance": "chamber.ash × 0.3 + glaze.kiln_bias", "real": "장작 재가 녹아 생긴 유약 자국", "certainty": "sure"},
+      {"id": "kiln_change", "name": "요변", "chance": "0.03 + stoke 점수 × 0.05 + glaze.kiln_bias", "real": "가마 안에서 뜻밖의 색이 나는 것", "certainty": "sure"},
+      {"id": "crawl", "name": "매화피", "chance": "두꺼운 유약 × 0.25 (재유·맑은 유약만)", "real": "유약이 오그라들어 굽 둘레에 생기는 알갱이 무늬. 이도다완에서 귀하게 본다(가이라기).", "certainty": "sure"},
+      {"id": "drip", "name": "흘러내림", "chance": "두께 thick 0.3 + glaze.kiln_bias", "certainty": "sure"},
+      {"id": "pool", "name": "고임", "chance": "flare < 0.4 일 때 0.2 + glaze.kiln_bias", "real": "안쪽 바닥에 유약이 고여 짙어짐", "certainty": "sure"},
+      {"id": "fingerprint", "name": "손자국", "chance": "warp > 0.5 일 때 1", "certainty": "게임 설정"},
+      {"id": "paw", "name": "발자국", "chance": "drying.paw_mark", "certainty": "게임 설정"}
+    ],
+    "mend": {
+      "name": "금 이음", "real": "깨진 그릇을 옻으로 붙이고 이음매에 금가루를 입히는 수리(킨츠기). 옻이 마르는 데 오래 걸린다.", "certainty": "sure",
+      "game": "도공에게 조각을 맡기면 다원 이틀 뒤 받는다. 흔적 '금 이음'. 그 그릇으로 우린 차는 맛 문구 '이어진 자리'.",
+      "unlock": "바다 의뢰 '물속의 조각'(오리베) 완료"
+    }
+  },
+
+  "ware_effects": {
+    "rule": "그릇은 우리기의 '여유'만 조금 바꾼다. 원본 금빛 구간과 지속 시간 공식은 그대로이고, 아래 값은 그 위에 더하는 것이다. 그릇을 안 고르면 원본과 완전히 같다.",
+    "by_measure": [
+      {"when": "wall >= 0.6 (두꺼움)", "effect": "물 온도 금빛 구간 ±6℃ → ±7℃", "why": "두꺼운 그릇은 천천히 식는다(certainty: sure)"},
+      {"when": "wall <= 0.3 (얇음, 개완·찻잔)", "effect": "우림 시간 금빛 구간 ±1.5초 → ±1.8초", "why": "얇은 개완은 따르기가 가볍다(게임 설정)"},
+      {"when": "warp >= 0.4 (다완)", "effect": "격불 7번 중 첫 번이 자동으로 들어간다(손이 맞는 자리)", "why": "오리베 의뢰 대사 '엄지가 꼭 맞게'와 맞춤(게임 설정)"},
+      {"when": "다관, 유약 없음", "effect": "같은 차를 그 다관으로 5번 우릴 때마다 맛 문구 '길든 향', 지속 ×1.03 (최대 ×1.09)", "why": "무유 다관이 차 향을 머금는다는 오래된 말(certainty: likely, 과학적으로 확정 아님)"}
+    ],
+    "by_mark": [
+      {"mark": "요변", "effect": "효과 없음. 손님(리큐·오리베·도공)이 그 그릇을 보면 한 줄 반응"},
+      {"mark": "매화피", "effect": "효과 없음. 반응 있음"},
+      {"mark": "금 이음", "effect": "효과 없음. 맛 문구 '이어진 자리'"},
+      {"mark": "발자국", "effect": "효과 없음. 그 동물이 그 그릇 곁으로 와서 냄새를 맡는다(연출)"}
+    ],
+    "cap": "그릇 하나가 주는 이득은 위 한 줄(또는 두 줄)뿐이다. 강한 그릇을 찾으려는 반복 굽기를 부르지 않게 한다."
+  },
+
+  "shelf": {
+    "slots": 6,
+    "rule": "솔재 집 선반에 그릇 여섯. 일곱 번째를 가져오면 하나를 고르게 한다: 선반에 두기 / 사람에게 건네기(차 상인·오리베·도공·리큐 중 그 섬 사람). 건넨 그릇은 그 사람 자리에 놓여 계속 보인다.",
+    "no_collection": "도감·완성률·희귀도 표시 없음."
+  }
+}

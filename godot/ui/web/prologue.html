@@ -1,0 +1,340 @@
+
+    <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <symbol id="lily" viewBox="0 0 60 60">
+          <path d="M30 50C17 49 9 42 6 28c12 0 20 4 24 14C34 32 42 28 54 28 51 42 43 49 30 50ZM30 42C21 32 23 17 30 7c7 10 9 25 0 35Z"></path>
+          <path d="M24 28C19 21 14 18 9 17c1 5 3 10 6 13M36 28c5-7 10-10 15-11-1 5-3 10-6 13M30 19v32M14 35l16 15 16-15M18 54h24"></path>
+        </symbol>
+        <symbol id="wind" viewBox="0 0 240 26">
+          <path d="M1 18C58 21 72 3 112 12C92 11 91 22 100 21C108 20 104 15 101 17M239 8C182 5 168 23 128 14C148 15 149 4 140 5C132 6 136 11 139 9M116 13L120 7 124 13 120 19Z"></path>
+          <path d="M28 22q23-1 40-6M212 4q-23 1-40 6"></path>
+        </symbol>
+      </defs>
+    </svg>
+    
+    <div id="shade" hidden=""></div>
+    <section id="intro" hidden="">
+      <small class="folio"><svg class="motif" aria-hidden="true"><use href="#lily"></use></svg>두 번째 여정</small>
+      <h1>문길</h1>
+      <p>전쟁의 마지막 밤, 나는 다리를 끊었다.<br>일곱 해 뒤, 그 너머에서 찻잔 하나가 왔다.</p>
+      <div class="launch" id="launch">
+        <button class="gold" id="resume" hidden="" disabled="">이어가기</button>
+        <button class="gold" id="start">여정 시작</button>
+      </div>
+      <div id="saveNotice" role="alert" hidden="">저장 기록을 읽을 수 없어 기존 여정을 보호하고 있습니다.</div>
+      <div class="hint">드래그로 문길을 돌려 보세요</div>
+      <div id="wardrobe"><button id="ink" aria-pressed="true">먹남색</button><button id="rust" aria-pressed="false">적갈색</button><button id="moss" aria-pressed="false">이끼</button><button id="snow" aria-pressed="false">백련</button><button id="plum" aria-pressed="false">자두</button><button id="ash" aria-pressed="false">먹빛</button><button id="river" aria-pressed="false">남강</button><button id="ember" aria-pressed="false">적토</button><button id="turn">뒷모습</button><button id="detail">얼굴</button><button id="profile">옆면</button><button class="gold" id="wear" hidden="">입고 돌아가기</button></div>
+    </section>
+    <section id="hud" hidden="">
+      <div id="pair" hidden=""><button id="hug">껴안기　H</button><button id="kiss">뽀뽀　V</button></div>
+      <button id="goalMark" aria-label="목표 보기" aria-controls="mission"><svg aria-hidden="true" viewBox="0 0 32 32" stroke-width="1.7"><path d="M16 2L27 28L16 22L5 28ZM16 22V11"></path></svg></button>
+      <div id="mission">
+        <svg class="motif talisman" aria-hidden="true"><use href="#lily"></use></svg>
+        <small id="count"></small>
+        <div id="objective"></div>
+        <div id="health"></div><div id="bag"></div>
+      </div>
+      <div id="menu">
+        <button id="route"></button>
+        <button id="change">옷장</button>
+        <button id="journal">기록</button>
+        <button id="hour" title="시간 바꾸기 (T)">낮</button>
+        <button id="back">섬 복귀</button>
+        <button id="sound">소리 켬</button>
+        <button id="more" aria-label="더보기">더보기</button><button id="home">처음</button>
+      </div>
+      <div id="morePanel" hidden=""><button id="music" aria-pressed="true">배경음악 켬</button><button id="animals">Z　동물 도감</button><button id="trail">M　바람길 도전</button><button id="labOpen">I　실험 연무장</button></div>
+      <div id="risk" hidden=""><button id="cash">1　찻잎과 샘물 받기</button><button id="bet">2　8초 도전 · 실패하면 빈손, 성공하면 세 배와 목재</button></div>
+      <button id="tour" title="자동 여행 (P)">▷ 자동 여행</button>
+      <div id="marker"></div>
+      <div id="toast" role="status"></div>
+      <div id="keys">
+        <kbd>WASD</kbd> 이동　드래그 시점　<kbd>B</kbd> 기록<br>
+        <kbd>Space</kbd> 점프 · 백합　<kbd>Q</kbd> 행선지　<kbd>R</kbd> 복귀
+      </div>
+      <div id="stick"><div id="knob"></div></div>
+      <div id="secondHint" hidden=""></div>
+      <button id="lilyMenu" aria-label="백합 메뉴" aria-haspopup="dialog" aria-expanded="false" aria-controls="petals" hidden=""><svg aria-hidden="true" viewBox="0 0 32 32" stroke-width="1.7"><path d="M16 26C9 26 4 21 2 13Q11 13 16 23Q21 13 30 13C28 21 23 26 16 26ZM16 22Q7 13 16 3Q25 13 16 22ZM6 13L5 7Q10 8 12 12M26 13L27 7Q22 8 20 12M11 29Q16 27 21 29"></path></svg></button>
+      <div id="act">
+        <button class="extra" id="bond" hidden=""></button><button id="bondPlay" hidden=""></button><button id="bondExit" hidden="">인사 마치기</button>
+        <button class="extra" id="earth" hidden="">바위 굴리기</button><button class="extra" id="team" hidden=""></button><button class="extra" id="observe" hidden="">여우 보기</button>
+        <button id="belly" hidden="">배 긁기</button><button id="playFox" hidden="">놀기</button><button id="pet" hidden=""></button><button id="pet2" hidden=""></button>
+        <button id="use">살피기</button><button id="cut">베기</button><button id="roll">회피</button><button id="heavy" hidden="">강공</button>
+        <button id="guide"></button><button class="gold" id="jump"></button>
+      </div>
+    <button id="windEntry" hidden=""><span class="actionLabel" data-full="O　이슬 비행"><span><span>O　</span>이슬 비행</span></span></button><div id="party"><style>
+    #party{position:absolute;right:var(--pad,3%);top:calc(var(--edge,3%) + 48px);pointer-events:auto;z-index:2;text-align:right;max-width:92vw}
+    #party button{font-size:13px;padding:7px 12px;min-height:34px}
+    #party form{max-height:calc(100dvh - 118px);overflow:auto;touch-action:pan-y;margin-top:5px;padding:12px;background:#102730ed;border:1px solid #c7b58385;border-radius:10px;max-width:350px;text-align:left}
+    #party input{pointer-events:auto;touch-action:manipulation;user-select:text;-webkit-user-select:text;padding:10px;width:100%;border:1px solid #dcd2a9;background:#fffbea;color:#152c30;font-size:15px;border-radius:5px;margin:8px 0}
+    #party output{display:block;line-height:1.5;font-size:12px;color:#fff6cd;margin-top:8px}
+    #party [aria-pressed=true]{color:#172b2c;background:#efd9a1}
+    #party .readout{font-size:12px;line-height:1.6;color:#fff8e5;font-variant-numeric:tabular-nums;margin-top:6px}
+    #party small{display:block;font-size:12px;line-height:1.5;margin-top:6px}
+    @media(max-width:760px){#party form{max-height:calc(100dvh - 228px)}#party{top:calc(var(--edge,3%) + 145px)}#party button{font-size:12px;padding:7px 9px}}
+    @media(max-height:560px){#party{top:38px}#party form{max-height:calc(100dvh - 90px)}}
+    </style>
+    <button id="partyOpen" type="button" aria-expanded="false">동행 · /</button>
+    <form hidden=""><button type="button" id="partyToggle">2인 시작</button>
+    <button type="button" id="partyMeet">모이기</button> <button type="button" id="partyFollow">따라오기</button>
+    <button type="button" id="splitView">좌우 분할</button>
+    <div class="readout"><button type="button" id="actor1">P1 문길</button> <button type="button" id="actor2">P2 지우</button> <span id="partyHp"></span>
+    <div id="partyP1"></div><div id="partyP2"></div></div>
+    <input id="partyText" autocomplete="off" maxlength="240" aria-label="동행 지시" placeholder="문길 앞으로 1초, 지우 점프, 둘 다 공격">
+    <button type="submit">실행</button> <button type="button" id="partyStop">멈춤</button>
+    <output aria-live="polite">이름을 생략하면 선택한 사람에게 지시합니다.</output>
+    <small>왼쪽 회전 · 점프, 활공 · 안내 비행 · 채집 · 공격 · 회피 · 포옹 · 뽀뽀<br>문길 상호작용 · 지우 8/4/5/6 이동, 0 점프·잠수, 3 복귀, 7 채집·이야기, 9 베기</small></form></div></section>
+    <button id="stopTrip" hidden="">Ⅱ　여행 멈춤</button>
+    <dialog id="petals" aria-label="백합 메뉴">
+      <div id="lilyNotes"><div id="lilyInfo"></div><div id="lilyBag"></div>
+        <div id="lilyHelp">왼쪽 이동 · 빈 곳을 끌어 시점 변경<br>WASD 이동　Space 점프　E 행동<br>J 베기　K 회피　L 강공　P 자동 여행</div>
+      </div>
+      <div id="dial"></div>
+    </dialog>
+    <section id="ritual" hidden="">
+      <div class="paper">
+        <small id="ritualName"></small>
+        <div id="teaSteps" aria-hidden="true">
+          <span class="step-heat"><svg viewBox="0 0 24 24"><path d="M12 22a8 8 0 0 1-7-12c1 3 3 3 3 3C7 7 13 6 12 2c6 3 8 8 7 14a7 7 0 0 1-7 6ZM9 20c-2-4 3-6 3-9 0 0 6 6 2 10"></path></svg></span>
+          <span class="step-steep"><svg viewBox="0 0 24 24"><path d="M2 11h20c-1 6-4 9-10 9S3 17 2 11Zm3 10h14M4 8l14-4M9 6V3l3-1 1 3"></path></svg></span>
+          <span class="step-whisk"><svg viewBox="0 0 24 24"><path d="m14 8 3-6 3 1-3 7m-3-2 3 2-1 8-10-5 8-5Zm1 1-5 6m6-5-3 7M2 16q9 11 20 1"></path></svg></span>
+          <span class="step-pour"><svg viewBox="0 0 24 24"><path d="m2 7 10-5 3 6-10 5Zm11-3 5 1-3 3M7 15q2 7 8 7t7-7H7ZM18 9l1 3"></path></svg></span>
+          <span class="step-sip"><svg viewBox="0 0 24 24"><path d="M2 12h20c-1 6-5 8-10 8s-9-2-10-8Zm6 10h8M8 9c-4-3 3-4 0-7m6 7c-4-3 3-4 0-7"></path></svg></span>
+        </div>
+        <div id="teaValue"></div>
+        <h3 id="recipe"></h3>
+        <div id="meter"><i id="teaTarget"></i><i id="bar"></i></div>
+        <div id="choices" role="group" aria-label="차 고르기">
+          <div id="teaStock">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19C3 6 12 9 21 3c-1 13-5 18-17 16Zm-1 3 13-12"></path></svg><b id="leafCount"></b>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13ZM8 15q0 3 3 4"></path></svg><b id="waterCount"></b>
+          </div>
+          <button id="green"><span>1</span> 녹차</button>
+          <button id="white"><span>2</span> 백차</button>
+          <button id="yellow"><span>3</span> 황차</button>
+          <button id="oolong"><span>4</span> 청차</button>
+          <button id="red"><span>5</span> 홍차</button>
+          <button id="dark"><span>6</span> 흑차</button>
+          <button id="matcha"><span>7</span> 말차</button>
+          <button id="autoTea" aria-pressed="true" aria-label="감상 모드" aria-keyshortcuts="A" title="감상 모드와 직접 우리기 전환 (A)">
+            <i><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12Q12-2 22 12 12 26 2 12Z"></path><circle cx="12" cy="12" r="3.5"></circle></svg>감상</i>
+            <i><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 12V4a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v3-2a1.5 1.5 0 0 1 3 0v3-1a1.5 1.5 0 0 1 3 0v5c0 9-9 9-12 5l-5-7c-1-2 1-3 3-1l2 2Z"></path></svg>직접</i>
+            <kbd>A</kbd>
+          </button>
+        </div>
+        <div id="repairs" hidden=""><button id="openHall"></button><button id="quietHall"></button></div>
+        <button id="serve" class="gold"></button><button id="leave"><span class="tea-stand">일어나기 <kbd>Esc</kbd></span><span class="repair-back">돌아가기</span></button>
+      </div>
+    </section>
+    <section id="talk" hidden="">
+      <div><strong id="speaker"></strong><p id="line"></p><button id="nextLine" class="gold">다음</button><button id="lesson" hidden="">다도 배우기 · 말차</button><button id="bye">떠나기</button><button id="muteTalk">소리 끄기</button></div>
+    </section>
+    <section id="book" hidden="">
+      <div class="page">
+        <small>문길의 수첩</small>
+        <h2 id="chapter"></h2>
+        <svg class="motif wind" aria-hidden="true"><use href="#wind"></use></svg>
+        <p id="memory"></p>
+        <div class="turn"><button id="prevPage">이전</button><button id="closeBook">덮기</button><button id="nextPage">다음</button></div>
+      </div>
+    </section>
+    <section id="end" hidden="">
+      <svg class="motif" aria-hidden="true"><use href="#lily"></use></svg>
+      <small>문길</small>
+      <h2 id="ending">하늘길이 열렸습니다</h2>
+        <svg class="motif wind" aria-hidden="true"><use href="#wind"></use></svg>
+      <p id="result"></p>
+      <button class="gold" id="continue">여행 계속</button>
+      <button id="retry">다시 날기　↻</button>
+    </section>
+    <dialog id="restart" aria-labelledby="restartTitle" aria-describedby="restartText">
+      <h2 id="restartTitle">새 여정을 시작할까요?</h2>
+      <p id="restartText">지금까지의 진행과 동물 교감 기록이 사라집니다. 되돌릴 수 없습니다.</p>
+      <button id="keepSave" autofocus="">취소</button>
+      <button id="replaceSave" disabled="">기존 기록 지우고 시작</button>
+    </dialog>
+    <!--The MIT License
+
+Copyright © 2010-2026 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+Third-party notices for Mungil Tea (round 3 additions). Offline; no external URLs are fetched.
+
+== EZ-Tree 1.1.0 (@dgreenheck/ez-tree, MIT) — branch skeletons baked offline into ez-trees.js by tools/ez-bake.mjs. No bark/leaf textures or models used.
+MIT License
+
+Copyright (c) 2024 Daniel Greenheck
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+== postprocessing 6.39.6 (pmndrs, Zlib) — BloomEffect/EffectPass in glow.js.
+Copyright © 2015 Raoul van Rüschen
+
+This software is provided 'as-is', without any express or implied warranty. In
+no event will the authors be held liable for any damages arising from the use of
+this software.
+
+Permission is granted to anyone to use this software for any purpose, including
+commercial applications, and to alter it and redistribute it freely, subject to
+the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not claim
+   that you wrote the original software. If you use this software in a product,
+   an acknowledgment in the product documentation would be appreciated but is
+   not required.
+
+2. Altered source versions must be plainly marked as such, and must not be
+   misrepresented as being the original software.
+
+3. This notice may not be removed or altered from any source distribution.
+
+== ZzFX 1.4.0 (Frank Force, MIT) — buildSamples copied into zzfx-voice.js.
+MIT License
+
+Copyright (c) 2019 Frank Force
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+== Procedural Terrains (MIT): used as visual reference only for cliff sediment bands; no code copied.
+--><div id="fieldGuide" hidden="" role="dialog" aria-modal="true" aria-label="하늘섬 동물도감">
+    <style>
+      body.field-open > :not(canvas):not(#fieldGuide):not(script):not(style){display:none!important}
+      #fieldGuide{position:fixed;inset:0;z-index:500;touch-action:none;cursor:grab;background:linear-gradient(180deg,#142d3596,transparent 24%,transparent 72%,#102723bf);color:#fff9e8;text-shadow:0 2px 4px #172520b0}
+      #fieldGuide button{min-height:40px;padding:6px 13px;background:#142b2fd6;border:1px solid #e5c88150;font-size:14px;letter-spacing:0;box-shadow:none}
+      #fieldGuide button[aria-pressed=true]{background:#f6dfaa;color:#1e312c;text-shadow:none;font-weight:700}
+      #fieldGuide .fg-title{position:absolute;left:var(--pad);top:var(--edge);pointer-events:none}
+      #fieldGuide .fg-title small{font-size:13px;letter-spacing:.16em;color:#fff1c2}
+      #fieldGuide .fg-title strong{display:block;font:600 clamp(28px,4vw,49px)/1.3 var(--serif);letter-spacing:.05em}
+      #fieldGuide .fg-title p{max-width:min(39vw,340px);font-size:15px;margin:5px 0}
+      #fieldGuide .fg-close{position:absolute;right:var(--pad);top:var(--edge)}
+      #fieldGuide .fg-controls{position:absolute;right:var(--pad);top:46%;transform:translateY(-50%);display:grid;gap:5px}
+      #fieldGuide .fg-controls button{min-width:43px;font-size:18px;padding:4px}
+      #fieldGuide .fg-foot{position:absolute;bottom:max(15px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(96%,850px);text-align:center}
+      #fieldGuide .fg-foot small{display:block;font-size:13px;margin:0 0 9px;letter-spacing:.05em}
+      #fieldGuide .fg-tabs{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+      @media(max-width:790px){#fieldGuide .fg-tabs{grid-template-columns:repeat(5,1fr)}#fieldGuide .fg-tabs button{padding:5px 1px;font-size:12px}#fieldGuide .fg-title p{max-width:72vw;font-size:13px}#fieldGuide .fg-controls{right:10px}}
+      @media(max-height:520px){#fieldGuide .fg-title p,#fieldGuide .fg-foot small{display:none}#fieldGuide .fg-tabs{grid-template-columns:repeat(10,1fr);gap:2px}#fieldGuide .fg-tabs button{font-size:12px;padding:3px 1px;min-height:35px}#fieldGuide .fg-foot{bottom:7px}#fieldGuide .fg-title{top:10px}}
+    </style>
+    <div class="fg-title" aria-live="polite"><small></small><strong></strong><p></p></div>
+    <button class="fg-close" aria-label="동물도감 닫기">닫기　×</button>
+    <div class="fg-controls"><button aria-label="확대">＋</button><button aria-label="시점 초기화">↺</button><button aria-label="축소">−</button></div>
+    <div class="fg-foot"><small>드래그로 둘러보기　·　두 손가락 또는 휠로 확대</small>
+    <div class="fg-tabs"><button data-species="붉은여우">붉은여우</button><button data-species="산토끼">산토끼</button><button data-species="산새">산새</button><button data-species="늑대">늑대</button><button data-species="표범">표범</button><button data-species="반달가슴곰">반달가슴곰</button><button data-species="멧돼지">멧돼지</button><button data-species="호랑이">호랑이</button><button data-species="고양이">고양이</button><button data-species="강아지">강아지</button></div></div></div><div id="lab" hidden=""><style>
+    body.lab-open > :is(section,#shade,#hud){visibility:hidden}
+    #lab{position:fixed;inset:0;z-index:200;color:#fff4d8;font:500 15px/1.5 var(--serif,serif);padding:16px;pointer-events:auto;isolation:isolate}
+    #lab button{padding:7px 13px;color:inherit;background:#112b33e8;border:1px solid #c9af777d;font:inherit;border-radius:3px;min-height:42px;cursor:pointer}
+    #lab button:hover,#lab button:focus-visible{border-color:#ffe1a0}
+    #lab button[aria-pressed=true],#lab .primary{color:#16292e;background:#eacd91;text-shadow:none}
+    #lab button:disabled{opacity:.5}
+    #lab header,#lab footer,#lab .labrow{display:flex;align-items:center;gap:8px}
+    #lab header{justify-content:space-between;flex-wrap:wrap}
+    #lab output{background:#0d222ad9;padding:8px 15px;border-left:2px solid #e3c988;font-size:14px}
+    #lab footer{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));right:16px}
+    #lab footer button{min-height:50px}
+    #lab .stick{position:absolute;bottom:20px;left:20px;width:100px;height:100px;border-radius:50%;border:1px solid #edd29199;background:#0f282c66;touch-action:none}
+    #lab .stick i{display:block;margin:auto;width:34px;height:34px;border-radius:50%;background:#f0e4c7a8;border:1px solid #fff2bc}
+    #lab .sheet{position:absolute;inset:0;display:grid;place-items:center;background:#06172066;padding:12px}
+    #lab article{background:linear-gradient(125deg,#203c40fa,#10232df7);border:1px solid #ddc080a8;padding:20px;width:min(490px,100%);max-height:calc(100dvh - 24px);overflow:auto;touch-action:pan-y;box-shadow:inset 0 0 0 4px #142a31,inset 0 0 0 5px #ac9d7659}
+    #lab article *{touch-action:pan-y}
+    #lab strong{font-size:20px;color:#f9d793}
+    #lab p{margin:5px 0 10px;font:13px/1.5 system-ui;color:#d4e4da}
+    #lab .mix{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:10px 0}
+    #lab .mix button{font-size:14px;min-height:37px;padding:5px}
+    #lab .mix button:last-child{grid-column:1/-1}
+    #lab input,#lab select{flex:1;min-width:0;font:16px var(--serif,serif);color:#fff5d7;user-select:text;-webkit-user-select:text;touch-action:auto;background:#0e242c;border:1px solid #e6d29870;padding:9px;border-radius:2px}
+    #lab .cmd{position:absolute;top:25%;left:50%;transform:translateX(-50%);padding:10px;background:#142c32;width:min(420px,95%)}
+    #lab .note{position:absolute;top:21%;left:50%;transform:translateX(-50%);padding:6px 15px;background:#0e292ed9;max-width:92%;color:#ffdc94;text-align:center}
+    #lab .note:empty{display:none}
+    #lab .keys{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);font:13px system-ui;text-shadow:0 1px 4px black}
+    @media(max-width:850px),(pointer:coarse){#lab .keys,#lab kbd{display:none}}
+    @media(max-width:540px),(max-height:500px){
+      #lab{padding:8px;font-size:14px}#lab article{padding:13px}#lab button{padding:6px 9px}
+      #lab output{font-size:12px;padding:6px}#lab header{gap:4px}#lab .labrow{gap:5px}
+      #lab .stick{width:85px;height:85px;left:10px;bottom:15px}#lab footer{right:8px;gap:4px}
+      #lab footer button{max-width:30vw;overflow:hidden;text-overflow:ellipsis}
+    }
+    #lab:has(.sheet:not([hidden])) > :is(header,footer,.keys,.stick,.note){visibility:hidden}
+    #lab .sheet article form{position:sticky;bottom:0;background:#142b33;padding-block:4px}
+    @media(max-height:640px) and (min-width:520px){
+      #lab article{width:min(625px,100%);padding:12px 15px}
+      #lab .mix{grid-template-columns:repeat(3,1fr);gap:4px;margin:5px 0}
+      #lab .mix button:last-child{grid-column:auto}
+      #lab p{margin:4px 0}#lab p br{display:none}
+    }
+    </style>
+    <header><output></output><div class="labrow"><button data-edit="">조합</button><button data-exit="">본편 복귀 <kbd>I</kbd></button></div></header>
+    <div class="note" role="status"></div>
+    <div class="keys">WASD 이동　·　/ 기술명　·　Esc 복귀</div>
+    <button class="stick" aria-label="이동"><i></i></button>
+    <footer><button data-jump="">점프 <kbd>Space</kbd></button><button data-hit="">베기 <kbd>J</kbd></button><button data-cast="" class="primary"></button></footer>
+    <form class="cmd labrow" hidden=""><input aria-label="기술 명령" placeholder="/기술 이름" maxlength="19"><button>실행</button><button type="button" data-cancel="">닫기</button></form>
+    <div class="sheet" hidden=""><article role="dialog" aria-label="기술 조합">
+      <div class="labrow"><strong>별동 연무장</strong><span style="flex:1"></span><button data-back="">본편 복귀</button></div>
+      <p>실험 전용 · 본편에 저장되지 않습니다. <br>결정 네 개를 깨면 능력 한 칸이 더 열립니다. 최대 여섯 칸.</p>
+      <div class="labrow"><select aria-label="추천 조합"></select><span data-count=""></span></div>
+      <div class="mix"><button type="button" data-key="jump">이단 점프</button><button type="button" data-key="land">착지 충격파</button><button type="button" data-key="bolt">번개</button><button type="button" data-key="chain">연쇄</button><button type="button" data-key="rush">질주</button><button type="button" data-key="ram">충돌</button><button type="button" data-key="kill">처치 시 재충전</button><button type="button" data-key="blast">폭발</button><button type="button" data-key="giant">거대화</button><button type="button" data-key="spin">회전 베기</button><button type="button" data-key="auto">자동 공격</button><button type="button" data-key="twin">분신</button><button type="button" data-key="split">세 갈래 분열</button><button type="button" data-key="float">약한 중력</button><button type="button" data-key="slow">시간 지연</button></div>
+      <p data-help=""></p>
+      <form class="labrow"><input aria-label="기술 이름" maxlength="18" placeholder="기술 이름" required=""><button class="primary">이름 저장 · 시작</button></form>
+    </article></div></div><aside id="teaStory" hidden=""><header></header><div></div><footer></footer></aside><section id="windUI" hidden=""><header><b></b><small></small><div></div></header><article></article><footer></footer><button class="exit"><span class="actionLabel" data-full="나가기 Esc"><span>나가기<span> Esc</span></span></span></button></section><div id="ruins"><style>
+  #ruins{position:fixed;inset:0;z-index:20;background:linear-gradient(#191624a6,transparent 26%,transparent 60%,#171728d9);text-shadow:0 2px 4px #18101d}
+  #ruins header,#ruins nav{display:flex;align-items:center;justify-content:space-between;margin:var(--edge) 4vw;gap:6px}
+  #ruins header{font-size:14px;color:#ffdfac}#ruins header span{flex:1}
+  #ruins article{position:absolute;bottom:var(--foot);width:100%;text-align:center}
+  #ruins p{font:600 clamp(16px,1.55vw,22px)/1.55 var(--serif);max-width:36em;margin:6px auto 16px;padding:0 14px}
+  #ruins strong{color:#ffde93;letter-spacing:.1em}
+  #ruins nav{justify-content:center;margin:0 8px}#ruins button{padding:8px 12px}
+  @media(max-width:600px){#ruins button{font-size:13px;padding:7px 9px}#ruins header{font-size:12px}#ruins nav button:nth-child(2){min-width:48vw}}
+  @media(max-height:520px){#ruins header{margin:5px 2vw}#ruins article{bottom:6px}#ruins p{font-size:14px;margin:2px auto}#ruins strong{font-size:12px}}
+  </style><header><span id="ruinsHealth">반요 문길　부상  2 / 6</span><button id="ruinsAuto"><span class="actionLabel" data-full="▷ 자동 P"><span>▷ 자동<span> P</span></span></span></button><button id="ruinsSkip">건너뛰기</button></header>
+  <article aria-live="polite"><strong id="ruinsTitle">서막　·　백합교가 끊긴 지 일곱 해</strong><p id="ruinsLine">문길　돌이 무너졌나… 갈비뼈가 울린다. 저건 누이가 보낸 사발인데.</p><nav><button id="ruinsLeft" data-hold="" aria-label="뒤로" disabled="">◀</button><button id="ruinsUse" class="gold">몸 일으키기</button><button id="ruinsRight" data-hold="" aria-label="앞으로" disabled="">▶</button></nav></article></div>
+  
+

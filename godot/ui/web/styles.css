@@ -1,0 +1,861 @@
+
+      :root {
+        --ivory:#fff9e6;
+        --gold:#e7c685;
+        --ink:#16292e;
+        --line:#e0c78a73;
+        --serif:'Iowan Old Style','AppleMyungjo','Nanum Myeongjo','Batang',serif;
+        --pad:clamp(20px,3.4vw,68px);
+        --edge:max(3.8vh,env(safe-area-inset-top),20px);
+        --foot:max(4.2vh,env(safe-area-inset-bottom),20px);
+      }
+      * {box-sizing:border-box;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+      body {margin:0;overflow:hidden;color:var(--ivory);background:#8dcfdf;font:500 15px/1.5 system-ui,sans-serif;word-break:keep-all}
+      [hidden] {display:none!important}
+      canvas,section,#shade {position:fixed;inset:0;width:100%;height:100%}
+      section,#shade {pointer-events:none}
+      button {
+        font:inherit;color:inherit;cursor:pointer;pointer-events:auto;
+        border:1px solid #f3e8b74a;border-radius:3px;
+        min-height:42px;padding:9px 17px;letter-spacing:.01em;
+        background:linear-gradient(115deg,#1a3239ed,#122931dc);
+        box-shadow:inset 0 0 0 2px #12282f44,0 2px 7px #10282626;
+        text-shadow:0 1px 3px #061f24b8;white-space:nowrap;
+        transition:background .14s,border-color .14s,transform .14s;
+      }
+      button:focus-visible {outline:2px solid var(--gold);outline-offset:3px}
+      button:active {transform:scale(.96)}
+      button:disabled {opacity:.46;cursor:default}
+      .gold {background:linear-gradient(105deg,#ffecc0,#eacc94);border-color:#ffefc2;color:#1d3435;font-weight:700;text-shadow:none;box-shadow:inset 0 0 0 2px #e0bc7f8c,0 2px 9px #11272538}
+      @media(hover:hover) {
+        button:hover {border-color:#ffedba;background:#2b5152}
+        .gold:hover {background:#fff3ce}
+      }
+      button svg, .motif {display:inline-block;vertical-align:middle;fill:none;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}
+      .symbols {position:absolute;width:0;height:0;overflow:hidden}
+      #shade {background:linear-gradient(90deg,#0b222cf2 0%,#182d3aa8 23%,#17304015 59%,transparent 74%),linear-gradient(0deg,#152d344a,transparent 26%)}
+      #intro,#end,#book,#ritual {display:flex;align-items:center;justify-content:center}
+      #intro {align-items:flex-start;flex-direction:column;padding:0 8.5vw;text-shadow:0 2px 14px #10252f5c}
+      small {font-size:12px;letter-spacing:.19em;color:var(--gold);font-weight:600}
+      .folio {display:flex;align-items:center;gap:15px;letter-spacing:.24em}
+      .folio::after {content:'';height:1px;width:72px;background:linear-gradient(90deg,var(--gold),transparent)}
+      .folio svg {width:43px;height:43px;stroke-width:1.6}
+      h1,h2,h3,p {margin:0;font-weight:500}
+      h1,h2 {font-family:var(--serif);letter-spacing:-.055em;text-wrap:balance}
+      h1 {font-size:clamp(80px,min(10vw,16vh),150px);line-height:1.09;margin:21px 0 27px}
+      #intro p {font:500 clamp(15px,1.3vw,20px)/1.95 var(--serif);color:#f5eed8;margin-bottom:34px}
+      #start,#continue {min-width:178px;font:700 16px/1.55 var(--serif);padding:13px 23px;letter-spacing:.055em}
+      .launch {display:flex;align-items:stretch;gap:8px}
+      #resume {color:#ffedbd;font-family:var(--serif)}
+      #start {display:flex;align-items:center;justify-content:center}
+      #start svg {width:37px;height:15px;stroke-width:1.3}
+      .hint {font-size:12px;color:#f8f2dfd6;margin-top:16px;letter-spacing:.035em}
+      #hud {text-shadow:0 1px 3px #061e28,0 2px 8px #0a263795}
+      #hud::before {content:"";position:absolute;inset:0;background:linear-gradient(#0a223850,transparent 24%,transparent 75%,#051e3059)}
+      #mission,#menu,#keys,#act,#stick,#toast,#marker {position:absolute}
+      #mission {top:var(--edge);left:var(--pad);max-width:40vw;padding:8px 32px 10px 42px;isolation:isolate}
+      #mission::before {content:"";position:absolute;inset:-4px -12px -4px -22px;z-index:-1;background:linear-gradient(93deg,transparent,#172832a8 13%,#192b31b8 60%,transparent);clip-path:polygon(0 10%,38% 3%,85% 0,100% 9%,95% 89%,83% 92%,88% 95%,5% 100%)}
+      .talisman {position:absolute;top:4px;left:-4px;color:#ffe29f;width:38px;height:38px;stroke-width:1.8;filter:drop-shadow(0 2px 3px #13232e)}
+      #count {display:block;color:#ffe8b9;font-size:12px;letter-spacing:.14em}
+      #count::after {content:"";display:block;margin-top:5px;height:1px;background:linear-gradient(90deg,#dcb572,transparent)}
+      #objective {font:650 clamp(16px,1.36vw,21px)/1.45 var(--serif);margin:5px 0}
+      #bag {font-size:13px;line-height:1.6;white-space:pre-line;color:#fff8df;font-variant-numeric:tabular-nums}
+      #menu {top:var(--edge);right:var(--pad);display:flex;align-items:flex-start;gap:3px;isolation:isolate}
+      #menu::before {content:"";position:absolute;inset:-8px -18px -8px;background:linear-gradient(90deg,transparent,#0e223390 14%,#0d242fb5 87%,transparent);z-index:-1;clip-path:polygon(0 8%,96% 0,100% 90%,42% 93%,32% 100%,5% 90%)}
+      #menu button,#act button,#hud #partyOpen,.turn button,#wardrobe button,#resume,#retry {
+        border:0;box-shadow:none;border-radius:0;background:none;color:#fff8df;
+        text-shadow:0 1px 3px #051824,0 0 6px #0a2637ab;
+      }
+      #menu button {font-size:12px;font-weight:600;padding:2px 6px 3px;min-width:44px;min-height:44px;display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center}
+      #menu button::before {content:"";width:22px;height:22px;background:var(--glyph) no-repeat center/contain;filter:drop-shadow(0 1px 2px #0e202b)}
+      #menu #route {flex-direction:row;gap:6px;color:#ffecbe;font-size:13px;padding:0 12px 0 8px}
+      #menu #route::before {width:26px;height:26px}
+      #route {--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23ffe1a2' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='m17 5-2 10-9 4 3-10zM9 9l6 6M12 0v5m0 14v5M0 12h5m14 0h5'/%3E%3C/svg%3E")}
+      #change {--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23ffedc1' stroke-width='1.5' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='M8 3 2 6v8h5l-1 7h12l-1-7h5V6l-6-3H8ZM8 3l6 10M16 3l-6 10m-3 0h10M7 10v6m10-6v6'/%3E%3C/svg%3E")}
+      #journal {--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23ffedc1' stroke-width='1.5' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='M5 3h14v18H5zM2 6h5M2 10h5M2 14h5M2 18h5M11 7h5m-5 3h4m-4 3h3'/%3E%3C/svg%3E")}
+      #back {--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23ffedc1' stroke-width='1.5' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m2 18 7-11 4 6 3-4 6 9zM5 21h14M7 4h10a4 4 0 0 1 4 4M10 1 6 4l4 3'/%3E%3C/svg%3E")}
+      #hour {--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23ffe1a2' stroke-width='1.5' stroke-linecap='round' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='5'/%3E%3Cpath d='M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2'/%3E%3C/svg%3E")}
+      #sound {--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23ffedc1' stroke-width='1.5' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='M3 9h4l6-5v16l-6-5H3zM16 8q4 4 0 8m3-11q6 7 0 14'/%3E%3C/svg%3E")}
+      #home {--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23ffedc1' stroke-width='1.5' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='M1 11Q8 9 12 3q4 6 11 8H1Zm3 0v9h16v-9M2 21h20m-12-1v-6h4v6'/%3E%3C/svg%3E")}
+      #menu button:hover,#hud #partyOpen:hover,#act button:hover,#resume:hover,#retry:hover {color:#ffdb8e;filter:drop-shadow(0 0 4px #e5bf6a66)}
+      #hud #party {top:calc(var(--edge) + 57px)}
+      #hud #partyOpen {padding:6px 10px 6px 14px;background:linear-gradient(90deg,transparent,#102938b8 24%,#1029389c 88%,transparent)}
+      #hud #partyOpen::before {content:"◇";color:var(--gold);margin-right:5px}
+      #keys {left:var(--pad);bottom:var(--foot);padding:7px 30px 7px 11px;background:linear-gradient(90deg,#10283179,transparent);font-size:12px;line-height:2.35}
+      kbd {display:inline-block;min-width:20px;text-align:center;padding:2px 5px;line-height:1.4;border:1px solid #fff0bd97;border-radius:13px;font:650 11px/1.3 system-ui;color:#fff0c8;background:#102b35aa}
+      .actionLabel {display:inline-grid;pointer-events:none}
+      .actionLabel::before,.actionLabel>span {grid-area:1/1}
+      .actionLabel::before {content:attr(data-full);visibility:hidden}
+      .touchInput .actionLabel>span>span {display:none}
+      #act {bottom:var(--foot);right:var(--pad);display:grid;grid-template-columns:repeat(2,auto);gap:2px 8px;justify-items:start;align-items:center}
+      #act button {position:relative;display:flex;align-items:center;justify-content:flex-start;gap:9px;padding:4px 14px 4px 3px;min-height:44px;font:650 15px/1.35 var(--serif);background:linear-gradient(90deg,transparent,#0e263599 20%,#0e263570 73%,transparent)}
+      #act button::before {content:'';display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:1px solid #e3c788;box-shadow:inset 0 0 0 2px #1b323a,inset 0 0 0 3px #b3a77a88,0 2px 4px #0a182f77;background:#16303ce6;color:#ffecb9;font:700 13px/1 system-ui;text-shadow:none}
+      #act #guide::before {content:'F'}
+      #act #cut::before {content:'J'}
+      #act #heavy::before {content:'L'}
+      #act #pet,#act #pet2{grid-column:1/-1;color:#ffdf99}#act #pet::before,#act #pet2::before{content:"♡"}
+      #act #heavy {grid-column:1/-1;color:#ffdd92}
+      #act #roll::before {content:'K'}
+      #act #jump::before {content:'␣';font-size:20px}
+      #act #use::before {content:'✧';font-size:20px}
+      #act #use {grid-column:1/-1;color:#ffedb5}
+      #act #jump::before,#act #cut.gold::before {background:#f3d597;color:#253338;box-shadow:inset 0 0 0 2px #eac784,inset 0 0 0 3px #846c3e,0 1px 5px #0f283988}
+      #act #cut.gold {color:#fff0a3;filter:drop-shadow(0 0 6px #ffb639)}
+      #toast {left:50%;bottom:24%;transform:translateX(-50%);max-width:85vw;width:max-content;text-align:center;font:600 16px/1.65 var(--serif);background:linear-gradient(90deg,transparent,#142a32cf 13%,#142a32cf 87%,transparent);padding:9px 38px;white-space:pre-line}
+      #toast:empty {display:none}
+      #marker {transform:translate(-50%,-100%);white-space:nowrap;text-align:center;font-size:13px;font-weight:650;text-shadow:0 1px 4px #0b2632,0 0 9px #0b2632}
+      #marker:after {content:'';display:block;width:13px;height:13px;background:#ffdfa0;margin:9px auto 4px;transform:rotate(45deg);border:2px solid #84673e;outline:1px solid #fff0bd;box-shadow:0 0 12px #ffdf99}
+      #stick {display:none;pointer-events:auto;bottom:6%;left:6%;width:116px;height:116px;border-radius:50%;border:1px solid #ffefc991;background:radial-gradient(ellipse,#11293036 54%,#10272f88 55%,#142d344f 64%,#142d3480 65%)}
+      #knob {position:absolute;left:33px;top:33px;border-radius:50%;width:48px;height:48px;border:1px solid #fff1cc;background:#e9e4cbc2;box-shadow:0 1px 12px #152e3844,inset 0 0 0 3px #182e333a}
+      #end,#book {background:radial-gradient(ellipse at center,#122c32b8,#0b1d29c9);text-align:center;padding:var(--edge) 5vw}
+      #end {flex-direction:column}
+      #end h2 {font-size:clamp(30px,4.4vw,76px);line-height:1.3;margin:16px 0}
+      #result {white-space:pre-line;line-height:1.85;max-width:48em;font-size:16px;margin:0 0 26px}
+      #retry {margin-top:14px;background:transparent;border-color:#eed19a59}
+      #end .motif:not(.wind) {width:68px;height:68px;stroke-width:1.2;color:var(--gold);margin-bottom:14px}
+      #ritual {align-items:flex-end;padding:0 3vw var(--foot);background:linear-gradient(transparent 50%,#112a2f82)}
+      .paper {position:relative;max-width:100%;padding:20px 31px 19px;text-align:center;background:linear-gradient(130deg,#1e3639f5,#122631f5);box-shadow:0 12px 40px #10232a38,inset 0 0 0 4px #152c32,inset 0 0 0 5px #a58f6550;border:1px solid #e4ce937d;border-radius:3px}
+      .paper::before {content:'';position:absolute;top:-5px;left:calc(50% - 4px);width:8px;height:8px;background:#ebce93;transform:rotate(45deg);box-shadow:0 0 0 3px #192f34}
+      #ritualName {display:inline-block;letter-spacing:.12em;font-size:12px;color:#f9db9b}
+      #recipe {font:500 16px/1.75 system-ui;white-space:pre-line;margin:9px 0 15px;max-width:37em;text-wrap:balance}
+      .paper button {font-size:14px;background-color:#162b33}
+      #repairs {display:flex;justify-content:center;gap:7px;margin-bottom:9px}
+      #choices {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:0 auto 4px;width:min(644px,84vw)}
+      #choices .tea-label {grid-column:1/-1;display:flex;align-items:center;gap:14px;color:#decea9;font:500 13px/1.5 var(--serif);letter-spacing:.22em}
+      .tea-label::before,.tea-label::after {content:'';flex:1;height:1px;background:var(--line)}
+      #green {--leaf:#abc778} #white {--leaf:#f5eed2} #yellow {--leaf:#f4c660}
+      #oolong {--leaf:#8eaf9e} #red {--leaf:#e7855c} #dark {--leaf:#936b50}
+      #choices button span {color:var(--gold);font-size:11px}
+      #choices button:not(#matcha,#autoTea)::before {content:'';width:9px;height:14px;border-radius:100% 0 100% 0;transform:rotate(20deg);background:linear-gradient(115deg,var(--leaf) 44%,#152c3266 47%,var(--leaf) 54%);box-shadow:0 0 0 1px #fff2}
+      #choices #matcha {grid-column:1/-1;min-height:48px;gap:2px 8px;background:#8aa7641f;border-color:#afbd8d88}
+      #choices #matcha::before {content:'';width:17px;height:9px;border-radius:0 0 13px 13px;border:1px solid #e9cf96;border-top:3px solid #adc67c}
+      #choices #matcha em {color:#ccdab7}
+      #choices #matcha:hover {background:#425b45}
+      #choices button,#repairs button {flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 14px;min-height:50px;background:#f2e0aa0d;color:#fff1cb;border-color:#f3db9c69}
+      #choices button:hover,#repairs button:hover {background:#486056;color:#fff4d5;border-color:#ffe0a6}
+      #choices button {min-height:56px;padding:7px 5px;gap:3px 6px;flex-wrap:wrap;align-content:center}
+      #choices .tea-effect {flex-basis:100%;font:500 11px/1.4 system-ui;color:#d7e1d9}
+      #ritual[data-phase="choose"] #recipe {font-size:14px;line-height:1.45;margin:5px auto 10px}
+      .paper:has(#choices:not([hidden])) {max-height:94dvh;overflow-y:auto;pointer-events:auto;touch-action:pan-y}
+      .paper:has(#choices:not([hidden]))::before {display:none}
+      #repairs button {white-space:normal}
+      #leave {background:none;border-color:transparent;color:#dfdbc9;box-shadow:none}
+      /* Keep the active preparation visible above a shallow, fixed-width tea tray. */
+      #ritual:is([data-phase=heat],[data-phase=whisk],[data-phase=steep],[data-phase=pour],[data-phase=sip]) .paper:not(:has(#repairs:not([hidden]))) {width:min(486px,94vw);padding:16px 28px}
+      #teaSteps {display:flex;align-items:center;justify-content:center;gap:0;margin:9px auto 4px}
+      #teaSteps span {position:relative;display:flex;align-items:center;justify-content:center;gap:5px;color:#9eb1af;font-size:12px}
+      #teaSteps span+span::before {content:"";width:clamp(8px,1.7vw,26px);height:1px;background:#c3b68870;margin:0 8px}
+      #teaSteps svg {width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+      #ritual[data-phase=heat] .step-heat,#ritual[data-phase=steep] .step-steep,#ritual[data-phase=whisk] .step-whisk,#ritual[data-phase=pour] .step-pour,#ritual[data-phase=sip] .step-sip {color:#ffe3a2;font-weight:700}
+      #ritual:not([data-tea=matcha]) .step-whisk,#ritual[data-tea=matcha] :is(.step-steep,.step-pour),#ritual:is([data-phase=choose],[data-phase=build],:not([data-phase])) :is(#teaSteps,#teaValue),#ritual:has(#repairs:not([hidden])) :is(#teaSteps,#teaValue),#teaValue:empty {display:none}
+      #teaValue {margin:5px 0 0;color:#f5e3bc;font:650 21px/1.3 system-ui;font-variant-numeric:tabular-nums}
+      #ritual #teaValue+#recipe {margin:5px auto 12px;line-height:1.55;font-size:14px}
+      #meter {position:relative;height:6px;background:#0b2025;margin:16px 6px 20px;border-radius:1px;box-shadow:0 0 0 1px #b6b7904f}
+      #bar {display:block;position:relative;height:100%;background:linear-gradient(90deg,#537974,#a2cdba)}
+      #bar::after {content:"";display:block;position:absolute;right:-5px;top:50%;width:9px;height:9px;transform:translateY(-50%) rotate(45deg);border:1px solid #1e3738;background:#fff5d2;box-shadow:0 0 0 1px #ffe7ad}
+      #teaTarget {position:absolute;top:-4px;bottom:-4px;background:#f9d0837a;border-inline:1px solid #ffe3a3;z-index:1;pointer-events:none}
+      #ritual[data-timing=ready] #teaValue {color:#ffe3a0}
+      #ritual[data-timing=ready] #bar {background:#e6be6a}
+      #ritual[data-timing=ready] #serve {box-shadow:0 0 15px #ffe7a84d,inset 0 0 0 2px #efc36b}
+      #ritual[data-timing=late] #bar {background:#ad7960}
+      #ritual[data-timing=late] #teaValue {color:#ffbd99}
+      #ritual[data-phase=whisk] #meter {background:repeating-linear-gradient(to right,#081a20 0 calc(100% / 7 - 2px),#c7d6ae calc(100% / 7 - 2px) calc(100% / 7))}
+      #serve {display:inline-flex;align-items:center;justify-content:center;gap:7px;vertical-align:middle}
+      #serve svg {width:23px;height:23px;stroke-width:1.45}
+      #leave {vertical-align:middle}
+      @media(max-width:760px),(max-height:560px) {
+        #ritual:is([data-phase=heat],[data-phase=whisk],[data-phase=steep],[data-phase=pour],[data-phase=sip]) .paper:not(:has(#repairs:not([hidden]))) {padding:13px 14px}
+        #teaSteps span+span::before {width:9px;margin:0 4px}
+        #teaSteps span {font-size:11px;gap:3px}
+        #teaSteps svg {width:19px;height:19px}
+        #teaValue {font-size:18px}
+        #ritual #teaValue+#recipe {font-size:13px;margin-bottom:9px}
+        #choices .tea-effect {font-size:10.5px}
+        #meter {margin:13px 6px 17px}
+      }
+      @media(max-height:560px) {
+        #ritual:is([data-phase=heat],[data-phase=whisk],[data-phase=steep],[data-phase=pour],[data-phase=sip]) .paper:not(:has(#repairs:not([hidden]))) {width:min(47vw,420px);padding:10px 14px}
+        #ritual[data-phase="choose"] #recipe {font-size:12px;margin:3px auto 6px}
+        #ritual #choices button {min-height:37px;gap:1px 5px;padding:4px}
+      }
+      #book {z-index:3}
+      .page {max-height:92dvh;overflow-y:auto;pointer-events:auto;touch-action:pan-y;width:min(620px,94vw);padding:clamp(24px,4vw,56px);color:#223333;background:linear-gradient(110deg,#ebe1c5,#f5eed8 70%,#eae0c6);box-shadow:0 12px 60px #051c2988,inset 0 0 0 8px #efe7d1,inset 0 0 0 9px #b3a279}
+      .page * {touch-action:pan-y}
+      .page small {color:#826134}
+      #chapter {font-size:clamp(23px,2.6vw,36px);margin:14px auto 19px}
+      #memory {max-height:44dvh;overflow:auto;font:500 clamp(15px,1.23vw,18px)/1.95 var(--serif);text-align:left;white-space:pre-line;text-wrap:pretty}
+      .turn {margin-top:25px;padding-top:18px;border-top:1px solid #a493684f;display:flex;align-items:center;justify-content:center;gap:7px}
+      .turn button {color:#fff4d3;font-size:14px;min-width:64px;padding:9px 15px}
+      @media(pointer:coarse),(max-width:940px) {
+        #stick {display:block}
+        #keys,#act button::before {display:none}
+        #act {grid-template-columns:repeat(2,auto)}
+        #act button {min-width:70px;padding:10px 12px;font-size:13px}
+      }
+      @media(max-width:760px) {
+        :root {--pad:4vw;--edge:max(13px,env(safe-area-inset-top));--foot:max(20px,env(safe-area-inset-bottom))}
+        #menu {top:var(--edge);left:var(--pad);right:var(--pad);gap:4px;justify-content:flex-start}
+        #menu button {font-size:12px;min-height:38px;flex:auto;padding:6px 8px}
+        #menu svg {display:none}
+        #mission {top:calc(var(--edge) + 48px);max-width:94vw;padding:8px 24px 8px 12px}
+        #count {font-size:10px}
+        #objective {font-size:14px;margin:3px 0}
+        #bag {font-size:11px;line-height:1.55}
+        #marker {font-size:11px;margin-top:56px}
+        #toast {bottom:29%;padding:7px 18px;font-size:13px;max-width:94vw}
+        #act {gap:5px;bottom:5%}
+        #act button {font-size:13px;padding:8px 10px;min-height:43px}
+        #ritual {padding:0 3vw var(--foot)}
+        .paper {width:100%;padding:14px 12px}
+        #recipe {font-size:14px;line-height:1.55;margin:7px 0 12px}
+        #choices,#repairs {gap:5px;margin-bottom:6px}
+        #choices button,#repairs button {font-size:13px;gap:2px;padding:7px 5px;flex-direction:column;min-height:42px}
+        #choices {grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
+        #choices button {flex-direction:row;gap:2px 6px}
+        #choices .tea-label {font-size:12px}
+        #result {font-size:14px}
+      }
+      @media(max-width:430px) {
+        #menu button {padding:5px 6px;font-size:11px}
+        #menu #route {font-size:11px}
+        #menu {gap:3px}
+        #resume {padding:8px 13px;font-size:14px}
+      }
+      @media(max-width:355px) {
+        #menu button,#menu #route {padding:4px;font-size:10px}
+        #start {min-width:142px;gap:18px}
+        #stick {left:2%;transform:scale(.88);transform-origin:left bottom}
+        #act button {font-size:12px;padding:8px 6px;min-width:62px}
+      }
+      @media(max-aspect-ratio:4/5) {
+        #intro {justify-content:flex-end;padding:0 7% max(7vh,env(safe-area-inset-bottom))}
+        #shade {background:linear-gradient(transparent 32%,#0d232e8a 59%,#0e2330ee)}
+        .folio {font-size:10px;gap:11px}
+        .folio svg {width:31px;height:31px}
+        h1 {font-size:clamp(48px,18vw,96px);margin:12px 0 17px}
+        #intro p {font-size:14px;line-height:1.8;margin-bottom:21px}
+        #start {padding:10px 18px;font-size:15px}
+        .hint {margin-top:11px}
+      }
+      @media(max-height:560px) {
+        :root {--edge:12px;--foot:12px;--pad:16px}
+        #intro {padding-left:6vw}
+        .folio svg {width:26px;height:26px}
+        h1 {font-size:clamp(40px,14vh,72px);margin:9px 0 11px}
+        #intro p {font-size:13px;line-height:1.65;margin-bottom:14px}
+        #start {min-height:37px;padding:8px 17px;font-size:14px}
+        .hint {font-size:11px;margin-top:8px}
+        #menu {left:auto;top:12px}
+        #menu button {min-height:34px;font-size:11px;padding:6px 9px}
+        #menu svg {display:none}
+        #mission {top:12px;max-width:42vw;padding:7px 14px 7px 11px}
+        #count {font-size:10px}
+        #objective {font-size:13px}
+        #bag {font-size:11px}
+        #marker {font-size:11px;margin-top:0}
+        #toast {bottom:11%;max-width:45vw;font-size:12px;padding:6px 18px}
+        #act button {min-height:35px;padding:6px 10px}
+        #ritual {justify-content:flex-end;padding:0 2vw 12px}
+        .paper {width:min(45vw,440px);padding:11px 12px}
+        #recipe {font-size:13px;line-height:1.5;margin:5px 0 8px}
+        #choices button,#repairs button {min-height:36px;font-size:12px;padding:7px 4px}
+        #choices {grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:4px}
+        #choices button {flex-direction:row;gap:5px}
+        #choices #matcha {min-height:36px}
+        #choices .tea-label {font-size:11px}
+        .paper:has(#choices:not([hidden])) {width:min(47vw,440px);max-width:none}
+        .paper button {padding:6px 11px;min-height:34px}
+        #end .motif {display:none}
+        #end h2 {font-size:30px;margin:10px 0}
+        #result {font-size:14px;margin-bottom:12px}
+        #continue,#retry {min-height:36px;padding:7px 12px}
+        .page {padding:21px 26px}
+        #chapter {margin:6px 0 10px}
+        #memory {line-height:1.6;font-size:14px}
+      }
+      @media(max-width:760px){
+        #intro.dressing .folio,#intro.dressing h1,#intro.dressing p{display:none}
+        #intro.dressing{padding-bottom:3vh}
+      }
+      #end{overflow-y:auto;pointer-events:auto;touch-action:pan-y}
+      #end>*{touch-action:pan-y}
+      @media(max-height:500px){#end{justify-content:flex-start}#result{font-size:13px;line-height:1.5;margin-bottom:10px}}
+      #intro.changing>:not(#wardrobe){display:none}
+      #restart {width:min(90vw,380px);padding:24px;background:#132e35;color:var(--ivory);border:1px solid var(--gold);border-radius:8px}
+      #restart::backdrop {background:#06171ccc}
+      #restart h2 {font:600 23px var(--serif)}
+      #restart p {line-height:1.65;margin:14px 0 22px}
+      #restart button {margin:3px 0}
+      #replaceSave {color:#ffd0b6}
+      #saveNotice {margin-top:12px;background:#10272c;color:#fff1c6;padding:8px;max-width:80vw}
+      #launch #resume {background:var(--gold);color:var(--ink);text-shadow:none;padding:12px 20px}
+      #launch #start:not(.gold) {min-width:0;padding:10px 14px;background:#132e35cc;clip-path:none;color:var(--ivory);font-size:14px}
+      #start,#continue {border:0;box-shadow:none;background:linear-gradient(105deg,#dcc18c,#fff1c6 56%,#debc7b);clip-path:polygon(0 10%,11% 8%,7% 4%,81% 2%,100% 7%,96% 24%,100% 20%,97% 79%,100% 87%,65% 97%,6% 94%,0 98%,3% 84%,1% 71%,4% 20%)}
+      #start:hover,#continue:hover,#start:focus-visible,#continue:focus-visible {filter:brightness(1.16)}
+      #resume,#retry {align-self:center;font:600 15px/1.4 var(--serif);color:#ffe6aa;background:linear-gradient(90deg,transparent,#10242f7d 28% 72%,transparent)}
+      #resume::before,#retry::before {content:"✧";margin-right:6px}
+      #wardrobe{position:absolute;right:var(--pad);bottom:var(--foot);display:grid;grid-template-columns:repeat(8,1fr);width:min(50vw,448px);background:radial-gradient(ellipse,#0d2434ac,transparent 76%)}
+      #wardrobe button{padding:4px 0;font:600 13px/1.4 var(--serif)}
+      #ink{--dye:#355175}#rust{--dye:#9f4332}#moss{--dye:#748463}#snow{--dye:#eee5cc}
+      #plum{--dye:#744164}#ash{--dye:#313745}#river{--dye:#29798a}#ember{--dye:#c16e43}
+      #wardrobe button:nth-child(-n+8)::before{content:"";display:block;width:21px;height:21px;margin:0 auto 5px;background:linear-gradient(47deg,#0004,transparent 45%,#fff2 46% 56%,transparent 57%),var(--dye);border-radius:49% 51% 48% 52%;box-shadow:0 0 0 1px #fff1c8ac,0 2px 5px #051b2b}
+      #wardrobe button[aria-pressed=true]::before,#wardrobe button:hover::before{box-shadow:0 0 0 2px #283337,0 0 0 4px #ffe0a5,0 0 12px #e6c37b}
+      #wardrobe button[aria-pressed=true],#wardrobe button:hover,#wardrobe #wear{color:#ffdf99}
+      #turn,#detail,#profile,#wear{grid-column:span 2}
+      #intro:not(.changing) #turn{grid-column:2/span 2}
+      #intro.changing #wardrobe{left:6%;bottom:9%}
+      #book .page{border-radius:2px 8px 3px 2px;background:linear-gradient(90deg,#b6a37b55,transparent 10%),repeating-linear-gradient(178deg,#a6834605 0 1px,transparent 1px 5px),linear-gradient(110deg,#ebe1c5,#f5eed8 70%,#eae0c6)}
+      #book .turn button{color:#39423a;text-shadow:none;font:600 15px var(--serif);padding:8px 10px}
+      #book #closeBook{color:#8d422e;border:1px solid #aa684980;border-radius:50%;transform:rotate(-4deg);min-width:48px;height:48px;padding:0}
+      #prevPage::before{content:'〈';margin-right:5px}#nextPage::after{content:'〉';margin-left:5px}
+      #book .turn button:hover{color:#ae6133}
+      .wind{display:block;width:min(240px,72vw);height:26px;margin:0 auto;color:#c7a565;stroke-width:1.2}
+      #end .wind{margin-bottom:15px;color:#f1cd84}
+      @media(pointer:coarse),(max-width:940px){
+        #act button{background:radial-gradient(ellipse,#132936da,#142d3888 60%,transparent 73%);justify-content:center;padding:8px 6px}
+        #act #jump,#act #cut.gold{color:#ffe397}
+      }
+      @media(max-width:940px){
+        #menu button{padding:2px;min-width:40px;font-size:11px}
+        #menu #route{font-size:11px;padding:0 3px}
+        #mission{padding-left:32px}
+        .talisman{width:30px;height:30px}
+      }
+      @media(max-width:940px) and (min-height:561px){#toast{bottom:max(29%,182px)}}
+      @media(max-width:760px) and (min-height:561px){
+        #menu{display:grid;grid-template-columns:repeat(6,1fr);gap:0}
+        #menu #route{position:absolute;top:48px;left:0;font-size:12px;min-height:36px}
+        #mission{top:calc(var(--edge) + 87px);max-width:94vw}
+        #hud #party{top:calc(var(--edge) + 48px)}
+        #wardrobe,#intro.changing #wardrobe{left:3%;width:94%;top:var(--edge);bottom:auto}
+        #wardrobe button{font-size:12px}
+        #intro.changing #wardrobe{bottom:auto}
+      }
+      @media(max-height:560px){
+        #wardrobe,#intro.changing #wardrobe{left:auto;right:2%;width:49%;top:auto;bottom:2%}
+        #wardrobe button{font-size:11px;min-height:34px}
+        #menu button{min-width:36px;padding:1px;font-size:10px}
+        #menu button::before{width:18px;height:18px}
+        #menu #route{padding:0 2px;gap:3px;font-size:11px}
+        #hud #party{top:53px}
+        #mission{max-width:calc(100% - 400px);padding-left:8px}
+        .talisman{display:none}
+        #act button{min-height:34px;padding:5px}
+        #toast{max-width:37vw}
+        #start{min-width:136px;gap:10px}
+        #resume{font-size:13px;padding-inline:7px}
+        #end .wind{display:none}
+      }
+      @media(max-width:650px) and (max-height:560px){
+        #menu #route{position:absolute;right:0;top:40px}
+        #mission{max-width:47vw}
+        #hud #party{top:92px}
+        #toast{max-width:30vw;left:47%;padding-inline:6px}
+        #intro:not(.changing) #wardrobe{width:45%;grid-template-columns:repeat(4,1fr)}
+        #intro:not(.changing) #turn,#intro:not(.changing) #detail,#intro:not(.changing) #profile{grid-column:auto}
+      }
+
+
+      /* Tea settings stay beside the scene. Keep the cup visible during each pour. */
+      #ritual:has(#choices:not([hidden])) {justify-content:flex-end;align-items:center;padding:12px max(18px,env(safe-area-inset-right));background:none}
+      #ritual:has(#choices:not([hidden])) .paper {
+        width:min(322px,94vw);padding:18px;max-height:calc(100dvh - 24px);background:#fffffff5;
+        color:#191f28;text-align:left;border:0;border-radius:18px;box-shadow:0 6px 26px #18263829;overscroll-behavior:contain;
+      }
+      .paper:has(#choices:not([hidden])) #ritualName {display:block;color:#34734f;font-size:11px;letter-spacing:.03em}
+      .paper:has(#choices:not([hidden])) #ritualName::after {content:"어떤 차를 마실까요?";display:block;color:#191f28;font:700 20px/1.4 system-ui;letter-spacing:-.045em;margin:3px 0}
+      #ritual:has(#choices:not([hidden])) #recipe {color:#57635e;font-size:13px;line-height:1.45;text-wrap:pretty;margin:4px 0 11px}
+      #ritual #choices {width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0}
+      #ritual #choices .tea-label {color:#67756d;font:600 11px/1.4 system-ui;letter-spacing:.03em;gap:8px}
+      #ritual #choices .tea-label::before,#ritual #choices .tea-label::after {background:#dbe2de}
+      #ritual #choices button {
+        position:relative;padding:9px 14px 9px 12px;justify-content:flex-start;gap:1px 6px;
+        color:#25322c;font-size:14px;font-weight:650;letter-spacing:-.02em;line-height:1.4;
+        min-height:53px;background:#f2f4f6;box-shadow:none;text-shadow:none;border-radius:10px;border:1px solid transparent;
+      }
+      #ritual #choices button:not(#autoTea)::after {content:"›";position:absolute;right:10px;top:50%;transform:translateY(-50%);color:#88958f;font-size:17px;font-weight:400}
+      #ritual #choices button:not(#matcha,#autoTea)::before {width:8px;height:12px;box-shadow:0 0 0 1px #152f271f}
+      #ritual #choices button span {color:#5a7364;font-size:10px}
+      #ritual #choices button .tea-effect {color:#627068;font:500 11px/1.4 system-ui;letter-spacing:-.015em;text-align:left}
+      #ritual #choices #matcha {min-height:46px;background:#edf3ea}
+      #ritual #choices #matcha::before {border-color:#837056;border-top-color:#7b9f54}
+      #ritual #choices #matcha .tea-effect {flex-basis:auto;margin-left:auto;margin-right:11px;color:#42634e}
+      #ritual #choices button:is(:hover,:focus-visible) {background:#e4f0e9;border-color:#9cbca6;outline:none}
+      #ritual #choices #autoTea {grid-column:1/-1;background:#34734f;color:white;justify-content:center;min-height:46px;gap:8px;padding:10px;margin-top:3px}
+      #ritual #choices #autoTea svg {width:20px;height:20px;stroke-width:1.5}
+      #ritual #choices #autoTea:is(:hover,:focus-visible) {background:#285c3e;border-color:#afd5b9}
+      #ritual #leave .repair-back,#ritual:has(#repairs:not([hidden])) #leave .tea-stand {display:none}
+      #ritual:has(#repairs:not([hidden])) #leave .repair-back {display:inline}
+      .paper:has(#choices:not([hidden])) #leave {width:100%;font-size:13px;min-height:38px;padding:7px;color:#56665e;text-shadow:none;margin:3px 0 -7px}
+      .paper:has(#choices:not([hidden])) #leave:hover {background:#eaf3ec}
+      #leave kbd,#serve kbd {padding:2px 5px;background:transparent;border:1px solid currentColor;color:inherit;opacity:.75;letter-spacing:0}
+      #ritual:not(:has(#choices:not([hidden]),#repairs:not([hidden]))) {background:linear-gradient(transparent 52%,#0e212634)}
+      #ritual:not(:has(#choices:not([hidden]),#repairs:not([hidden]))) .paper {
+        border:0;border-radius:18px;background:linear-gradient(150deg,#13291fee,#10242dde);box-shadow:0 5px 24px #0a241c25;
+        padding:12px 23px 13px;width:min(412px,94vw);
+      }
+      #ritual:not(:has(#choices:not([hidden]),#repairs:not([hidden]))) .paper::before {display:none}
+      #ritual:not(:has(#choices:not([hidden]),#repairs:not([hidden]))) #ritualName {
+        display:inline-flex;align-items:center;gap:7px;letter-spacing:.01em;padding:4px 11px;border-radius:20px;
+        font:600 12px/1.4 system-ui;color:#285c3e;background:#f3faef;
+      }
+      #ritual:not(:has(#choices:not([hidden]),#repairs:not([hidden]))) #ritualName::before {content:"";width:6px;height:6px;border-radius:50%;background:#598b60}
+      #ritual[data-auto=true] #ritualName::after {content:"· 차를 즐기는 중";font-weight:500}
+      #ritual:not(:has(#repairs:not([hidden]))) #serve {background:#eaf3ec;color:#285c3e;border:0;box-shadow:none;border-radius:11px}
+      #ritual:not(:has(#repairs:not([hidden])))[data-timing=ready] #serve {background:#ffdf9d;color:#263b31}
+      #ritual:not(:has(#choices:not([hidden]),#repairs:not([hidden]))) #leave {background:transparent;color:white;text-shadow:0 1px 3px #0009;min-height:42px;font-size:12px;padding:7px 14px}
+      @media(max-width:760px) and (orientation:portrait) {
+        #ritual:has(#choices:not([hidden])) {align-items:flex-end;padding:12px 12px max(12px,env(safe-area-inset-bottom))}
+        #ritual:has(#choices:not([hidden])) .paper {width:100%;max-width:430px;margin:auto auto 0;padding:14px 16px;max-height:calc(100dvh - 32px)}
+        #ritual #choices button {min-height:47px;padding:7px 13px}
+        #ritual #choices #matcha {min-height:43px}
+        .paper:has(#choices:not([hidden])) #ritualName::after {font-size:18px}
+        #ritual:not(:has(#choices:not([hidden]),#repairs:not([hidden]))) .paper {padding:12px 13px}
+      }
+      @media(pointer:coarse),(max-width:760px) {
+        #ritual #leave kbd,#ritual #serve kbd,#ritual #choices button span {display:none}
+        #ritual #leave {min-height:44px}
+      }
+      @media(max-height:560px) and (orientation:landscape) {
+        #ritual:has(#choices:not([hidden])) {padding:8px 12px}
+        #ritual:has(#choices:not([hidden])) .paper {padding:11px 13px;max-height:calc(100dvh - 16px);width:min(320px,48vw)}
+        .paper:has(#choices:not([hidden])) #ritualName {font-size:0}
+        .paper:has(#choices:not([hidden])) #ritualName::after {font-size:16px;line-height:1.2;margin:0}
+        #ritual:has(#choices:not([hidden])) #recipe {margin:2px 0 5px;font-size:12px}
+        #ritual #choices .tea-label {font-size:10px}
+        #ritual #choices {gap:4px}
+        #ritual #choices button,#ritual #choices #matcha,#ritual #choices #autoTea {font-size:12px;min-height:36px;gap:0 5px;padding:4px 10px}
+        #ritual #choices button .tea-effect {font-size:10px}
+        .paper:has(#choices:not([hidden])) #leave {min-height:32px;padding:4px}
+        #ritual:not(:has(#choices:not([hidden]),#repairs:not([hidden]))) .paper {width:min(46vw,400px);padding:9px 12px}
+      }
+#talk{display:grid;align-items:end;justify-content:center;padding:0 4vw 4vh}
+#talk>div{width:min(600px,92vw);background:#0c242bec;border-top:1px solid #e8c684;padding:18px 26px;border-radius:4px;pointer-events:auto}
+#talk strong{color:#f5d292}#talk p{font:500 clamp(15px,1.5vw,19px)/1.6 var(--serif);margin:10px 0 15px}
+#talk button{padding:8px 16px;margin-right:8px}
+
+#ritual[data-auto=true]:not([data-phase=choose],[data-phase=build]) :is(#recipe,#teaSteps,#teaValue,#meter,#serve){display:none}
+#ritual[data-auto=true]:not([data-phase=choose],[data-phase=build]) .paper{background:transparent;border:0;box-shadow:none;padding:5px}
+#ritual[data-auto=true] #ritualName::after{content:none}
+#ritual[data-auto=true]:not([data-phase=choose],[data-phase=build]) #leave{display:block;margin:8px auto;background:#0d272baa;border-radius:30px;padding-inline:18px}
+#hud.split::before{content:"";position:absolute;left:50%;height:100%;width:2px;background:#ffebb595}
+#hud.split::after{display:none;content:"문길　Ⅰ　│　Ⅱ　지우";position:absolute;left:50%;bottom:5%;transform:translateX(-50%);padding:6px 14px;background:#13272ac9;color:#fff2d2;border-radius:22px}
+#hud.split #marker{display:none}
+@media(max-width:520px){#talk button{font-size:12px;padding:7px 9px}#hud.split::after{top:25%;bottom:auto}}
+#pair{position:absolute;bottom:15%;left:50%;transform:translateX(-50%);display:flex;gap:6px;white-space:nowrap}
+#pair button{padding:9px 15px;border-radius:24px;color:#ffedc0;background:#15292bd9;border:1px solid #ecd8a7a1}
+@media(max-width:760px){#pair{bottom:29%}#pair button{font-size:12px}}
+#secondHint{position:absolute;bottom:6%;right:3%;max-width:42%;background:linear-gradient(90deg,transparent,#142730c9 15%,#142730c9 85%,transparent);padding:12px 26px;color:#fff4cf;text-align:center;text-shadow:0 1px 3px #000;font-size:clamp(11px,1.14vw,17px)}
+#hud.dual #act:before{content:'문길';grid-column:1/-1;color:#ffe49b}
+@media(min-width:850px){#hud.dual #act{right:51%}#hud.dual #keys{display:none}}
+@media(max-width:849px){#secondHint{bottom:35%;font-size:11px;padding:5px 10px}}
+#tour{position:absolute;left:var(--pad);top:25%;min-height:36px;border:0;background:linear-gradient(90deg,#162f36c9,#162f3677);color:#ffedbe;padding:6px 12px;font-size:13px;pointer-events:auto}
+#tour[aria-pressed=true]{color:#ffdb72}
+@media(max-width:700px){#tour{top:31%;font-size:11px}}
+      /* The tea tray shares the ink, ivory and gold of the field journal. */
+      #ritual:has(#choices:not([hidden])) .paper,
+      #ritual:not([data-auto=true]):not(:has(#choices:not([hidden]),#repairs:not([hidden]))) .paper {
+        color:var(--ivory);background:linear-gradient(135deg,#20393af5,#10252ff2);
+        border:1px solid var(--line);border-radius:3px;
+        box-shadow:0 10px 32px #0c202b42,inset 0 0 0 4px #142d33,inset 0 0 0 5px #d6b57440;
+        font-family:var(--serif);scrollbar-color:#d6b57480 transparent;
+      }
+      #ritual:has(#choices:not([hidden])) #ritualName,
+      #ritual #choices .tea-label {color:var(--gold);font-family:var(--serif);letter-spacing:.15em}
+      #ritual:has(#choices:not([hidden])) #ritualName::after {
+        color:var(--ivory);font-family:var(--serif);letter-spacing:.015em;font-weight:600;
+      }
+      #ritual:has(#choices:not([hidden])) #recipe {color:#e6e4cd;word-break:keep-all}
+      #ritual:has(#choices:not([hidden])) #recipe[data-warning=true] {color:#ffd29f;font-weight:650}
+      #ritual #choices .tea-label::before,#ritual #choices .tea-label::after {background:var(--line)}
+      #ritual #choices button {
+        background:#fff1bb09;border-color:#e1c98855;border-radius:2px;
+        font-family:var(--serif);letter-spacing:.03em;color:var(--ivory);touch-action:pan-y;
+      }
+      #ritual #choices button span,#ritual #choices button:not(#matcha,#autoTea)::after {color:var(--gold)}
+      #ritual #choices button .tea-effect {color:#d0ddd5;font-size:12px}
+      #ritual #choices #matcha {background:#9dba7421;border-color:#cccf847d}
+      #ritual #choices #matcha::before {border-color:var(--gold);border-top-color:#b8d48b}
+      #ritual #choices #matcha .tea-effect {color:#d7e6be}
+      #ritual #choices #autoTea,#ritual:not(:has(#repairs:not([hidden]))) #serve {
+        color:#ffe5ad;background:#11262dbd;border:1px solid var(--gold);border-radius:2px;
+        font-family:var(--serif);letter-spacing:0;box-shadow:inset 0 0 0 2px #11282e,inset 0 0 0 3px #efd69c38;
+      }
+      #ritual #choices #autoTea[aria-pressed=false],#ritual:not(:has(#repairs:not([hidden])))[data-timing=ready] #serve {
+        color:var(--ink);background:#f1d492;box-shadow:inset 0 0 0 2px #f4e0b3,inset 0 0 0 3px #81643b99;
+      }
+      #ritual:not(:has(#choices:not([hidden]),#repairs:not([hidden]))) #ritualName {
+        color:#ffdfa3;background:none;font:600 14px/1.5 var(--serif);letter-spacing:.08em;
+      }
+      #ritual:not(:has(#choices:not([hidden]),#repairs:not([hidden]))) #ritualName::before {
+        background:var(--gold);border-radius:0;transform:rotate(45deg);
+      }
+      #ritual[data-auto=true]:not(:has(#choices:not([hidden]),#repairs:not([hidden]))) .paper {
+        padding:5px;background:transparent;border:0;box-shadow:none;
+      }
+      #ritual[data-auto=true]:not(:has(#choices:not([hidden]),#repairs:not([hidden]))) #ritualName {
+        background:linear-gradient(90deg,transparent,#11292ede 15%,#11292ede 85%,transparent);padding:6px 36px;
+      }
+      #ritual[data-auto=true]:not(:has(#choices:not([hidden]),#repairs:not([hidden]))) #leave {
+        background:#11292ecf;border-color:var(--line);color:var(--ivory);
+      }
+      #ritual #teaValue {font-family:var(--serif)}
+      #ritual:has(#choices:not([hidden])) #leave {color:#e4dcc4}
+      #ritual #choices button:is(:hover,:focus-visible),#ritual #choices :is(#autoTea,#matcha):is(:hover,:focus-visible),
+      #ritual:not(:has(#repairs:not([hidden]))) :is(#leave,#serve):is(:hover,:focus-visible) {
+        border-color:#ffe3a3;background:#39514a;color:var(--ivory);
+      }
+      #ritual:not(:has(#repairs:not([hidden]))) :is(#choices button,#serve,#leave):focus-visible {
+        outline:2px solid #ffe3a3;outline-offset:1px;
+      }
+      @media(max-height:480px) {
+        #ritual #choices button .tea-effect {font-size:11px}
+        #ritual:not([data-auto=true]):not(:has(#choices:not([hidden]),#repairs:not([hidden]))) .paper {
+          max-height:calc(100dvh - 24px);overflow-y:auto;touch-action:pan-y;
+        }
+      }
+      @media(max-height:350px) and (min-width:640px) {
+        #ritual #choices {grid-template-columns:repeat(3,minmax(0,1fr))}
+        #ritual:has(#choices:not([hidden])) .paper {width:min(372px,55vw)}
+        #ritual #choices button:not(#matcha,#autoTea) {padding-inline:7px}
+        #ritual #choices button:not(#autoTea)::after {content:none}
+      }
+      /* Tea is read first by liquor, vessel and gesture. Keep spoken cues available. */
+      #ritual[data-phase=choose] #ritualName,
+      #ritual:not([data-phase=build]) #recipe[data-warning=false] {
+        position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;
+        white-space:nowrap;margin:0;padding:0;
+      }
+      #ritual[data-phase=choose] .paper #ritualName::after,
+      #ritual #choices button:not(#autoTea)::before,
+      #ritual #choices button:not(#autoTea)::after {content:none}
+      #ritual #teaStock {grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:6px;color:#f4dfa9;margin:0 0 5px}
+      #teaStock svg {width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round}
+      #teaStock svg:first-child {color:#bdd38f}
+      #teaStock svg+b+svg {color:#a4dbe1;margin-left:15px}
+      #teaStock b {font:600 16px/1.4 var(--serif)}
+      #ritual #choices button:not(#autoTea) {
+        flex-wrap:nowrap;gap:5px;padding:4px 9px 4px 7px;min-height:54px;font-size:15px;
+      }
+      #ritual #choices button:not(#autoTea) span {font-size:10px;position:absolute;top:3px;left:5px}
+      #ritual #choices button .infusion {order:-1;width:46px;height:36px;flex:none}
+      #ritual #choices button .tea-effect,#ritual #choices #matcha .tea-effect {
+        width:19px;height:19px;flex:none;margin:0 0 0 auto;stroke-width:1.7;color:#f4d794;
+      }
+      #ritual #choices #matcha {justify-content:center;gap:10px}
+      #ritual #choices #matcha .tea-effect {margin:0}
+      #ritual #choices #autoTea[aria-pressed] {
+        color:#e7d9b8;background:#0d21278f;border-color:var(--line);box-shadow:none;gap:4px;padding:4px;
+      }
+      #ritual #autoTea i {display:flex;justify-content:center;align-items:center;gap:7px;flex:1;font-style:normal;min-height:35px}
+      #autoTea[aria-pressed=true] i:first-child,#autoTea[aria-pressed=false] i:nth-child(2) {background:#ebcd91;color:#15282b}
+      #ritual #autoTea kbd {margin-inline:4px}
+      #ritual:not([data-phase=build]) #serve {min-width:120px;min-height:46px}
+      #ritual #teaSteps svg {width:25px;height:25px}
+      #ritual #teaSteps span+span::before {width:clamp(16px,5vw,38px)}
+      #ritual:not([data-phase=build]) #leave {min-height:44px}
+      @media(pointer:coarse) {#autoTea kbd {display:none}}
+      @media(max-width:360px),(max-height:350px) {
+        #ritual #choices button:not(#autoTea) {gap:3px;font-size:14px;padding:3px 6px;min-height:44px}
+        #ritual #choices button .infusion {width:39px;height:32px}
+        #ritual #choices button .tea-effect {width:17px;height:17px}
+      }
+      @media(max-height:480px) {
+        #ritual #choices button:not(#autoTea) {min-height:42px;padding-block:2px}
+        #ritual #teaStock {margin:0}
+        #ritual #choices #autoTea[aria-pressed] {margin:0;padding:2px}
+      }
+
+#act .extra{grid-column:1/-1;color:#ffdf99}
+#act #bond::before{content:'1'}#act #bondPlay::before{content:'2'}#act #bondExit::before{content:'Esc'}
+body.bonding #act button:not(#bond,#bondPlay,#bondExit,#pet){display:none}
+body.bonding #toast{top:16%;bottom:auto;max-width:90vw;white-space:normal}
+body.bonding :is(#teaStory,#marker,#keys){visibility:hidden}
+@media(max-width:940px){body.bonding :is(#mission,#tour){visibility:hidden}}
+#act #observe::before{content:'X'} #act #team::before{content:'N'} #act #earth::before{content:'Y'}
+#menu #more::before{content:'⋯';font-size:19px;line-height:14px}
+#morePanel,#risk{position:absolute;pointer-events:auto;right:var(--pad);top:17%;background:#12272bea;padding:10px;z-index:12}
+#risk{top:42%;right:50%;transform:translateX(50%);white-space:nowrap}
+#morePanel button,#risk button{display:block;background:none;color:#ffe5ab;font-size:15px;min-height:44px}
+@media(max-width:700px){#menu{grid-template-columns:repeat(7,1fr)}}
+#act #belly::before{content:','}#act #playFox::before{content:'.'}
+body.observing :is(#keys,#toast,#menu,#teaStory,#mission,#tour,#act button:not(#observe,#pet,#pet2,#belly,#playFox)){visibility:hidden}
+body.observing #act{display:flex;flex-direction:column-reverse;right:2%}
+body.observing #act button:not(#observe,#pet,#pet2,#belly,#playFox){display:none}
+body.petting #toast{bottom:auto;top:16%;left:50%;transform:translateX(-50%);max-width:65vw;white-space:normal}
+body.petting #teaStory{visibility:hidden}
+@media(max-width:700px){body.petting #toast{top:22%;max-width:94vw;font-size:12px}body.petting :is(#keys,#tour,#menu){visibility:hidden}body.petting #act{display:grid;grid-template-columns:1fr 1fr} body.petting #act button:not(#pet,#pet2,#playFox,#belly){display:none}}
+#ritual[data-phase=pour][data-auto=false] :is(#ritualName,#teaSteps,#meter,#teaValue,#recipe){display:none}
+#ritual[data-phase=pour][data-auto=false] .paper:not(:has(#repairs:not([hidden]))) {
+ position:absolute;right:var(--pad);bottom:max(12px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;
+ background:none;box-shadow:none;border:0;padding:0;width:auto;max-width:95vw;margin:0
+}
+#ritual[data-phase=pour][data-auto=false] .paper :is(#serve,#leave){width:auto;margin:0;padding:8px 12px;background:#10252fea;color:var(--ivory);border:1px solid var(--line)}
+#ritual[data-phase=pour][data-auto=true] .paper:not(:has(#repairs:not([hidden]))) {
+ position:absolute;right:var(--pad);bottom:max(10px,env(safe-area-inset-bottom));margin:0;width:auto;padding:0
+}
+#ritual[data-phase=pour][data-auto=true] #ritualName {display:none}
+/* A small thumb arc on the right. The rest of the horizon stays clear. */
+#hud {--rim:max(22px,env(safe-area-inset-right),3vw);--base:max(28px,env(safe-area-inset-bottom),5vh);--gap:80px}
+#hud :is(#menu,#keys,#windEntry,#tour,#pair,#morePanel),#hud #partyOpen[aria-expanded=false],#hud:not(.showGoal) :is(#mission,#marker,#secondHint),#hud #act button:not([data-slot]),#hud #act::before,#hud.travelling #stick {display:none}
+#hud #party {top:var(--edge);right:var(--rim);z-index:10}
+#hud #party form {max-height:calc(100dvh - var(--edge) - 78px)}
+#hud #party button {min-height:44px}
+#hud #partyOpen[aria-expanded=true] {border-radius:24px;background:#143538ea}
+#hud #mission {top:var(--edge);left:max(12px,env(safe-area-inset-left));padding:6px 16px;max-width:min(92vw,440px)}
+#mission :is(.motif,#count),#hud #bag,#hud:not(.danger) #health,#hud.danger #marker,html.touchInput #hud #secondHint {display:none}
+#hud #health {font-size:12px;color:#ffe2a0}
+#hud #marker {margin:0}
+#hud #objective {font:600 14px/1.5 var(--serif)}
+#hud #stick {left:max(6%,env(safe-area-inset-left));bottom:var(--base);border-color:#ffefc980;background:radial-gradient(circle,#16353936 52%,#f7edc455 53%,#14353850 55%,#14353818 70%);box-shadow:0 2px 12px #13282e45}
+#hud #knob {background:#faf0d399;box-shadow:inset 0 0 0 3px #275e602b,0 1px 10px #12363d66}
+#hud #act {display:contents}
+#hud #act button[data-slot],#hud #lilyMenu {
+  --size:68px;position:absolute;display:flex;align-items:center;justify-content:center;flex-direction:column;
+  right:var(--rim);bottom:var(--base);width:var(--size);height:var(--size);min-width:0;min-height:0;
+  border-radius:50%;gap:1px;padding:0;isolation:isolate;z-index:5;
+  color:#fff4d9;font-size:0;line-height:0;background:radial-gradient(ellipse at 50% 85%,#305759c7,#112f36d9);
+  border:1px solid #f7dda7cd;box-shadow:0 3px 14px #0b192c55,inset 0 0 0 3px #13323c9c,inset 0 0 0 4px #f7e5be55;
+  text-shadow:0 1px 3px #032e34;transition:background .15s,transform .12s
+}
+#hud #act [data-slot]>* {display:none}
+#hud #act button[data-slot]::before {content:'';display:block;border:none;box-shadow:none;background:currentColor;mask:var(--mark) center/contain no-repeat;width:29px;height:29px;border-radius:0;color:inherit}
+#hud #act button[data-slot]::after {content:attr(data-short);font:650 11px/1.25 var(--serif);letter-spacing:0}
+#hud #act button[data-slot=action] {right:calc(var(--rim) + var(--gap));bottom:calc(var(--base) + 17px)}
+#hud #act button[data-slot=jump] {background:radial-gradient(circle at 45% 26%,#fff6d5,#e3be7beb);color:#143439;text-shadow:none;box-shadow:0 3px 14px #0b192c55,inset 0 0 0 3px #fff5c980,inset 0 0 0 4px #74562477}
+#hud #act button[data-slot=side] {--size:58px;right:calc(var(--rim) + var(--gap) + 7px);bottom:calc(var(--base) + 96px)}
+#hud #act button[data-slot=top] {--size:58px;right:calc(var(--rim) + 5px);bottom:calc(var(--base) + 156px)}
+#hud #act #cut.gold {background:#ffe098;color:#1f4141;text-shadow:none}
+#hud #lilyMenu {--size:58px;right:calc(var(--rim) + 4px);bottom:calc(var(--base) + 82px);color:#ffdf9d;background:#122f37cb}
+#lilyMenu.hasChoices::after {content:"";position:absolute;bottom:6px;width:3px;height:3px;border-radius:50%;background:currentColor;box-shadow:-6px 0,6px 0}
+#lilyMenu svg {width:36px;height:36px;filter:drop-shadow(0 0 6px #ffdda655)}
+#hud #act button[data-slot]:active,#lilyMenu:active {transform:scale(.91)}
+#stopTrip {position:fixed;top:max(14px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));z-index:50;min-height:48px;border-radius:28px;color:#ffe4ab;background:#102e36e8}
+#petals {position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;border:0;margin:0;padding:0;color:#fff4d6;background:radial-gradient(ellipse at 77% 65%,#0e282bc9,#071f2b66);overflow:hidden}
+#petals::backdrop {background:#09242d22;backdrop-filter:blur(3px)}
+#dial {--d:min(356px,94vw,89dvh);position:absolute;right:max(4vw,env(safe-area-inset-right));bottom:max(4vh,env(safe-area-inset-bottom));width:var(--d);height:var(--d);border-radius:50%;background:radial-gradient(circle,#e5c58835 0%,#143b3a57 50%,transparent 70%);filter:drop-shadow(0 8px 20px #071d2644)}
+#dial::before {content:'';position:absolute;inset:15%;border-radius:50%;border:1px dashed #ffe6ae70}
+#dial button {position:absolute;left:50%;top:50%;translate:-50% -50%;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;width:25%;height:23%;min-height:44px;padding:0;border:0;background:none;box-shadow:none;text-align:center;white-space:normal;font:650 13px/1.16 var(--serif);border-radius:50%;isolation:isolate}
+#dial button[data-pick] {transform:rotate(var(--angle)) translateY(calc(var(--d) * -.321)) rotate(calc(-1 * var(--angle)))}
+#dial button[data-pick]::before {content:'';position:absolute;width:114%;height:148%;background:linear-gradient(#315c59f5,#15373ced 70%);border:1px solid #efd29fbc;border-radius:78% 28% 75% 30% / 72% 28% 72% 28%;transform:rotate(calc(var(--angle) - 35deg));box-shadow:inset 0 0 0 3px #122f3655,inset 0 0 0 4px #ffe1a023;z-index:-1}
+#dial svg {width:31px;height:31px;flex-shrink:0;color:#fbe0a4}
+#dial span {max-width:95%;pointer-events:none;text-wrap:balance}
+#dial button[data-pick] span {overflow-wrap:anywhere}
+#hud #act [data-slot]::after {text-align:center}
+#hud #act button[data-slot][data-long]::after {font-size:10px;max-width:64px;white-space:normal;line-height:1.1}
+#lilyHelp {white-space:normal}
+#dial #heart {background:radial-gradient(#fff2c3,#d2a76a);width:19%;height:19%;border:1px solid #fff1cf;box-shadow:0 0 0 4px #0e2b30,0 0 0 5px #edd69a9c}
+#dial #heart svg {color:#1c3e3c}
+#dial button[data-pick]:is(:hover,:focus-visible,:active)::before {background:linear-gradient(#49887b,#1a5551);border-color:#ffebae}
+#lilyNotes {position:absolute;left:7%;top:42%;max-width:42%;text-shadow:0 2px 5px #051e24;pointer-events:none}
+#lilyInfo {font:650 21px/1.5 var(--serif);color:#ffe0a3}
+#lilyBag {font-size:13px;white-space:pre-line;margin-top:9px}
+#lilyHelp {display:none}
+#petals.help #lilyHelp {display:block;margin-top:10px;font-size:13px}
+@media(min-width:941px) and (pointer:fine){
+ html:not(.touchInput) #hud #act button[data-slot]::after {content:attr(data-key) '  ' attr(data-short)}
+ html:not(.touchInput) #dial button[data-key]::after {content:attr(data-key);font:600 10px/1 system-ui;color:#ffe09f}
+}
+@media(max-width:720px) and (orientation:portrait) {
+ #dial {right:50%;translate:50% 0;bottom:max(7dvh,env(safe-area-inset-bottom))}
+ #lilyNotes {left:5%;top:auto;bottom:calc(min(356px,94vw,89dvh) + 11dvh);width:90%;max-width:none;text-align:center}
+ #lilyInfo {font-size:17px}
+}
+@media(max-height:480px),(max-width:370px){
+ #hud {--base:max(15px,env(safe-area-inset-bottom));--rim:max(15px,env(safe-area-inset-right));--gap:70px}
+ #hud #act button[data-slot] {--size:62px}
+ #hud #lilyMenu {bottom:calc(var(--base) + 72px)}
+ #hud #act button[data-slot=top] {bottom:calc(var(--base) + 141px)}
+ #dial button {font-size:12px}
+ #lilyInfo {font-size:16px}
+ #dial svg {width:25px;height:25px}
+}
+@media(min-width:850px){#hud.split {--rim:calc(50vw + 18px)}#hud.split #party{right:3vw}}
+@media(min-width:941px),(min-width:850px) and (max-height:560px){#hud.split ~ #teaStory{top:var(--edge);bottom:auto}}
+@media(min-width:850px) and (pointer:coarse){
+ #hud.dual ~ #talk>div{text-align:right}
+ #hud.dual ~ #talk :is(strong,p){display:block;text-align:left}
+}
+
+/* Quiet layer: ink, paper, a little gold. Words appear only when they are needed. */
+@keyframes quietAway {to {opacity:0;visibility:hidden}}
+@keyframes inkBloom {from {opacity:0;scale:.82}}
+@keyframes nudge {50% {translate:3px 0}}
+#intro .hint {animation:quietAway .9s 6s forwards}
+#wardrobe button:nth-child(-n+8):not([aria-pressed=true],:hover,:focus-visible) {color:transparent;text-shadow:none}
+#hud #act button[data-slot=action] {animation:inkBloom .3s ease-out}
+#hud #act button[data-slot],#hud #lilyMenu,#hud #stick {transition:opacity .6s,background .15s,transform .12s}
+#hud.idle:not(.danger,.showGoal) :is(#lilyMenu,#stick,#act button[data-slot=jump]) {opacity:.38}
+#hud #toast {padding-block:6px;background:linear-gradient(90deg,transparent,#0d1f22c4 18%,#0d1f22c4 82%,transparent);border-block:1px solid transparent;border-image:linear-gradient(90deg,transparent,#e3c78b66,transparent) 1}
+/* Dialogue: a single ink strip. The name is a small seal; turning the page is a mark. */
+#talk {padding:0 3vw max(3vh,env(safe-area-inset-bottom))}
+#talk>div {position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;width:min(660px,94vw);padding:12px 18px 8px 22px;border-radius:0;border:0;background:linear-gradient(90deg,#0b1c1fe0,#0b1c1fd6 70%,#0b1c1fb0);box-shadow:0 10px 34px #04111455}
+#talk>div::before {content:'';position:absolute;inset:0 0 auto;height:1px;background:linear-gradient(90deg,#e3c78bb0,#e3c78b22 70%,transparent)}
+#talk strong {flex-basis:100%;min-height:30px;padding-right:100px;display:flex;align-items:center;font:600 12px/1.2 var(--serif);letter-spacing:.22em;color:#e9cf93}
+#talk p {flex-basis:100%;margin:0 0 2px;font-size:clamp(15px,1.4vw,18px);line-height:1.65;text-wrap:pretty}
+#talk button {margin:0;min-height:44px}
+#talk #nextLine {order:3;margin-left:auto;display:flex;align-items:center;gap:6px;padding:0 4px 0 10px;min-width:44px;background:none;border:0;box-shadow:none;color:#f3e3b8;font:600 13px/1 var(--serif)}
+#talk #nextLine::after {content:'';width:20px;height:20px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M5 6q6 3 7 6-1 3-7 6M12 6q6 3 7 6-1 3-7 6'/%3E%3C/svg%3E") center/contain no-repeat;animation:nudge 1.6s ease-in-out infinite}
+#talk #nextLine .actionLabel[data-full^="다음"] {display:none}
+#talk #nextLine:focus-visible {outline-offset:0}
+#talk #lesson {order:2;padding:6px 14px;font-size:13px;border-radius:22px;border-color:#e3c78b77;background:#e3c78b14;color:#ffe7b0}
+#talk :is(#bye,#muteTalk) {position:absolute;top:2px;width:44px;height:44px;min-width:0;padding:0;font-size:0;color:transparent;text-shadow:none;border:0;box-shadow:none;background:none no-repeat center/20px}
+#talk #bye {right:4px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f3e3b8' stroke-width='1.7' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E")}
+#talk #muteTalk {right:48px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f3e3b8' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M3 9h4l6-5v16l-6-5H3zM16 9q3 3 0 6m3-9q5 6 0 12'/%3E%3C/svg%3E")}
+#talk #muteTalk[aria-pressed=true] {background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c9bfa4' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M3 9h4l6-5v16l-6-5H3zM16 9l6 6m0-6-6 6'/%3E%3C/svg%3E")}
+@media(hover:hover) {#talk :is(#bye,#muteTalk,#nextLine):hover {background-color:#e3c78b1a;filter:none}}
+@media(max-width:520px) {#talk>div {padding:10px 12px 6px 16px}#talk p {font-size:15px}#talk #lesson {font-size:12px}}
+/* Spoken chapter captions stay brief: one goal on screen at a time. */
+html #teaStory {padding:9px 26px 10px;background:linear-gradient(90deg,transparent,#0b1c1fc8 16%,#0b1c1fd4 50%,#0b1c1fc8 84%,transparent)}
+html #teaStory header {font-size:11px;letter-spacing:.2em;opacity:.82}
+html #teaStory footer {font-size:12px;opacity:.9}
+body:has(#teaStory:not([hidden])) #hud #mission {display:none}
+@media(max-width:760px) {html #teaStory header {display:none}}
+@media(max-width:760px) and (min-height:561px) {html #teaStory {top:max(10px,env(safe-area-inset-top))}}
+/* Round two: almost no words while playing. */
+@keyframes foldAway {to {opacity:0;max-height:0;margin:0;padding:0}}
+/* Action buttons: mark plus one verb. Keys only until learned, and never on touch. */
+@media(min-width:941px) and (pointer:fine){
+ html:not(.touchInput) #hud #act button[data-slot]::after {content:attr(data-short)}
+ html:not(.touchInput) #hud #act button[data-slot]:not([data-key=""])::after {content:attr(data-key) ' · ' attr(data-short)}
+ html:not(.touchInput) #dial button[data-key=""]::after {content:none}
+}
+#hud #act button[data-slot]::after {max-width:calc(var(--size) - 12px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
+#hud #act button[data-slot][data-long]::after {white-space:normal}
+html:is(.touchInput,.keysKnown) :is(.actionLabel>span>span,kbd,#choices button>span:first-child) {display:none}
+/* Goal: one small mark, a line only when asked or on arrival. */
+#hud #goalMark {position:absolute;top:var(--edge);left:max(12px,env(safe-area-inset-left));width:44px;height:44px;min-height:0;padding:0;display:grid;place-items:center;border-radius:50%;border:1px solid #e3c78b66;background:#0f262bb0;color:#f0d79c;box-shadow:none;transition:opacity .6s}
+#goalMark svg {width:22px;height:22px;fill:none;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round}
+#hud:is(.travelling) #goalMark,body:has(#teaStory:not([hidden])) #hud #goalMark {display:none}
+#hud.idle:not(.danger,.peekGoal) #goalMark {opacity:.38}
+#hud #mission {left:calc(max(12px,env(safe-area-inset-left)) + 52px);top:var(--edge);min-height:44px;display:flex;flex-direction:column;justify-content:center}
+#hud:not(.peekGoal,.danger) #mission {display:none}
+#hud:is(.peekGoal,.danger) #mission {display:flex}
+#hud.peekGoal:not(.danger) #mission {animation:inkBloom .3s ease-out}
+/* Chapter captions: the title shows briefly, the spoken line stays, the goal moves behind the mark. */
+html #teaStory header {max-height:3em;animation:foldAway .6s 3.5s forwards}
+html #teaStory footer {display:none}
+/* Menu: a ring of marks; only the chosen one is named. */
+#dial button[data-pick] span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#lilyBag {display:none}
+#lilyInfo:empty {display:none}
+@media(min-width:721px) and (min-height:561px) {#lilyNotes {left:auto;top:auto;right:max(4vw,env(safe-area-inset-right));bottom:calc(max(4vh,env(safe-area-inset-bottom)) + min(356px,94vw,89dvh) + 6px);width:min(356px,94vw,89dvh);max-width:none;text-align:center}}
+/* Intro and prologue: lines fade once read. */
+#intro>p {animation:quietAway 1s 9s forwards}
+html #ruins header>span {visibility:hidden}
+html #ruins strong {display:block;max-height:2em;animation:foldAway .6s 4s forwards}
+
+
+  #teaStory{position:fixed;z-index:4;pointer-events:none;bottom:5.4%;left:50%;transform:translateX(-50%);width:min(49vw,690px);padding:13px 24px;text-align:center;color:#fffaea;background:linear-gradient(90deg,transparent,#081b24cc 14%,#0b1d24da 50%,#081b24cc 86%,transparent);text-shadow:0 1px 3px #041219;word-break:keep-all;line-break:strict;box-sizing:border-box}
+  #teaStory[hidden]{display:none}
+  #teaStory header{font:600 13px/1.6 var(--serif);letter-spacing:.09em;color:#ffdf99}
+  #teaStory div{font:600 clamp(16px,1.36vw,21px)/1.55 var(--serif);margin:3px auto 5px;max-width:30em}
+  #teaStory footer{font:500 13px/1.45 sans-serif;color:#d8ede4}
+  #teaStory footer:before{content:"◇ ";color:#ffde8f}
+  @media(max-width:940px) and (min-height:561px){#hud #tour{top:max(44%,338px);max-width:36vw}#teaStory{bottom:auto;top:clamp(175px,24%,255px);width:95vw;padding:8px 15px}#teaStory div{font-size:15px}#teaStory header,#teaStory footer{font-size:12px}}
+  @media(max-height:560px){#teaStory{bottom:3%;width:46vw;padding:6px 10px}#teaStory div{font-size:13px;line-height:1.38;margin:2px 0}#teaStory header,#teaStory footer{font-size:11px;letter-spacing:0}}
+  @media(max-width:540px) and (max-height:560px){#teaStory{width:94vw;bottom:39%}}
+  
+
+  #windEntry{position:absolute;top:calc(25% + 40px);left:var(--pad);font-size:13px;color:#ffe4a3;min-height:38px;padding:6px 12px}
+  @media(max-width:700px){#windEntry{top:calc(31% + 40px);font-size:12px}}
+  body:is(.observing,.petting,.bonding) #windEntry,body.inWind :is(#hud,#teaStory){display:none}
+  #windUI{z-index:60;text-align:center;pointer-events:auto;color:#fff9df}
+  #windUI header,#windUI article{background:#112f35ed;box-shadow:0 5px 20px #11262e36;border:1px solid #f6d38b70;border-radius:14px}
+  #windUI header{margin:max(10px,env(safe-area-inset-top)) auto 0;width:min(96%,530px);padding:9px;font-size:14px}
+  #windUI article{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(93%,405px);padding:18px;max-height:98%;overflow:auto;touch-action:pan-y}
+  #windUI strong{font:700 22px var(--serif);color:#ffe29b}
+  #windUI p{margin:9px 0;white-space:pre-line}
+  #windUI article button{display:block;width:100%;margin-top:6px}
+  #windUI footer{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));width:100%;display:flex;justify-content:center;gap:6px}
+  #windUI button{min-height:46px;padding:8px 12px;border-radius:10px;font-size:14px}
+  #windUI button.on{background:#ffd572;color:#112f35;text-shadow:none}
+  #windUI small{display:block;color:#aef8dc;font-size:13px}
+  #windUI .exit{position:absolute;right:3%;top:30%;min-height:40px;font-size:12px}
+  @media(max-width:940px) and (min-height:561px){#windEntry{top:calc(max(44%,338px) + 40px)}}
+  @media(max-height:480px){#windUI article{padding:8px;font-size:13px}#windUI article button{min-height:36px;margin-top:3px}#windUI footer{bottom:5px}#windUI header{margin-top:4px;padding:4px}}
+  
+
+    #party{position:absolute;right:var(--pad,3%);top:calc(var(--edge,3%) + 48px);pointer-events:auto;z-index:2;text-align:right;max-width:92vw}
+    #party button{font-size:13px;padding:7px 12px;min-height:34px}
+    #party form{max-height:calc(100dvh - 118px);overflow:auto;touch-action:pan-y;margin-top:5px;padding:12px;background:#102730ed;border:1px solid #c7b58385;border-radius:10px;max-width:350px;text-align:left}
+    #party input{pointer-events:auto;touch-action:manipulation;user-select:text;-webkit-user-select:text;padding:10px;width:100%;border:1px solid #dcd2a9;background:#fffbea;color:#152c30;font-size:15px;border-radius:5px;margin:8px 0}
+    #party output{display:block;line-height:1.5;font-size:12px;color:#fff6cd;margin-top:8px}
+    #party [aria-pressed=true]{color:#172b2c;background:#efd9a1}
+    #party .readout{font-size:12px;line-height:1.6;color:#fff8e5;font-variant-numeric:tabular-nums;margin-top:6px}
+    #party small{display:block;font-size:12px;line-height:1.5;margin-top:6px}
+    @media(max-width:760px){#party form{max-height:calc(100dvh - 228px)}#party{top:calc(var(--edge,3%) + 145px)}#party button{font-size:12px;padding:7px 9px}}
+    @media(max-height:560px){#party{top:38px}#party form{max-height:calc(100dvh - 90px)}}
+    
+
+      body.field-open > :not(canvas):not(#fieldGuide):not(script):not(style){display:none!important}
+      #fieldGuide{position:fixed;inset:0;z-index:500;touch-action:none;cursor:grab;background:linear-gradient(180deg,#142d3596,transparent 24%,transparent 72%,#102723bf);color:#fff9e8;text-shadow:0 2px 4px #172520b0}
+      #fieldGuide button{min-height:40px;padding:6px 13px;background:#142b2fd6;border:1px solid #e5c88150;font-size:14px;letter-spacing:0;box-shadow:none}
+      #fieldGuide button[aria-pressed=true]{background:#f6dfaa;color:#1e312c;text-shadow:none;font-weight:700}
+      #fieldGuide .fg-title{position:absolute;left:var(--pad);top:var(--edge);pointer-events:none}
+      #fieldGuide .fg-title small{font-size:13px;letter-spacing:.16em;color:#fff1c2}
+      #fieldGuide .fg-title strong{display:block;font:600 clamp(28px,4vw,49px)/1.3 var(--serif);letter-spacing:.05em}
+      #fieldGuide .fg-title p{max-width:min(39vw,340px);font-size:15px;margin:5px 0}
+      #fieldGuide .fg-close{position:absolute;right:var(--pad);top:var(--edge)}
+      #fieldGuide .fg-controls{position:absolute;right:var(--pad);top:46%;transform:translateY(-50%);display:grid;gap:5px}
+      #fieldGuide .fg-controls button{min-width:43px;font-size:18px;padding:4px}
+      #fieldGuide .fg-foot{position:absolute;bottom:max(15px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(96%,850px);text-align:center}
+      #fieldGuide .fg-foot small{display:block;font-size:13px;margin:0 0 9px;letter-spacing:.05em}
+      #fieldGuide .fg-tabs{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+      @media(max-width:790px){#fieldGuide .fg-tabs{grid-template-columns:repeat(5,1fr)}#fieldGuide .fg-tabs button{padding:5px 1px;font-size:12px}#fieldGuide .fg-title p{max-width:72vw;font-size:13px}#fieldGuide .fg-controls{right:10px}}
+      @media(max-height:520px){#fieldGuide .fg-title p,#fieldGuide .fg-foot small{display:none}#fieldGuide .fg-tabs{grid-template-columns:repeat(10,1fr);gap:2px}#fieldGuide .fg-tabs button{font-size:12px;padding:3px 1px;min-height:35px}#fieldGuide .fg-foot{bottom:7px}#fieldGuide .fg-title{top:10px}}
+    
+
+    body.lab-open > :is(section,#shade,#hud){visibility:hidden}
+    #lab{position:fixed;inset:0;z-index:200;color:#fff4d8;font:500 15px/1.5 var(--serif,serif);padding:16px;pointer-events:auto;isolation:isolate}
+    #lab button{padding:7px 13px;color:inherit;background:#112b33e8;border:1px solid #c9af777d;font:inherit;border-radius:3px;min-height:42px;cursor:pointer}
+    #lab button:hover,#lab button:focus-visible{border-color:#ffe1a0}
+    #lab button[aria-pressed=true],#lab .primary{color:#16292e;background:#eacd91;text-shadow:none}
+    #lab button:disabled{opacity:.5}
+    #lab header,#lab footer,#lab .labrow{display:flex;align-items:center;gap:8px}
+    #lab header{justify-content:space-between;flex-wrap:wrap}
+    #lab output{background:#0d222ad9;padding:8px 15px;border-left:2px solid #e3c988;font-size:14px}
+    #lab footer{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));right:16px}
+    #lab footer button{min-height:50px}
+    #lab .stick{position:absolute;bottom:20px;left:20px;width:100px;height:100px;border-radius:50%;border:1px solid #edd29199;background:#0f282c66;touch-action:none}
+    #lab .stick i{display:block;margin:auto;width:34px;height:34px;border-radius:50%;background:#f0e4c7a8;border:1px solid #fff2bc}
+    #lab .sheet{position:absolute;inset:0;display:grid;place-items:center;background:#06172066;padding:12px}
+    #lab article{background:linear-gradient(125deg,#203c40fa,#10232df7);border:1px solid #ddc080a8;padding:20px;width:min(490px,100%);max-height:calc(100dvh - 24px);overflow:auto;touch-action:pan-y;box-shadow:inset 0 0 0 4px #142a31,inset 0 0 0 5px #ac9d7659}
+    #lab article *{touch-action:pan-y}
+    #lab strong{font-size:20px;color:#f9d793}
+    #lab p{margin:5px 0 10px;font:13px/1.5 system-ui;color:#d4e4da}
+    #lab .mix{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:10px 0}
+    #lab .mix button{font-size:14px;min-height:37px;padding:5px}
+    #lab .mix button:last-child{grid-column:1/-1}
+    #lab input,#lab select{flex:1;min-width:0;font:16px var(--serif,serif);color:#fff5d7;user-select:text;-webkit-user-select:text;touch-action:auto;background:#0e242c;border:1px solid #e6d29870;padding:9px;border-radius:2px}
+    #lab .cmd{position:absolute;top:25%;left:50%;transform:translateX(-50%);padding:10px;background:#142c32;width:min(420px,95%)}
+    #lab .note{position:absolute;top:21%;left:50%;transform:translateX(-50%);padding:6px 15px;background:#0e292ed9;max-width:92%;color:#ffdc94;text-align:center}
+    #lab .note:empty{display:none}
+    #lab .keys{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);font:13px system-ui;text-shadow:0 1px 4px black}
+    @media(max-width:850px),(pointer:coarse){#lab .keys,#lab kbd{display:none}}
+    @media(max-width:540px),(max-height:500px){
+      #lab{padding:8px;font-size:14px}#lab article{padding:13px}#lab button{padding:6px 9px}
+      #lab output{font-size:12px;padding:6px}#lab header{gap:4px}#lab .labrow{gap:5px}
+      #lab .stick{width:85px;height:85px;left:10px;bottom:15px}#lab footer{right:8px;gap:4px}
+      #lab footer button{max-width:30vw;overflow:hidden;text-overflow:ellipsis}
+    }
+    #lab:has(.sheet:not([hidden])) > :is(header,footer,.keys,.stick,.note){visibility:hidden}
+    #lab .sheet article form{position:sticky;bottom:0;background:#142b33;padding-block:4px}
+    @media(max-height:640px) and (min-width:520px){
+      #lab article{width:min(625px,100%);padding:12px 15px}
+      #lab .mix{grid-template-columns:repeat(3,1fr);gap:4px;margin:5px 0}
+      #lab .mix button:last-child{grid-column:auto}
+      #lab p{margin:4px 0}#lab p br{display:none}
+    }
+    
+
+  #ruins{position:fixed;inset:0;z-index:20;background:linear-gradient(#191624a6,transparent 26%,transparent 60%,#171728d9);text-shadow:0 2px 4px #18101d}
+  #ruins header,#ruins nav{display:flex;align-items:center;justify-content:space-between;margin:var(--edge) 4vw;gap:6px}
+  #ruins header{font-size:14px;color:#ffdfac}#ruins header span{flex:1}
+  #ruins article{position:absolute;bottom:var(--foot);width:100%;text-align:center}
+  #ruins p{font:600 clamp(16px,1.55vw,22px)/1.55 var(--serif);max-width:36em;margin:6px auto 16px;padding:0 14px}
+  #ruins strong{color:#ffde93;letter-spacing:.1em}
+  #ruins nav{justify-content:center;margin:0 8px}#ruins button{padding:8px 12px}
+  @media(max-width:600px){#ruins button{font-size:13px;padding:7px 9px}#ruins header{font-size:12px}#ruins nav button:nth-child(2){min-width:48vw}}
+  @media(max-height:520px){#ruins header{margin:5px 2vw}#ruins article{bottom:6px}#ruins p{font-size:14px;margin:2px auto}#ruins strong{font-size:12px}}
+  

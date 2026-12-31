@@ -1,0 +1,10 @@
+{
+  "walk": [[0.8, "move_forward", true], [0.8, "move_left", true], [1.4, "jump", true], [1.45, "jump", false],
+    [2.2, "move_forward", false], [3.0, "move_left", false], [3.0, "move_back", true], [3.6, "jump", true], [3.65, "jump", false],
+    [4.2, "move_back", false], [4.2, "move_right", true], [5.0, "move_right", false], [5.0, "move_forward", true],
+    [5.6, "jump", true], [5.65, "jump", false], [6.2, "move_forward", false]],
+  "flight": [[0.3, "move_forward", true], [1.2, "jump", true], [1.25, "jump", false], [1.7, "jump", true], [1.75, "jump", false],
+    [3.6, "jump", true], [3.65, "jump", false], [4.3, "jump", true], [4.35, "jump", false],
+    [4.6, "move_forward", false], [4.6, "move_right", true], [4.9, "move_right", false], [4.9, "move_forward", true]],
+  "swim": [[0.3, "move_forward", true], [4.6, "move_forward", false], [5.0, "jump", true], [5.6, "jump", false], [6.2, "move_back", true]]
+}
