@@ -281,6 +281,8 @@ func _set_journey(j: Dictionary) -> void:
 	CombatSpace.scenery = player.solids
 	combat = Combat.new(player, journey, Combat.Field.new(obstacles))
 	combat.attach(baked)
+	combat.chop = _chop
+	_show_pines()
 
 
 ## main.js toggleTour(). The journey comes from the save (fresh game: data/fresh_save.json).
@@ -548,3 +550,55 @@ func _tour_log() -> void:
 		for k in range(_log_skips, tour.ext.skipped.size()):
 			print("SKIP %.1f %s" % [elapsed, JSON.stringify(tour.ext.skipped[k])])
 		_log_skips = tour.ext.skipped.size()
+
+
+var _pine_mesh := {}  # pine id -> baked mesh node (world.js trunks)
+
+
+## world.restoreTrees / fell: a felled pine's mesh is hidden.
+func _show_pines() -> void:
+	if _pine_mesh.is_empty():
+		for i: int in baked.mesh_nodes:
+			var m: Array = baked.manifest.meshes[i].matrix
+			for t: Dictionary in obstacles.pines:
+				if absf(float(m[12]) - float(t.x)) < 0.05 and absf(float(m[14]) - float(t.z)) < 0.05:
+					_pine_mesh[int(t.id)] = baked.mesh_nodes[i]
+	for id: int in _pine_mesh:
+		(_pine_mesh[id] as Node3D).visible = not obstacles.pines[id].felled
+
+
+## main.js chop(q, kind): J twice or L once fells the pine within 2.1 m.
+func _chop(q: Object, kind: String) -> bool:
+	if q.ground < 0 or kind == "dodge" or Wildlife.truthy(Journey.foe(journey, q.ground).get("active")):
+		return false
+	var tree: Variant = null
+	for t: Dictionary in obstacles.pines:
+		if not t.felled and int(t.id) / 2 == q.ground and Obstacles.dist(q, t) < 2.1:
+			tree = t
+			break
+	if tree == null:
+		return false
+	if Tour._n(journey.get("rest")) > 0.0:
+		return true  # '베는 중'
+	journey.rest = 0.45
+	journey.slash = 0.38
+	journey.combo = 3 if kind == "heavy" else 1
+	player.heading = atan2(float(tree.x) - q.x, float(tree.z) - q.z)
+	if not journey.get("treeCuts") is Dictionary:
+		journey.treeCuts = {}
+	var key := str(tree.id)
+	journey.treeCuts[key] = int(journey.treeCuts.get(key, 0)) + (2 if kind == "heavy" else 1)
+	var result := "소나무 · 한 번 더 베기"
+	if int(journey.treeCuts[key]) >= 2:
+		tree.felled = true
+		if not journey.get("felled") is Array:
+			journey.felled = []
+		journey.felled.append(int(tree.id))
+		journey.timber = int(journey.get("timber", 0)) + 1
+		result = "소나무 목재 +1 · 빈 다실 화로에서 재건"
+		Audio.cue("build")
+		_show_pines()
+	else:
+		Audio.cue("chop")
+	combat.say(result)
+	return true

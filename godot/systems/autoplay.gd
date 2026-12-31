@@ -44,6 +44,7 @@ var route := 0
 var flying := false
 var tea := ""
 var clearing: Variant = null
+var _row_t := 0.0
 var played := false
 var pushed := false
 var pending: Variant = null
@@ -144,6 +145,7 @@ func toggle(p: Object, on: bool) -> void:
 func plan(p: Object, j: Dictionary) -> void:
 	home = int(p.ground)
 	_skip_fight = -1
+	_row_t = 0.0
 	clearing = null
 	var next := CIRCUIT.find(home)
 	if CIRCUIT[route] != home:
@@ -180,6 +182,7 @@ func _act(id: String, delay: float = 0.4) -> void:
 
 
 func _done() -> void:
+	_row_t = 0.0
 	clearing = null
 	tasks.pop_front()
 	age = 0.0
@@ -203,6 +206,7 @@ func update(dt: float, p: Object, j: Dictionary, mode: String, narrating := fals
 	if not running:
 		return null
 	wait -= dt
+	_row_t += dt  # wall time on this row (age only counts frames without a button wait)
 	var g := int(p.ground)
 	var threat := _foe(j, g)
 	if wait > 0.0 and not (mode == "play" and _t(threat.get("active")) and can_parry.call(p, j, threat)):
@@ -454,6 +458,10 @@ func _fell(p: Object, _j: Dictionary, _narrating: bool) -> Variant:
 	# ponytail: no pine table yet (world.js trees, B3) → skip the errand; pass trees to Tour.new.
 	var tree: Variant = trees[home * 2 + 1] if home * 2 + 1 < trees.size() else {"felled": true}
 	if _t(tree.felled):
+		_done()
+		return null
+	if ext and _row_t > 20.0:  # coordinator: no felling in 20 s → move on with a record
+		ext.skipped.append({"lap": laps, "route": route, "home": home, "label": label, "why": "no progress", "age": _row_t})
 		_done()
 		return null
 	if distance(p, tree) > 1.9:

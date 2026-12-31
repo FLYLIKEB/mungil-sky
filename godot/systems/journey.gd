@@ -199,6 +199,7 @@ static func _strike(j: Dictionary, f: Dictionary, damage: int, label: String) ->
 	f.swing = 0.0
 	f.broken = 0.0
 	f.block = 0.0
+	print("DBG kill type=", f.get("type"), " wave=", f.get("wave"), " at ", f.get("x"), ",", f.get("z"))  # TEMP-DBG
 	return (str(f.type) if _t(f.get("type")) else "야생동물") + " 물러남 · 찻잎 +2"
 
 
