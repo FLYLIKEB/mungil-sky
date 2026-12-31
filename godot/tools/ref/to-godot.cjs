@@ -87,6 +87,12 @@ function translate(id) {
   // GLSL mutable globals (three's physical chunks) become stage locals passed inout.
   const SC = { ...SCENE }
   for (const [n, g] of globals) SC[n] = g.type
+  // Godot forbids assigning varyings (and the stage's t3_pos) outside vertex():
+  // a helper that writes them takes them inout from the stage (snow 'project').
+  const outs = new Set()
+  const written = (n) => [...funcs.vert, ...funcs.frag].some((f) => new RegExp(`\\b${n}\\s*=[^=]`).test(f.body))
+  for (const [n, v] of varyings) if (written(n)) { SC[n] = v.type + (v.arr || ''); outs.add(n) }
+  if (written('t3_pos')) { SC.t3_pos = 'vec4'; outs.add('t3_pos') }
   // Functions: one list, deduped by signature (vert and frag share chunks).
   const seen = new Set(), fns = []
   for (const f of [...funcs.vert, ...funcs.frag]) {
@@ -236,9 +242,13 @@ function translate(id) {
   })
   const varyingDecl = [...varyings].map(([name, v]) => `varying ${v.flat ? 'flat ' : ''}${v.type} ${name}${v.arr};`)
   const fnText = fns.map((f) => {
-    const extra = extraParams(f.name).map((k) => { const t = SC[k], a = t.match(/^(\w+)(\[\d+\])$/); const q = globals.has(k) ? 'inout' : 'in'; return a ? `${q} ${a[1]} ${k}${a[2]}` : `${q} ${t} ${k}` })
-    const params = [f.params.trim(), ...extra].filter((x) => x && x !== 'void').join(', ')
-    return common(unshadow(`${f.ret} ${f.name}(${params}) ${f.body}`, f.params))
+    const extra = extraParams(f.name).map((k) => { const t = SC[k], a = t.match(/^(\w+)(\[\d+\])$/); const q = globals.has(k) || outs.has(k) ? 'inout' : 'in'; return a ? `${q} ${a[1]} ${k}${a[2]}` : `${q} ${t} ${k}` })
+    // A written varying keeps its global name outside; inside, the inout param is t3o_<name>.
+    const mine = extraParams(f.name).filter((k) => outs.has(k) && varyings.has(k))
+    let body = f.body
+    for (const k of mine) body = body.replace(new RegExp(`\\b${k}\\b`, 'g'), 't3o_' + k)
+    const params = [f.params.trim(), ...extra.map((x) => { const k = mine.find((n) => new RegExp(`\\s${n}(\\[|$)`).test(x)); return k ? x.replace(new RegExp(`\\s${k}(\\[|$)`), ` t3o_${k}$1`) : x })].filter((x) => x && x !== 'void').join(', ')
+    return common(unshadow(`${f.ret} ${f.name}(${params}) ${body}`, f.params))
   }).join('\n')
   const usedIn = (code) => new Set(Object.keys(SC).filter((k) => word(k).test(code)))
   // Godot's stage functions cannot 'return': run main inside a one-pass loop.
