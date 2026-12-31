@@ -173,6 +173,7 @@ func _end(completed: bool) -> void:
 	if _done:
 		return
 	_done = true
+	Audio.silence()  # main.js finish: sound.silence()
 	if not data.is_empty():
 		data.erase("prologue")
 		(data.j as Dictionary).hp = 6

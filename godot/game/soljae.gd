@@ -32,6 +32,7 @@ var saved: Dictionary = {}  # SaveStore.read(): {raw, data} or {} when damaged
 var _replace_at := 0.0
 var sea: SeaItems  # design/sea.md S1; placeholder props, only with --sea=1 until the new props exist
 var tour: Tour
+var narrative := Narrative.new()
 var journey: Dictionary = {}  # the save's j (read only here; main.js j)
 var obstacles: Obstacles
 var pressed: Array[String] = []
@@ -290,6 +291,9 @@ func _process(dt: float) -> void:
 		player.place_camera(cam, aspect)
 		if sea:
 			sea.update(player, dt)  # reads the swimmer only
+		if not journey.is_empty():
+			narrative.update(dt, player, journey, mode, tour.running)
+		Audio.update(t, dt, _sound_state())
 	pose.apply(player.pose_state(), t, elapsed - takeoff)
 	tail.update(t, dt, player)
 	_meadow(dt)
@@ -301,6 +305,25 @@ func _process(dt: float) -> void:
 			fa.store_string(JSON.stringify(_trace))
 			fa.close()
 			_track = ""
+
+
+## What sound.js update() reads from p, j and journey.js places (sound.gd notes).
+func _sound_state() -> Dictionary:
+	Tour.load_world()
+	var i := player.ground
+	var places: Array = Tour.world.places
+	var at := Vector3(player.x, player.y, player.z)
+	var dist := func(k: String) -> float:
+		if i < 0 or i >= places.size() or not places[i].get(k) is Dictionary:
+			return INF
+		var a: Dictionary = places[i][k]
+		return at.distance_to(Vector3(a.x, a.y, a.z))
+	var foes: Array = journey.get("foes", []) if journey.get("foes") is Array else []
+	var foe: Dictionary = foes[i] if i >= 0 and i < foes.size() and foes[i] is Dictionary else {}
+	return {"mode": mode, "ground": i, "vx": player.vx, "vy": player.vy, "vz": player.vz, "swim": player.swim, "climb": player.climb, "glide": player.glide,
+		"fire_dist": dist.call("fire"), "spring_dist": dist.call("spring"), "phase": str(journey.get("phase", "")), "heat": float(journey.get("heat", 0)),
+		"slash": int(journey.get("slash", 0)), "build": int(journey.get("build", 0)), "style": str(journey.get("style", "")),
+		"foe_active": foe.get("active", false), "foe_wind": float(foe.get("wind", 0)) > 0.0, "foe_swing": float(foe.get("swing", 0)) > 0.0, "ready": false}
 
 
 ## main.js tick, mode intro (not dressing): the hero turns on the island,
