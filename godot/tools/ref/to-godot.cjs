@@ -276,7 +276,7 @@ void vertex() {
 		VERTEX = (MODELVIEW_MATRIX * vec4(t3_in, 1.0)).xyz;
 		POSITION = PROJECTION_MATRIX * vec4(VERTEX, 1.0);
 	} else {
-	${vertPrelude.join('\n\t')}${attrs.some((a) => a.name === 'canopy') ? '\n\tt3_canopy = canopy;' : ''}
+	${vertPrelude.join('\n\t')}${attrs.some((a) => a.name === 'canopy') ? (attrs.some((a) => a.name === 'flex') && attrs.some((a) => a.name === 'finishKind') ? '\n\tt3_canopy = max(canopy, (abs(finishKind.x - 6.0) < 0.5 && flex > 0.0) ? 1.0 : 0.0);  // coordinator: trunks and branches (timber that sways) thin too' : '\n\tt3_canopy = canopy;') : ''}
 ${scenePrelude('vert', usedIn(vbody))}
 	vec4 t3_pos = vec4(0.0);${kind === 'points' ? '\n\tfloat t3_point_size = 1.0;' : ''}
 	{
