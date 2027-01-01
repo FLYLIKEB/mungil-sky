@@ -81,6 +81,12 @@ static func distance(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
+## issue 10: a new thing standing on island i (x, z, radius, height) that the animals walk round and the
+## camera's eye tests see, after the original's list (its indices, the rocks and trees, stay as they were).
+func add_solid(i: int, x: float, z: float, r: float, height: float) -> void:
+	_solids[i].append_array([x, z, r, height])
+
+
 func solids(i: int) -> PackedFloat64Array:
 	return _solids[i]
 

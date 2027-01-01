@@ -274,15 +274,13 @@ func _mark(k: String) -> void:
 	n.transform = frame(k)
 	add_child(n)
 	_part(n, WaterDraw._cyl(0.07, 0.07, 0.9, 10), Color(0.78, 0.68, 0.45), Vector3(0.0, 0.07, -0.55), Vector3(0, 0, PI / 2))
-	var stone := Color(0.55, 0.55, 0.52)
-	var y := 0.0
-	for i in 4:  # a small cairn, taller than the grass
-		var s := SphereMesh.new()
-		s.radius = 0.17 - i * 0.035
-		s.height = s.radius * 1.1
-		y += s.height * 0.5
-		_part(n, s, stone, Vector3(0.75, y, -0.35))
-		y += s.height * 0.42
+	var cairn := Node3D.new()  # issue 10: a small cairn of the Blender stones (PathProps), taller than the grass
+	cairn.position = Vector3(0.75, 0.0, -0.35)
+	cairn.scale = Vector3.ONE * 0.8
+	n.add_child(cairn)
+	PathProps.make("cairn_base", cairn)
+	for i in 3:
+		PathProps.make("cairn_stone" if i % 2 == 0 else "cairn_stone_b", cairn, Vector3(0.02 * sin(i * 2.3), PathProps.stone_y(i), 0.0), Vector3(0, i * 1.9, 0)).scale = Vector3.ONE * PathProps.stone_scale(i)
 	_marks[k] = n
 
 
