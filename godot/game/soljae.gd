@@ -921,6 +921,7 @@ func _process(dt: float) -> void:
 		_replace_at = 0.0
 		Hud.put("replaceSave", "attr:disabled", null)
 	var aspect := float(view.viewport.size.x) / maxf(1.0, float(view.viewport.size.y))
+	if int(elapsed * 2.0) != int((elapsed - dt) * 2.0): print("DBGMODE ", elapsed, " ", mode)
 	if mode == "intro":
 		_intro_frame(aspect)
 	else:
