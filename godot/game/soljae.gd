@@ -373,17 +373,6 @@ func _on_pressed(id: String) -> void:
 					get_tree().change_scene_to_file.call_deferred("res://game/prologue.tscn")
 				else:
 					_enter_play()
-		"introTour":  # autoplay-story: the title's ▷ in one tap: go on (or begin the first journey) with the tour on
-			if mode != "intro" or saved.is_empty():
-				return  # an unreadable save stays protected, as for 여정 시작
-			get_tree().root.set_meta(&"mg_tour", true)  # read by the prologue, or by _ready after a scene change
-			if saved.get("data") is Dictionary:
-				_on_pressed("resume")
-			else:
-				_start_fresh()
-			if mode == "play" and get_tree().root.get_meta(&"mg_tour", false):
-				get_tree().root.remove_meta(&"mg_tour")
-				_toggle_tour(true)
 		"start":  # main.js chooseStart
 			if mode != "intro":
 				return
@@ -841,6 +830,13 @@ func _sea_hud() -> void:
 	if petting.label != "":
 		Hud.put("bond", "text", petting.label)
 	Hud.put("bondPlay", "hidden", petting.trust < 2 or petting.target_name() == "")
+	if giver or host or well:  # issue 2: the web HUD draws only #act buttons with a slot (styles.css); #bond keeps "action"
+		var mark: String = "M7 12H25L22 27H10ZM7 12Q16 3 25 12M16 3V8" if well and not host else "M4 15H28Q27 25 16 25T4 15ZM11 29H21M11 11C7 7 14 7 11 3M17 11C13 7 20 7 17 3M23 11C19 7 26 7 23 3" if host else Lily.STROKES["eye"]
+		Hud.put("use", "attr:data-slot", "action" if petting.label == "" else "side")
+		Hud.put("use", "attr:data-key", "E")
+		Hud.put("use", "attr:data-short", "긷기" if well and not host else "차 내기" if host else "이야기")
+		Hud.put("use", "attr:aria-label", "긷기" if well and not host else "차 내기" if host else "이야기")
+		Hud.put("use", "style:--mark", 'url("data:image/svg+xml,%s")' % ('<svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="black" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 32 32" stroke-width="1.7"><path d="%s"/></svg>' % mark).uri_encode())
 	if _notice > 0.0:
 		_notice -= get_process_delta_time()
 		if _notice <= 0.0:
@@ -1039,6 +1035,8 @@ func _process(dt: float) -> void:
 			narrative.update(dt, player, journey, "closet" if _held() else mode, tour.running)  # issue 1: no other narration over the guest
 		Audio.update(t, dt, garden.call("sound_state") if garden else _sound_state())
 	rig.update(t, dt, _hero_state(), HeroRig.body(player, _hero_j()))  # b4 HeroRig: character.js update()
+	if water:
+		water.pose(rig)  # issue 2: his arms reach for the bucket and the stream
 	hero_parts.update(_hero_state())
 	tail.update(t, dt, player)
 	if mode == "play":
@@ -1128,7 +1126,7 @@ func _keys() -> void:
 ## autoplay-story: while a making is open the fox (the companion or a wild one near) sits a step behind and to the left of the camera, facing the
 ## work, so it never walks through the hands' shot. ponytail: the seat is not checked against rocks (out of shot).
 func _making_seat() -> Dictionary:
-	if garden == null:
+	if garden == null and not (water and water.busy()):  # issue 2: drawing and pouring water too
 		return {}
 	var f := -cam.global_transform.basis.z
 	f = Vector3(f.x, 0.0, f.z).normalized()

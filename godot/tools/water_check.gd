@@ -81,6 +81,7 @@ var jj: Dictionary
 var hall_at: Vector3
 var n := 0
 var touched := false
+var reach := 0.0
 
 
 ## The loop with nodes (after _ready): draw at the spout, carry, pour into the hall's jar.
@@ -90,13 +91,20 @@ func _process(_d: float) -> bool:
 		ok(w.use(body, jj) and w.stage == "draw", "E at the spout starts the draw")
 	if n > 2 and n < 100:
 		w.update(1.0 / 30.0, body, jj, true)
-		if w.stage == "draw" and w.hand_l.visible and w._stream.visible:
-			var tip := w.hand_l.transform.origin + w.hand_l.transform.basis * Vector3(0, 0, 0.14)  # MakingStage._hand_xf: the tip is 0.14 m along +Z
+		if w.stage == "draw" and w._stream.visible:
 			var a := w._stream.transform * Vector3(0, -0.5, 0)
 			var b := w._stream.transform * Vector3(0, 0.5, 0)
-			touched = touched or tip.distance_to(Geometry3D.get_closest_point_to_segment(tip, a, b)) < 0.06
+			touched = touched or w.left_tip.distance_to(Geometry3D.get_closest_point_to_segment(w.left_tip, a, b)) < 0.02
+			# 문길's own arms must reach: shoulders at the stand (HeroRig: 0.22 m out, 1.235 m up, arms 0.47 m)
+			var at := WaterDraw.source("stone")
+			for side: float in [-1.0, 1.0]:
+				var sh := at * Vector3(side * WaterDraw.SHOULDER.x, WaterDraw.SHOULDER.y, WaterDraw.STAND)
+				var tip := w.left_tip if side < 0.0 else w.right_tip
+				reach = maxf(reach, sh.distance_to(tip))
 	if n == 100:
 		ok(touched, "the left hand is in the stream while it fills")
+		ok(reach <= WaterDraw.ARM + 0.06, "his own arms reach the stream and the handle (%.2f m of %.2f)" % [reach, WaterDraw.ARM])
+		ok(not w.hides_hero(), "문길 stays in the picture")
 		ok(w.stage == "" and jj.get("bucket") == "stone" and int(jj.water) == 0, "the bucket is full of 돌샘물 (water not counted until poured)")
 		ok(not w.use(body, jj), "a full bucket does not draw again")
 		body.ground = 3

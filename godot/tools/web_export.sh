@@ -57,3 +57,6 @@ mv "$LIVE/.tmp.index.html" "$LIVE/index.html"
 for f in "$LIVE"/mungil.* "$LIVE"/mungil-e*.*; do case "$f" in "$LIVE/$(cat "$LIVE/.engine")".*|"$LIVE"/mungil.*.png|"$LIVE"/mungil.png) ;; *) [ -e "$f" ] && rm -f "$f";; esac; done
 ls -t "$LIVE"/mungil-*.pck 2>/dev/null | tail -n +3 | xargs rm -f
 log "live updated: $PCK ($(cat build_stamp.txt))"
+# studio 도감 (bundles/studio-gallery): every person, animal and fish of this build, pictured for studio.html.
+# A window run of ~1 min after the game is already live; a failure keeps the old pictures and the build.
+bash tools/gallery.sh "$LIVE" || log "gallery not updated (the build is live)"
