@@ -17,6 +17,7 @@ const GLB := "res://systems/hero_parts/blender/hero_tpl.glb"
 const REST_CHEEK := 1.0  # tune.gd hero.cheek value the template face was made at
 const CUFF := 0.8        # the cuff ends this far along shoulder -> hand ball
 const HIP_BLEND := Vector2(0.02, -0.16)  # pivot-space y: above the first the hakama is on the hips, below the second on a leg
+const FOLLOW := 0.8      # standing, the hakama turns this much of the thigh's swing: at full turn the flared front lay flat and caught the sun
 const SIT_FLAT := 0.4    # seated (thighs level) the hakama's depth round each thigh: it lies on the lap and stays above the planks
 const MID_BLEND := 0.12  # |x| under this: the hakama's middle is shared by both legs
 const HEM := 0.84        # below the hips the hakama keeps this much of its length: the sandals show under the hem, as today
@@ -54,6 +55,7 @@ var _cheek := REST_CHEEK
 var _skels: Array = []           # [Skeleton3D, Callable giving bone poses]
 var _hulls: Array[MeshInstance3D] = []  # skinned outline shells (material set once Toon has made it)
 var _colours: Dictionary = {}    # MeshInstance3D -> its template vertex colours (per surface)
+var _shut: StandardMaterial3D  # a folded-shut eye: a line in the face's ink (the flattened white read as a white line)
 var _grow := Transform3D.IDENTITY  # HEAD_K about the chin (root space), on head, hair and eyes
 var _moods: PackedInt32Array     # head blend shape per rig._pose channel
 
@@ -236,9 +238,11 @@ func _skin_lower(mi: MeshInstance3D, own: Material) -> void:
 		for l: Dictionary in rig.limbs:
 			out.append(now * (l.pleats as Node3D).global_transform)
 			seated = seated and (l.leg as Node3D).rotation.x < -1.0
-		if seated:
-			for i in out.size():
+		for i in out.size():
+			if seated:
 				out[i] = (out[i] as Transform3D) * Transform3D(Basis.from_scale(Vector3(1.0, 1.0, SIT_FLAT)), Vector3.ZERO)
+			else:
+				out[i] = (rests[i] as Transform3D).interpolate_with(out[i], FOLLOW)
 		out.append((out[0] as Transform3D).interpolate_with(out[1], 0.5))  # blended as one turn: no twisted strip when the knees spread (the 평상)
 		return out
 	var weigh := func(p: Vector3) -> Array:
@@ -289,6 +293,36 @@ func _add_moods(head: MeshInstance3D) -> void:
 		if absf(p.x) < 0.02 and absf(p.y - eye) < 0.02:
 			front = maxf(front, p.z)
 	var dz := front - FRONT if front > 0.0 else 0.0
+	var lip := LIP  # the lips from their own vertex colours (red, little green), else PROFILES' values
+	var lip_w := LIP_W
+	var lip_x := 0.0
+	var cols: Variant = base[Mesh.ARRAY_COLOR]
+	if cols is PackedColorArray and (cols as PackedColorArray).size() == pos.size():
+		var red: Array[Vector3] = []
+		for i in pos.size():
+			var c: Color = cols[i]
+			if c.r > 0.15 and c.g < 0.16 and c.b < 0.16 and (to_head * pos[i]).z - dz > 0.1:
+				red.append(to_head * pos[i])
+		if red.size() > 20:
+			var mid := Vector3.ZERO
+			for q in red:
+				mid += q
+			mid /= red.size()
+			var near: Array[Vector3] = []  # only what sits on the mouth (not a red spot elsewhere on the face)
+			for q in red:
+				if absf(q.y - mid.y) < 0.02 and absf(q.x - mid.x) < 0.05:
+					near.append(q)
+			if near.size() > 20:
+				var lo := 1.0
+				var hi := -1.0
+				var sy := 0.0
+				for q in near:
+					lo = minf(lo, q.x)
+					hi = maxf(hi, q.x)
+					sy += q.y
+				lip = sy / near.size() - eye
+				lip_x = (lo + hi) * 0.5
+				lip_w = (hi - lo) * 0.5
 	var fields: Array = []  # per channel: mesh-space offsets (plain Arrays: a PackedVector3Array taken out of an Array is a copy)
 	for c in MOOD_UNITS.size():
 		var d: Array = []
@@ -297,16 +331,16 @@ func _add_moods(head: MeshInstance3D) -> void:
 		fields.append(d)
 	for i in pos.size():
 		var p := to_head * pos[i]
-		var a := absf(p.x)
+		var a := absf(p.x - lip_x)
 		var dy := p.y - eye
 		var z := p.z - dz
-		if z < 0.055 or z > 0.245 or a > 0.15 or dy > 0.102 or dy < LIP - 0.091:
+		if z < 0.055 or z > 0.245 or a > 0.15 or dy > 0.102 or dy < lip - 0.091:
 			continue
 		var mask := minf(minf((z - 0.055) * 26.0, (0.15 - a) * 30.0), minf((0.245 - z) * 35.0, 1.0))
 		var brow := mask * _falloff((dy - 0.043) / 0.046) * minf(1.0, a * 80.0)
 		var lid := mask * _falloff(dy / 0.034) * minf(1.0, a * 53.0)
-		var u := a / LIP_W
-		var v := dy - LIP
+		var u := a / lip_w
+		var v := dy - lip
 		var corner := mask * _falloff(v / 0.045) * (u * u * (3.0 - 2.0 * u) if u < 1.0 else _falloff((u - 1.0) / 1.1))
 		var jaw := mask * _falloff(u / 1.85) * _falloff((v + 0.024) / 0.066)
 		var rows := [brow, brow * (1.6 - 26.0 * a), lid * dy, corner, lid, -jaw]
@@ -454,6 +488,15 @@ func update() -> void:
 		var sy := maxf(k, 0.04)
 		var fold := Transform3D(Basis.from_scale(Vector3(1.0, sy, 1.0)), Vector3(0.0, c.y * (1.0 - sy), 0.0))  # scale y about the eye's centre line
 		(e[0] as MeshInstance3D).transform = Transform3D.IDENTITY.translated(Vector3(0.0, gaze, 0.0)) * (e[1] as Transform3D) * fold
+		if _shut == null:
+			_shut = StandardMaterial3D.new()
+			_shut.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			_shut.albedo_color = Color("2a1c1e")
+		var own: Material = e[3] if e.size() > 3 else null
+		if e.size() < 4:
+			e.append((e[0] as MeshInstance3D).material_override)
+			own = e[3]
+		(e[0] as MeshInstance3D).material_override = _shut if sy < 0.15 else own
 	var head := _parts.get("head") as MeshInstance3D
 	for c in _moods.size():
 		if _moods[c] >= 0 and c < rig._pose.size():
@@ -512,13 +555,18 @@ func _recolour() -> void:
 			if dye != "ink":
 				for j in cols.size():
 					var c := cols[j]
+					var best: Array = []
+					var near := 0.02  # the nearest palette colour (imported vertex colours come back a few thousandths off)
 					for e: Array in CLOTH:
 						var p: Color = e[0]
-						if absf(c.r - p.r) + absf(c.g - p.g) + absf(c.b - p.b) < 0.006:
-							var s: int = e[1]
-							var t := slot_col[s] * (p.get_luminance() / maxf(base[s].get_luminance(), 1e-4))
-							cols[j] = Color(minf(t.r, 1.0), minf(t.g, 1.0), minf(t.b, 1.0), c.a)
-							break
+						var dd := absf(c.r - p.r) + absf(c.g - p.g) + absf(c.b - p.b)
+						if dd < near:
+							near = dd
+							best = e
+					if not best.is_empty():
+						var s: int = best[1]
+						var t := slot_col[s] * ((best[0] as Color).get_luminance() / maxf(base[s].get_luminance(), 1e-4))
+						cols[j] = Color(minf(t.r, 1.0), minf(t.g, 1.0), minf(t.b, 1.0), c.a)
 			a[Mesh.ARRAY_COLOR] = cols
 			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 		mi.mesh = out

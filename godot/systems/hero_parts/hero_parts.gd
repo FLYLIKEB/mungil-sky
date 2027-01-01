@@ -39,10 +39,12 @@ var _sway := 0.0
 var outfit: RefCounted  # hero_outfit.gd
 var look: HeroLook
 var tpl: RefCounted  # hero_tpl.gd
+var dye: HeroDye  # night-ui: character.js setOutfit (the title's robe swatches)
 
 
 func _init(hero_rig: HeroRig, baked: BakedScene) -> void:
 	rig = hero_rig
+	dye = HeroDye.new(rig)  # before any parts: it sorts the baked cloth layers as the bake made them
 	cheekbone = CHEEKBONE
 	set_cheek(CHEEK)
 	var parts := _load(GLB)
@@ -177,6 +179,13 @@ func set_look(k: float) -> void:
 		look.set_on(0.0 if t else k)
 	if tpl and t:
 		tpl.call(&"set_on", 1.0)
+
+
+## night-ui: 문길 wears dye `id` (character.js setOutfit: ink, rust, moss, snow, plum, ash, river, ember).
+## The one place every outfit change goes through (title swatches, a loaded save). Today's base
+## (hero.look 0) is recoloured by HeroDye; hero.look 3 (hero_tpl.gd) has no dyes yet: hook it here.
+func dress(id: String) -> void:
+	dye.apply(id)
 
 
 ## New outfit on/off (tune.gd hero.outfit, >= 0.5 = on).
