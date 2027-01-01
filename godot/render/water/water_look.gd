@@ -13,8 +13,8 @@ const KEYS := {
 	"water.caustic": ["물빛 그물 (햇빛이 만든 흰 물빛 선의 세기, 0 = 없음)", 0.0, 2.0, 0.8],
 	"water.caustic.size": ["물빛 그물 크기 (그물 한 칸의 폭, m)", 0.2, 4.0, 0.6],
 	"water.caustic.speed": ["일렁임 속도 (그물이 움직이는 빠르기, 0 = 멈춤)", 0.0, 3.0, 1.0],
-	"water.teal": ["물 색 (청록, 맑기만큼 물빛이 이 색으로)", 0.0, 0.0, "2f7d72"],
-	"water.clear": ["맑기 (0 = 지금 물색, 1 = 맑은 청록에 바닥이 비침)", 0.0, 1.0, 0.75],
+	"water.teal": ["물 색 (청록, 맑기만큼 물빛이 이 색으로)", 0.0, 0.0, "26806e"],
+	"water.clear": ["맑기 (0 = 지금 물색, 1 = 맑은 청록에 바닥이 비침)", 0.0, 1.0, 0.85],
 }
 
 static var _globals := false
@@ -28,9 +28,9 @@ const SEA_CALL := "        float wl_s=clamp(max(shoal, 0.55 * smoothstep(0.2, 1.
 # Then after the sky and mirror (the stream's WaterReflect call comes in the line before t3_frag's);
 # a charged stream (lightning game) skips it so its sparks stay as bright as before.
 const STREAM_OVER_AT := "t3_frag = linearToOutputTexel( t3_frag );"
-const STREAM_OVER := "t3_frag.rgb=water_look_over(t3_frag.rgb, wl_c, normalize(t3_world-CAMERA_POSITION_WORLD).y, current > 0. ? 0. : 1.);  // a charged stream keeps its sparks\n"
+const STREAM_OVER := "t3_frag.rgb=water_look_over(t3_frag.rgb, wl_c, normalize(t3_world-CAMERA_POSITION_WORLD).y, current > 0. ? 0. : 1., 1. - smoothstep(8., 20., distance(t3_world, CAMERA_POSITION_WORLD)));  // a charged stream keeps its sparks\n"
 const SEA_OVER_AT := "        c+=glow*pow(lens,430.)"
-const SEA_OVER := "        c=water_look_over(c, wl_c*mix(vec3(1.),vec3(.97,.59,.65),warmth)*(1.-.78*night)*(1.-.23*occlusion), ray.y, wl_a);\n"
+const SEA_OVER := "        c=water_look_over(c, wl_c*mix(vec3(1.),vec3(.97,.59,.65),warmth)*(1.-.78*night)*(1.-.23*occlusion), ray.y, wl_a, 0.);\n"
 
 
 static func install(baked: BakedScene) -> void:
