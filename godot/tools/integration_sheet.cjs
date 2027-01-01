@@ -13,7 +13,7 @@ const ROOT = '/Users/jwp/Developer-Previews/mungil-godot';
 const OUT = ROOT + '/bundles/integration-sheets', LEAD = ROOT + '/live/tune-lead.json';
 const [build, secs] = [process.argv[2], +process.argv[3] || 480];
 if (!build) { console.error('usage: integration_sheet.cjs <build> [seconds]'); process.exit(2) }
-const GOTOS = (process.argv[5] || 'duel,duel.mujin,duel.rikyu,water,guest').split(',').filter(Boolean);
+const GOTOS = (process.argv[5] || 'vista,cast.elder,cast.merchant,cast.sanha,water,duel.mujin,duel,duel.rikyu,guest,cast.sixth').split(',').filter(Boolean);
 const MAX_A = +process.argv[4] || 18;  // story points kept from part A
 const dir = `${OUT}/shots/${build}`;
 fs.mkdirSync(dir, { recursive: true });
@@ -41,9 +41,9 @@ const slug = s => s.replace(/[\s/\\:·「」"'?!.,…]+/g, '_').slice(0, 24);
     await p.waitForTimeout(1000);
     const got = await p.evaluate(() => {
       const vis = id => { const e = document.getElementById(id); return e && e.offsetParent !== null ? e.innerText.trim() : '' };
-      return { talk: vis('talk').split('\n')[0], cap: vis('teaStoryLine').slice(0, 30) };
+      return { talk: vis('talk').split('\n')[0], cap: vis('teaStoryLine').slice(0, 30), fox: /여우|교감/.test(vis('use')) };
     });
-    for (const k of [got.talk && 'talk:' + got.talk, got.cap && 'cap:' + got.cap]) {
+    for (const k of [got.talk && 'talk:' + got.talk, got.cap && 'cap:' + got.cap, got.fox && 'fox:여우 교감']) {
       if (k && !seen.has(k)) { seen.add(k); await p.waitForTimeout(1200); await shot(p, k.replace(/^\w+:/, '')) }
     }
   }
@@ -65,6 +65,20 @@ const slug = s => s.replace(/[\s/\\:·「」"'?!.,…]+/g, '_').slice(0, 24);
     await shot(q, 'goto_' + g);
   }
   fs.writeFileSync(LEAD, '{}');
+  await q.close();
+  // Part C: 하루's arrival, from a seeded save just before it (HARU_SAVE, default /tmp/mg-s15/save-haru-map.json), tour on
+  const hs = process.env.HARU_SAVE || '/tmp/mg-s15/save-haru-map.json';
+  if (fs.existsSync(hs)) {
+    const h = await page();
+    await h.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); localStorage.setItem('mungil.tea.v2', s); sessionStorage.setItem('seeded', '1') } }, fs.readFileSync(hs, 'utf8'));
+    await h.goto('http://127.0.0.1:50901/', { waitUntil: 'commit', timeout: 120000 });
+    let on = false;
+    for (const s = Date.now(); !on && Date.now() - s < 150000;) { await h.waitForTimeout(1000); on = await h.evaluate(() => { const e = document.getElementById('introTour'); if (e && e.offsetParent !== null) { e.click(); return true } return false }) }
+    for (const t of [6, 12, 20]) { await h.waitForTimeout(on ? (t === 6 ? 6000 : t === 12 ? 6000 : 8000) : 0); if (on) await shot(h, '하루_등장_' + t + 's') }
+    await h.close();
+  }
+  // Part D: an extra shot dropped in by hand (ride demo frames): EXTRA=/path/a.png:label,/path/b.png:label
+  for (const e of (process.env.EXTRA || '').split(',').filter(Boolean)) { const [f, l] = e.split(':'); if (fs.existsSync(f)) fs.copyFileSync(f, `${dir}/${String(++n).padStart(2, '0')}-${slug(l)}.png`) }
   await b.close();
   fs.writeFileSync(`${dir}/errors.txt`, errs.join('\n'));
   // Sheet
