@@ -341,7 +341,7 @@ static func enemy_turn(p: Object, j: Dictionary, dt: float, dodge: float, spawn_
 			f.wind = 1.45 if style == "slam" else float(animal.wind)
 			f.charge = 1.9 if style == "rush" else 0.0
 			f.cycle = float(cycle + 1)
-	elif d > 1.65:
+	elif d > 1.65 + CombatSpace.head:  # the longer predator body (combat_space.gd head) must still reach its attack distance
 		f.x = float(f.x) + ((p.x - float(f.x)) / d) * dt * 2.4
 		f.z = float(f.z) + ((p.z - float(f.z)) / d) * dt * 2.4
 	else:
