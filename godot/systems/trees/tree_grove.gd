@@ -428,7 +428,7 @@ func _build_next() -> void:
 	var detail: float = KEYS["trees.detail"][3]
 	var cell := Node3D.new()
 	cell.name = "cell %d %d,%d" % [gi, key.x, key.y]
-	add_child(cell)
+	(job[3] as Node if job.size() > 3 else self).add_child(cell)  # systems/biomes: its trees under their own node
 	var dm := _node(_mesh(bd), 1)
 	dm.visibility_range_end = _detail_range if _detail_range > 0.0 else detail
 	var lm_mesh := _mesh(bl)
@@ -445,6 +445,26 @@ func _build_next() -> void:
 	_lod.append(lm)
 	_cells.append(cell)
 	stats.cells += 1
+
+
+## systems/biomes: more trees (no old tree under them, start = end = 0), built like the others
+## into their own node so the kinds can show and hide them. Returns that node.
+func add_trees(list: Array) -> Node3D:
+	var root := Node3D.new()
+	root.name = "biome trees"
+	add_child(root)
+	var cells := {}
+	for t: Dictionary in list:
+		if _model(str(t.kind), str(t.age), 0).is_empty():
+			continue
+		var key := Vector2i(floori(float(t.x) / CELL), floori(float(t.z) / CELL))
+		if not cells.has(key):
+			cells[key] = []
+		(cells[key] as Array).append(t)
+	for key: Vector2i in cells:
+		_todo.append([0, key, cells[key], root])
+	set_process(true)
+	return root
 
 
 ## world.js pine()+oldPine(): each harvestable pine keeps its node (hinge at the saw

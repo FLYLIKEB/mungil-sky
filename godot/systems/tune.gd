@@ -106,6 +106,10 @@ func _init(g: Node) -> void:
 	for k: String in TreeGrove.KEYS:  # systems/trees: the Blender trees (trees.new 0 = the original trees)
 		var d: Array = TreeGrove.KEYS[k]
 		_key(k, d[0], d[1], d[2], d[3])
+	var bk := Biomes.keys()  # systems/biomes: terrain kinds (biome.on 0 = the current picture)
+	for k: String in bk:
+		var d: Array = bk[k]
+		_key(k, d[0], d[1], d[2], d[3])
 	_key("camera.distance", "카메라 거리 (배수)", 0.2, 4, 1.0)
 	_key("camera.height", "카메라 높이 더하기 (m)", -3, 6, 0.0)
 	_key("camera.fov", "시야각 (도, 0 = 원래)", 0, 120, 0.0)
@@ -233,7 +237,7 @@ func apply(data: Dictionary) -> void:
 		_day.refresh()  # next frame: the hour's light, then _overlay
 	if groups.has("grade"):
 		(game.view as ThreeView).set_finish(&"grade", Vector3(_num("grade.saturation"), _num("grade.contrast"), _num("grade.brightness")))
-	if groups.has("grass") or groups.has("wind"):
+	if groups.has("grass") or groups.has("wind") or changed.has("biome.on"):
 		var gc := _color("grass.color")
 		game.baked.set_uniform(&"tune_grass", Vector3(_num("grass.height"), _num("grass.sway"), 1.0))
 		game.baked.set_uniform(&"tune_grass_tint", Vector3(gc.r, gc.g, gc.b))
@@ -244,9 +248,15 @@ func apply(data: Dictionary) -> void:
 		game.baked.set_uniform(&"grass_pastel", _num("grass.pastel"))
 		game.baked.set_uniform(&"grass_tip", _num("grass.tip"))
 		if game.grass:
-			(game.grass as GrassField).configure(_num("grass.density"), _num("grass.distance"))
+			(game.grass as GrassField).configure(maxf(_num("grass.density"), 1.0 if _num("biome.on") >= 0.5 else 0.0), _num("grass.distance"))  # the kinds need the new grass
 	if groups.has("trees") and game.get("trees"):
 		(game.trees as TreeGrove).configure(_num("trees.new") >= 0.5, _num("trees.sway"), _num("trees.flutter"), _num("trees.leaf"), _num("trees.cut"), _num("trees.detail"), _num("trees.cherry"))
+	if groups.has("biome") and game.get("biomes"):
+		var bv := {}
+		for k: String in want:
+			if k.begins_with("biome."):
+				bv[k] = want[k]
+		(game.biomes as Biomes).configure(bv)
 	if groups.has("leaf"):
 		game.baked.set_uniform(&"tune_leaf", _num("leaf.sway"))
 	if groups.has("toon") or groups.has("outline"):
@@ -341,14 +351,19 @@ func _overlay() -> void:
 	var rs := RenderingServer
 	var d := _day
 	(game.view as ThreeView).set_finish(&"moon", _num("night.dark") * clampf(d.night, 0.0, 1.0))  # finish.gdshader: moonlit land, warm lights kept
-	rs.global_shader_parameter_set(&"three_sun_color", _day_of("sun.color", d.sun_color) * d.sun_intensity * _num("sun.energy"))
+	var sun := _day_of("sun.color", d.sun_color) * d.sun_intensity * _num("sun.energy")
+	rs.global_shader_parameter_set(&"three_sun_color", sun)
 	var e := d.hemi_intensity * _num("ambient.energy")
 	rs.global_shader_parameter_set(&"three_hemi_sky", _day_of("ambient.sky", d.hemi_sky) * e)
 	rs.global_shader_parameter_set(&"three_hemi_ground", _day_of("ambient.ground", d.hemi_ground) * e)
+	var f := Color(d.fog_color.x, d.fog_color.y, d.fog_color.z).linear_to_srgb()
+	var fog := _day_of("fog.color", _v(f))
 	if _moved("fog.color"):
-		var f := Color(d.fog_color.x, d.fog_color.y, d.fog_color.z).linear_to_srgb()
-		rs.global_shader_parameter_set(&"three_fog_color", _day_of("fog.color", _v(f)))
-	rs.global_shader_parameter_set(&"three_fog_range", Vector2(_day_num("fog.near", d.fog_near), _day_num("fog.far", d.fog_far)))
+		rs.global_shader_parameter_set(&"three_fog_color", fog)
+	var fog_range := Vector2(_day_num("fog.near", d.fog_near), _day_num("fog.far", d.fog_far))
+	rs.global_shader_parameter_set(&"three_fog_range", fog_range)
+	if game.get("biomes"):  # systems/biomes: the kind at the camera tints this fog and sun
+		(game.biomes as Biomes).lit(sun, fog, fog_range)
 	for u: String in ["horizon", "zenith", "glow"]:
 		if _moved("sky." + u):
 			game.baked.set_uniform(StringName(u), _day_of("sky." + u, d.get(u) as Vector3))
