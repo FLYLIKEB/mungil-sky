@@ -56,6 +56,12 @@ static func attach(b: BakedScene) -> Cast:
 			Transform3D(Basis(Vector3.UP, float(p.angle)), Vector3(float(p.x), float(p.y), float(p.z)))
 		var at := xf.origin
 		var angle := xf.basis.get_euler().y
+		var later: Variant = null  # where the person goes after the first meeting (the script's other spot)
+		if p.has("later"):
+			var lp: Dictionary = (p.later as Dictionary).duplicate()
+			lp.site = p.get("site", false)
+			later = Anhaesan._place(Anhaesan.site(), lp) if bool(lp.site) else \
+				Transform3D(Basis(Vector3.UP, float(lp.angle)), Vector3(float(lp.x), float(lp.y), float(lp.z)))
 		body.position = at
 		body.rotation.y = angle
 		body.scale = Vector3.ONE * float(p.get("scale", 1.0))
@@ -64,7 +70,7 @@ static func attach(b: BakedScene) -> Cast:
 		c.people.append({"id": str(p.id), "name": str(p.name), "node": body, "angle": angle, "talk": p.get("talk", []), "lines": str(p.get("lines", p.id)),
 			"still": str(p.get("model", "")) == "",
 			"phase": float(people_hash(str(p.id))), "at": at, "seated": bool(p.get("seated", false)),
-			"scale": float(p.get("scale", 1.0)), "radius": float(p.get("radius", 0.42)), "portrait": bool(p.get("portrait", true)),
+			"scale": float(p.get("scale", 1.0)), "radius": float(p.get("radius", 0.42)), "portrait": bool(p.get("portrait", true)), "later": later,
 			"face": float(p.get("face", 1.05 if bool(p.get("seated", false)) else 1.55))})  # eye height (m): the talk portrait
 	print("Cast ", c.people.size(), " people")
 	return c
@@ -203,6 +209,9 @@ func update(dt: float, p: Variant) -> void:
 		var dx := float(p.x) - at.x
 		var dz := float(p.z) - at.z
 		var d := Vector2(dx, dz).length()
+		if q.later != null and int(progress.get(q.id, 0)) >= 1 and (d > 8.0 or absf(float(p.y) - at.y) > 2.5):
+			move(q, q.later)  # out of sight after the first meeting: to the script's later spot
+			continue
 		var want: float = q.angle
 		if d < 3.2 and turn > 0.0 and absf(float(p.y) - at.y) < 2.5:
 			var to := atan2(dx, dz)
@@ -214,6 +223,16 @@ func update(dt: float, p: Variant) -> void:
 		if d < r + 0.23 and d > 0.001 and absf(float(p.y) - at.y) < 1.8:
 			p.x = at.x + dx / d * (r + 0.23)
 			p.z = at.z + dz / d * (r + 0.23)
+
+
+## Put person q at xf (a Transform3D in the world); clears any pending later spot.
+func move(q: Dictionary, xf: Transform3D) -> void:
+	var body: Node3D = q.node
+	q.at = xf.origin
+	q.angle = xf.basis.get_euler().y
+	q.later = null
+	body.position = q.at
+	body.rotation.y = q.angle
 
 
 func tune(get_num: Callable) -> void:

@@ -1,13 +1,14 @@
 extends Node
-## gd-cast: walk 문길 from 솔재 up the 안개산 spur, over the 다원's bridge, through the yard, up the
-## east stair tower to the 2nd floor and into 무진's room, back out and up to 소월's room on the 3rd floor
-## and over the lookout bridge to the lookout, with the touch stick only (as a player).
+## gd-cast: walk 문길 from 솔재 up the 안개산 spur, over the 다원's bridge, through the yard to 연이's
+## table on the 1F 마루, up the east stair tower to the 2nd floor and into 무진's, 산하's and 다온's
+## rooms, up to 소월's and 묵연's rooms on the 3rd floor and over the lookout bridge to the lookout,
+## with the touch stick only (as a player). At each room stop E must reach that room's person.
 ##   godot_quiet.sh --path . --resolution 390x844 res://tools/cast_walk.tscn -- --tune=<tune.json> [--out=<dir>]
 ## Prints one line per waypoint (reached or not, seconds, height over the 다원's ground) and
 ## "CAST WALK ok" or "CAST WALK FAIL"; with --out, a game-camera frame at the named stops.
 
 const LIMIT := 40.0  # seconds per leg before it counts as stuck
-# [name, where, shot]: where = Vector2(u, v) on the spur, or Vector3(x, y, z) in the 다원 frame (y = the floor expected)
+# [name, where, shot(, the person E must reach there)]: where = Vector2(u, v) on the spur, or Vector3(x, y, z) in the 다원 frame (y = the floor expected)
 var legs := [
 	["spur root", Vector2(32.0, 0.0), false],
 	["spur", Vector2(50.0, 0.0), false],
@@ -17,6 +18,9 @@ var legs := [
 	["yard", Vector3(0.0, 0.0, 10.0), false],
 	["front steps", Vector3(0.0, 0.6, 6.5), false],
 	["1F gallery", Vector3(0.0, 0.6, 5.0), false],
+	["maru east", Vector3(3.8, 0.6, 2.0), false],
+	["yeoni's table", Vector3(3.6, 0.6, -0.6), true, "yeoni"],  # 1F 마루, east of the tea table (찻상 x 0.9~3.1, z -0.45~0.45)
+	["maru front", Vector3(4.5, 0.6, 4.0), false],
 	["east porch", Vector3(7.5, 0.6, 5.5), false],
 	["porch east end", Vector3(11.1, 0.6, 5.5), false],
 	["tower 1F landing", Vector3(11.15, 0.6, 3.0), false],
@@ -28,10 +32,15 @@ var legs := [
 	["gallery bridge", Vector3(7.6, 4.0, 4.0), false],
 	["2F gallery", Vector3(4.0, 4.0, 3.8), true],
 	["mujin's door", Vector3(0.8, 4.0, 3.0), false],
-	["mujin's room", Vector3(0.9, 4.0, -0.4), true],
+	["mujin's room", Vector3(0.6, 4.0, -0.7), true, "mujin"],
 	# back out to the tower, up to the 3rd floor (소월's room), then up to the lookout (LAYOUT 넷째 판)
 	["mujin's door out", Vector3(0.8, 4.0, 3.2), false],
+	["2F gallery west", Vector3(-2.0, 4.0, 3.5), false],
+	["sanha's room", Vector3(-3.6, 4.0, -2.0), true, "sanha"],  # the first meeting (cast.json inn: true)
+	["sanha's door out", Vector3(-3.2, 4.0, 3.2), false],
 	["2F gallery east", Vector3(5.5, 4.0, 4.1), false],
+	["daon's room", Vector3(3.6, 4.0, -2.0), true, "daon"],
+	["daon's door out", Vector3(4.2, 4.0, 3.2), false],
 	["2F bridge back", Vector3(7.6, 4.0, 4.0), false],
 	["landing 2 east", Vector3(10.0, 4.0, 3.0), false],
 	["stair 3 foot", Vector3(11.15, 4.0, 1.3), false],
@@ -42,7 +51,12 @@ var legs := [
 	["landing 3", Vector3(9.25, 7.4, 3.0), false],
 	["3F bridge", Vector3(7.1, 7.4, 2.8), true],  # between its rails (z 2.0, 4.0) and the gallery's (z 3.6)
 	["3F gallery", Vector3(3.0, 7.4, 2.8), true],
-	["sowol's room", Vector3(0.0, 7.4, 0.3), true],
+	["sowol's door", Vector3(0.6, 7.4, 2.4), false],
+	["sowol's room", Vector3(0.2, 7.4, -0.8), true, "sowol"],
+	["sowol's door out", Vector3(0.6, 7.4, 2.4), false],
+	["mukyeon's door", Vector3(-3.2, 7.4, 2.6), false],
+	["mukyeon's room", Vector3(-3.2, 7.4, -1.2), true, "mukyeon"],
+	["mukyeon's door out", Vector3(-3.2, 7.4, 2.6), false],
 	["3F gallery back", Vector3(3.0, 7.4, 2.8), false],
 	["3F bridge back", Vector3(7.1, 7.4, 2.8), false],
 	["landing 3 east", Vector3(10.0, 7.4, 3.0), false],
@@ -84,9 +98,10 @@ func _ready() -> void:
 			floor_y = (where as Vector3).y
 		var t0 := Time.get_ticks_msec()
 		var ok := false
+		var near := 0.12 if leg.size() > 3 else 0.35  # a talk stop: all the way in (the reach is 1.9 m)
 		while (Time.get_ticks_msec() - t0) / 1000.0 < LIMIT:
 			var d := goal - Vector2(p.x, p.z)
-			if d.length() < 0.35:
+			if d.length() < near:
 				ok = true
 				break
 			var f := Vector2(-sin(p.yaw), -cos(p.yaw))  # where the camera looks (Player.place_camera: eye at +sin/cos yaw)
@@ -97,11 +112,13 @@ func _ready() -> void:
 		GameInput.touch_move = Vector2.ZERO
 		var rel := p.y - site.origin.y
 		var level_ok := is_nan(floor_y) or absf(rel - floor_y) < 0.3
-		ok = ok and level_ok
+		var who := str(leg[3]) if leg.size() > 3 else ""
+		var talk_ok := who == "" or (game.cast != null and (game.cast as Cast).near(p) == who)  # E reaches the room's person
+		ok = ok and level_ok and talk_ok
 		if not ok:
 			fails += 1
 			print("WALK stuck at ", site.affine_inverse() * Vector3(p.x, p.y, p.z), " (the 다원 frame)")
-		print("WALK %-18s %s %5.1fs  y over the 다원 ground %6.2f%s" % [leg[0], "ok  " if ok else "FAIL", (Time.get_ticks_msec() - t0) / 1000.0, rel, "" if is_nan(floor_y) else " (floor %.2f)" % floor_y])
+		print("WALK %-18s %s %5.1fs  y over the 다원 ground %6.2f%s" % [leg[0], "ok  " if ok else "FAIL", (Time.get_ticks_msec() - t0) / 1000.0, rel, ("" if is_nan(floor_y) else " (floor %.2f)" % floor_y) + ("" if who == "" else " talk %s %s" % [who, "ok" if talk_ok else "OUT OF REACH"])])
 		if bool(leg[2]) and out != "":
 			for i in 40:
 				await RenderingServer.frame_post_draw
