@@ -60,6 +60,11 @@ var turn: CombatTurn  # systems/combat_turn.gd: the turn fight draft (tune comba
 var pressed: Array[String] = []
 var _clock: Array = []
 var _clock_raw := false  # --clock steps still need main.js's hit-stop
+var _catching := false  # autoplay-story: inside a catch-up step (main.js catchUp)
+var _ahead := 0.0  # seconds since the last frame the hidden-tab timer already covered
+var _frame_us := 0  # Time.get_ticks_usec() at the last frame
+var _fixed_fps := OS.get_cmdline_args().has("--fixed-fps")  # probe runs step a fixed clock: no catch-up
+var _wake: JavaScriptObject  # web: the hidden-tab timer's callback
 # B5 animals (systems/wildlife.gd, fox_space.gd, petting.gd, fish.gd).
 var j: Dictionary = {"foes": []}  # journey state; SaveStore's j once B7 loads it
 var space: FoxSpace
@@ -89,6 +94,9 @@ var _actor := Wildlife.Actor.new()  # --replay=<animals.cjs trace>: the original
 
 func _ready() -> void:
 	CombatTurn.on = Probe.value("turn") == "1"  # desktop; the web build follows tune combat.turn
+	if OS.has_feature("web"):
+		_wake = JavaScriptBridge.create_callback(_on_wake)
+		JavaScriptBridge.get_interface("window").setInterval(_wake, 250)
 	add_child(view)
 	view.pixel_ratio = minf(get_tree().root.content_scale_factor, Look.PIXEL_RATIO_CAP) if not Probe.active else float(Probe.value("ratio", "1"))
 	baked = BakedScene.open(Probe.value("bake", "res://baked/soljae.scn"))
@@ -800,7 +808,36 @@ func _jump() -> void:
 		takeoff = elapsed
 
 
+## autoplay-story: main.js catchUp(). A hidden tab gets no frames and a paused app none at all, so the
+## first frame back (or the web timer below) runs the tour's missed time in 65 ms steps, the last 5 s at
+## most, and only the last one is drawn. Returns the rest (under 80 ms) for the frame itself.
+func _catch_up(gap: float) -> float:
+	_catching = true
+	gap = minf(gap, 5.0)
+	while tour.running and gap > 0.08:
+		_process(0.065)
+		gap -= 0.065
+	_catching = false
+	return minf(gap, 0.1)
+
+
+## web: main.js setInterval(…, 250) — while the tab is hidden the tour keeps going from the timer.
+func _on_wake(_args: Array) -> void:
+	var since := (Time.get_ticks_usec() - _frame_us) / 1e6
+	if _catching or not tour.running or not _clock.is_empty() or _fixed_fps or since - _ahead <= 0.23:
+		return
+	_catch_up(since - _ahead)
+	_ahead = since
+
+
 func _process(dt: float) -> void:
+	if not _catching:  # Godot hands at most ~0.13 s per frame, so the gap is read from the clock
+		var now := Time.get_ticks_usec()
+		var gap := (now - _frame_us) / 1e6 - _ahead if _frame_us > 0 else 0.0
+		_frame_us = now
+		_ahead = 0.0
+		if gap > 0.18 and tour.running and _clock.is_empty() and not _fixed_fps:
+			dt = _catch_up(gap)
 	# --clock: the original's own frame steps (its ms clock rounds dt differently).
 	if not _clock.is_empty():
 		dt = _clock.pop_front()

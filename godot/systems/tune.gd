@@ -158,7 +158,7 @@ func _init(g: Node) -> void:
 	_key("time.warmth", "노을 따뜻함 0~1 (-1 = 원래)", -1, 1, -1.0)
 	_key("combat.turn", "턴제 전투 (켜기: 1 = 턴제 시안, 0 = 지금 실시간 전투)", 0, 1, 0.0)
 	_key("look.new", "새 모습 켜기 (0 = 원본, 1 = 새 모습)", 0, 1, 0.0)
-	_key("goto", "문길 위치: 섬 이름 또는 섬.fire|spring|den|resident, 또는 @x,y,z[,yaw[,섬 번호]] (좌표, 섬 기본 0 솔재)", 0, 0, "")
+	_key("goto", "문길 위치: 섬 이름 또는 섬.fire|spring|den|resident, 또는 @x,y,z[,yaw[,섬 번호]] (좌표, 섬 기본 0 솔재), guest·guest.menu (다실 손님 시험)", 0, 0, "")
 	for n in baked.rig_nodes:
 		if n.name == "문길 꼬리":
 			_tail = n
@@ -485,6 +485,18 @@ func _spot() -> void:
 
 
 func _goto(place: String) -> void:
+	if place in ["guest", "guest.menu"] and game.get("guests"):  # dev: a finished hall with 연이 waiting (issue 1 captures)
+		var j: Dictionary = game.journey
+		j.merge({"build": 3, "style": "open", "finished": true, "introduced": true, "sharedTea": true, "promise": 3,
+			"leaves": 12, "water": 12, "cups": 4, "phase": "", "hp": 6.0}, true)
+		j.guests = {"day": TearoomGuests.day(j), "queue": [{"id": "yeoni", "mood": "tired"}], "log": []}
+		var gs: TearoomGuests = game.guests
+		gs._leave()
+		gs._gap = 0.0
+		_goto("@0.9,32,-141,%f,3" % 0.15)
+		if place == "guest.menu":
+			get_tree().create_timer(2.0).timeout.connect(func() -> void: gs.open(false, j))
+		return
 	if place.begins_with("@"):  # a point: x,y,z[,yaw[,island]] (island 0 = 솔재 and the 안개산 ridge)
 		var v := place.substr(1).split_floats(",")
 		var q: Player = game.player
