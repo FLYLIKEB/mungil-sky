@@ -1,0 +1,71 @@
+{
+  "_note": "design/sea.md §3 sea errands in quests.js encounters form. Every line is a DRAFT (draft: true) until the owner confirms it. items: [id, island, bearing deg (x = cos, z = sin), metres off the cliff]; the floor height comes from beaches.js beachFloor. giver: island whose villager gives the errand; opens: the original questDone index that unlocks it.",
+  "notebook": "찻길 수첩",
+  "quests": {
+    "cargo": {
+      "draft": true,
+      "giver": 0,
+      "opens": 0,
+      "sea": 0,
+      "name": "떠돌이 차 상인",
+      "title": "가라앉은 찻짐",
+      "place": "솔재",
+      "first": [
+        "다리가 끊긴 날, 짐 셋이 물로 갔어. 찻잎은 다 상했겠지만 씨는 기름종이에 싸 두었거든.",
+        "바가지를 띄워 두지. 하나씩 건져서 거기 담게."
+      ],
+      "hint": "솔재 남쪽 물 · 잠수해 찻짐 줍기",
+      "hint_ready": "부표가 찼다 · 벽을 올라 상인에게",
+      "end": "씨가 멀쩡하군. 이 짐을 진 사람 이름은 장부에 있어. 씨를 심는 사람 이름은 자네가 적게.",
+      "reward": "「바다 건너 온 수선」 씨 2개 · 젖은 장부 한 장",
+      "memory": "상인은 끊긴 다리 쪽을 한 번도 보지 않았다. 나도 보지 않았다.",
+      "model": "sea_cargo",
+      "need": 3,
+      "items": [["cargo-a", 0, 128, 5.3], ["cargo-b", 0, 132, 5.0], ["cargo-c", 0, 140, 3.5]]
+    },
+    "shards": {
+      "draft": true,
+      "giver": 1,
+      "opens": 1,
+      "sea": 1,
+      "name": "후루타 오리베",
+      "title": "물속의 조각",
+      "place": "이슬터",
+      "first": [
+        "그 밤에 사발 하나가 물로 갔네. 찾는 만큼만 이어 붙이지. 모자란 자리는 금으로 메우면 되니까.",
+        "나루 아래 다시마 사이를 보게. 셋이면 충분하네."
+      ],
+      "hint": "이슬터 나루 아래 · 조각 셋 이상",
+      "hint_ready": "매듭이 금빛이 됐다 · 벽을 올라 오리베에게",
+      "end": "셋이면 충분하네. 빈 자리가 있어야 금이 들어갈 데가 있지.",
+      "reward": "금 이음 · 솔바람뜰 도공에게 맡기기",
+      "memory": "오리베는 이음매가 가장 굵은 쪽을 내 쪽으로 돌려 놓았다.",
+      "model": "sea_shard",
+      "need": 3,
+      "keep": true,
+      "gild": true,
+      "items": [["shard-a", 1, 110, 6.2], ["shard-b", 1, 116, 2.9], ["shard-c", 1, 132, 4.7], ["shard-d", 1, 142, 4.7], ["shard-e", 1, 148, 2.6]]
+    },
+    "shells": {
+      "draft": true,
+      "giver": 2,
+      "opens": 2,
+      "sea": 5,
+      "name": "산악 도공",
+      "title": "흰 조개",
+      "place": "솔바람뜰",
+      "first": [
+        "덜어내는 쪽도 한 번은 해 봐야지. 흰 흙에 맑은 유약이면 흠이 숨을 데가 없어.",
+        "돌샘 앞바다 모래에 흰 조개가 있네. 잠수하지 않아도 손이 닿아."
+      ],
+      "hint": "돌샘 앞바다 얕은 모래 · 흰 조개 여섯",
+      "hint_ready": "부표가 찼다 · 솔바람뜰 도공에게",
+      "end": "숨을 데가 없으면 흠이 더 잘 보이지. 그것도 한 가르침이야.",
+      "reward": "맑은 유약 · 조개를 구워 석회로",
+      "memory": "도공은 조개를 구운 재를 손바닥에 펴 보이고는, 반은 덜어 바람에 날렸다.",
+      "model": "sea_shell",
+      "need": 6,
+      "items": [["shell-a", 5, 118, 3.0], ["shell-b", 5, 124, 3.4], ["shell-c", 5, 130, 3.4], ["shell-d", 5, 136, 3.8], ["shell-e", 5, 142, 4.0], ["shell-f", 5, 146, 3.2]]
+    }
+  }
+}

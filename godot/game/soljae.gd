@@ -31,7 +31,11 @@ var mode := "intro"  # main.js mode: intro | play
 var spin := 0.0       # main.js spin (intro turntable)
 var saved: Dictionary = {}  # SaveStore.read(): {raw, data} or {} when damaged
 var _replace_at := 0.0
-var sea: SeaItems  # design/sea.md S1; placeholder props, only with --sea=1 until the new props exist
+var sea := SeaQuests.new()  # design/sea.md S1·S3: sea errands, their things and floats (j.sea)
+var fish_ring := FishRing.new()  # design/sea.md S2
+var _talk: Array = []  # main.js lines: [[speaker, line], ...] while mode is 'talk'
+var _line := 0
+var _notice := 0.0  # main.js noticeUntil (#toast)
 var tour: Tour
 var narrative := Narrative.new()
 var _more := false  # morePanel open
@@ -61,9 +65,9 @@ func _ready() -> void:
 	baked = BakedScene.open(Probe.value("bake", "res://baked/soljae.scn"))
 	view.viewport.add_child(baked)
 	view.viewport.add_child(cam)
-	if Probe.value("sea", "0") == "1":
-		sea = SeaItems.new()
-		view.viewport.add_child(sea)
+	view.viewport.add_child(sea)
+	sea.cue.connect(Audio.cue)
+	sea.announced.connect(_announce)
 	baked.apply_view(cam)
 	cam.current = true
 	var f: Variant = baked.manifest.get("finish")
@@ -185,6 +189,14 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("tour") and not e.is_echo() and (tour.running or mode == "play"):
 		_toggle_tour(not tour.running)
 		return
+	if not _talk.is_empty():  # main.js mode 'talk': E next line, Escape leaves
+		if e.is_action_pressed("interact") and not e.is_echo():
+			_next_line()
+		elif e.is_action_pressed("cancel"):
+			_bye()
+		return
+	if e.is_action_pressed("interact") and not e.is_echo() and mode == "play":
+		_interact()
 	if e.is_action_pressed("jump") and not e.is_echo():
 		_jump()
 	for id: String in ["heavy", "cut", "roll"]:  # main.js KeyL / KeyJ / KeyK → $(id).click()
@@ -224,7 +236,19 @@ func _on_pressed(id: String) -> void:
 			if mode == "play":
 				_toggle_tour(not tour.running if id == "tour" else false)
 		"jump":
-			_jump()
+			if _talk.is_empty():
+				_jump()
+		"use":
+			_interact()
+		"nextLine":
+			_next_line()
+		"bye":
+			_bye()
+		"bond", "bondPlay":  # main.js: bond.act(p, j[, true])
+			if mode == "play" and _talk.is_empty():
+				petting.act(player, _jj(), id == "bondPlay")
+		"bondExit":
+			petting.stop_bond(true)
 		"cut", "heavy", "roll":  # #act buttons (390x844 touch HUD)
 			if combat and mode == "play":
 				combat.press(id)
@@ -287,6 +311,7 @@ func _enter_play() -> void:
 func _set_journey(j: Dictionary) -> void:
 	journey = j
 	obstacles.restore_trees(journey.get("felled", []))
+	sea.bind(journey)
 	if journey.get("foes") is Array:
 		Journey.restore_animals(journey)  # main.js load()
 	CombatSpace.scenery = player.solids
@@ -324,6 +349,74 @@ func _press(id: String) -> void:
 		_jump()
 	if combat and id in ["cut", "heavy", "roll"]:
 		combat.press(id)
+
+
+## main.js interact(): talk to the villager when a sea errand is theirs (design/sea.md §3).
+## ponytail: only the sea errands talk here; B7 ports interact()/questTalk for the rest.
+func _interact() -> void:
+	if not _talk.is_empty() or tour.running:
+		return
+	var lines := sea.talk(sea.near(player), player)
+	if lines.is_empty():
+		return
+	_talk = lines
+	_line = 0
+	_clear_keys()
+	Hud.put("talk", "hidden", false)
+	Hud.put("hud", "hidden", true)
+	_next_line()
+
+
+## main.js nextLine()
+func _next_line() -> void:
+	if _talk.is_empty():
+		return
+	if _line >= _talk.size():
+		return _bye()
+	var entry: Array = _talk[_line]
+	_line += 1
+	Hud.put("speaker", "text", str(entry[0]))
+	Hud.put("line", "text", str(entry[1]))
+	Hud.label("nextLine", "마치기" if _line == _talk.size() else "다음", " · E")
+	Audio.cue("book")
+
+
+## main.js $('bye').onclick (the save itself is the lead's save path)
+func _bye() -> void:
+	_talk = []
+	Hud.put("talk", "hidden", true)
+	Hud.put("hud", "hidden", false)
+
+
+func _clear_keys() -> void:  # main.js keys.clear()
+	for a: String in GameInput.KEYS:
+		Input.action_release(a)
+	Hud.move_stick(Vector2.ZERO, false)
+
+
+func _announce(text: String) -> void:  # main.js announce(): one noticeUntil, shared with combat's toasts
+	Hud.put("toast", "text", text)
+	if combat:
+		combat.notice_until = t + 2.0
+	else:
+		_notice = 2.0
+
+
+## The parts of main.js's HUD pass the sea and the fish need: #use near a
+## giver (이야기), #bond while bond.js has a target, the toast timeout.
+func _sea_hud() -> void:
+	var giver := sea.near(player) != "" and _talk.is_empty()
+	Hud.put("use", "hidden", not giver)
+	if giver:
+		Hud.put("use", "html", '<span class="actionLabel" data-full="E  이야기"><span><span>E  </span>이야기</span></span>')  # actionLabel(use, '', 'E  ', '이야기')
+	Hud.put("bond", "hidden", petting.label == "")
+	if petting.label != "":
+		Hud.put("bond", "text", petting.label)
+	Hud.put("bondPlay", "hidden", petting.trust < 2 or petting.target_name() == "")
+	if _notice > 0.0:
+		_notice -= get_process_delta_time()
+		if _notice <= 0.0:
+			Hud.put("toast", "text", "")
 
 
 func _jump() -> void:
@@ -367,7 +460,7 @@ func _process(dt: float) -> void:
 			# main.js: actionLabel($('tour'), 'Ⅱ ' + tour.label + ' · ', 'P ', '멈춤')
 			var full := "Ⅱ " + tour.label + " · P 멈춤"
 			Hud.put("tour", "html", '<span class="actionLabel" data-full="%s"><span>Ⅱ %s · <span>P </span>멈춤</span></span>' % [full, tour.label])
-		player.update(dt, Vector2.ZERO if travel != null else GameInput.move_vector(), travel)  # main.js: travel?.x ?? stick
+		player.update(dt, Vector2.ZERO if travel != null or not _talk.is_empty() else GameInput.move_vector(), travel)  # main.js: travel?.x ?? stick
 		if combat:
 			combat.status()
 			if t > combat.notice_until and combat.notice_until > -INF:  # main.js: t > noticeUntil
@@ -386,8 +479,8 @@ func _process(dt: float) -> void:
 		if combat:
 			combat.camera(cam, dt, t, active)
 			combat.dress(t)
-		if sea:
-			sea.update(player, dt)  # reads the swimmer only
+		sea.update(player, dt)  # reads the swimmer only
+		_sea_hud()
 		if not journey.is_empty():
 			narrative.update(dt, player, journey, mode, tour.running)
 		Audio.update(t, dt, _sound_state())
@@ -396,6 +489,8 @@ func _process(dt: float) -> void:
 	tail.update(t, dt, player)
 	if mode == "play":
 		_update_animals(dt)
+		if not journey.is_empty() and fish_ring.update(player, dt, fish, SeaQuests.ensure(journey)):
+			Audio.cue("ripple")
 	else:
 		_keys()
 	_meadow(dt)

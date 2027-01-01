@@ -33,6 +33,8 @@ func show_screen(name: String) -> void:
 
 
 func put(id: String, prop: String, value: Variant) -> void:
+	if prop == "text" and value is String:
+		value = StoryLive.swap(value)  # story.html live text (dev)
 	var key := id + "|" + prop
 	if state.has(key) and state[key] == value:
 		return

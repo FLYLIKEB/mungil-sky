@@ -108,7 +108,9 @@ func _init(g: Node) -> void:
 		JavaScriptBridge.eval(POLL, true)
 		JavaScriptBridge.eval("mgTune.keys=%s" % JSON.stringify(_keys), true)  # studio: {key: [desc, min, max, default]} of this build
 	else:
-		_path = Probe.value("tune")
+		for a in OS.get_cmdline_user_args():  # --tune=<path> (no Probe: --script checks load Tune via Flight)
+			if a.begins_with("--tune="):
+				_path = a.trim_prefix("--tune=")
 
 
 func _key(k: String, desc: String, lo: float, hi: float, def: Variant) -> void:

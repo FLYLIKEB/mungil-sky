@@ -110,7 +110,7 @@ func _refresh() -> void:
 	var b: Array = BEATS[q.step]
 	Hud.put("ruinsHealth", "text", "반요 문길　" + ("부상  2 / 6" if q.step < 2 else "회복  6 / 6"))
 	Hud.put("ruinsTitle", "text", "서막　·　" + str(b[1]))
-	_shown = str(b[2])
+	_shown = StoryLive.swap(str(b[2]))
 	Hud.put("ruinsLine", "text", _shown)
 	var wide := get_viewport().get_visible_rect().size.x / get_tree().root.content_scale_factor > 600.0
 	if flight > 0.0:
@@ -121,7 +121,7 @@ func _refresh() -> void:
 		Hud.label("ruinsUse", str(b[3]), ("　" + ("Space" if q.step == 4 else "E")) if wide else "")
 	if sip > 0.0:
 		Hud.put("ruinsHealth", "text", "반요 문길　" + ("부상  2 / 6" if sip < 1.15 else "회복 중  4 / 6"))
-		_shown = SIP_LINES[0 if sip < 1.55 else 1]
+		_shown = StoryLive.swap(SIP_LINES[0 if sip < 1.55 else 1])
 		Hud.put("ruinsLine", "text", _shown)
 		Hud.label("ruinsUse", "계속", "　E")
 	Hud.label("ruinsAuto", "Ⅱ 멈춤" if automatic else "▷ 자동", " P")

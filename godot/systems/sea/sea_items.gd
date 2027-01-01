@@ -7,12 +7,12 @@ extends Node3D
 ##   var sea := SeaItems.new("cargo", SeaItems.CARGO_TEST, 3, Vector2(fx, fz))
 ##   var event := sea.update(player, dt)   # "", "pick", "surface", "stow", "ready"
 ## State round-trips through j.sea.quests[<quest>] (design §5): got, float, carry.
-## ponytail: placeholder shapes for the things; S3 supplies the real layout per errand.
+## Things are props (assets/sea/<model>.glb); the layout per errand comes from data/sea_quests.json.
 
 const REACH := 0.6       # design §2: the hand within 0.6 m
 const SURFACED := -16.6  # fish.js / underwater.js deep threshold
 # Test layout on Soljae's north-west sand (floor -17.69, -17.75, -17.76): island, bearing (deg), metres off the cliff.
-const CARGO_TEST := [["cargo-a", 0, 236.0, 5.10], ["cargo-b", 0, 242.0, 4.35], ["cargo-c", 0, 246.0, 3.85]]
+const CARGO_TEST := [["cargo-a", 0, 128.0, 5.3], ["cargo-b", 0, 132.0, 5.0], ["cargo-c", 0, 140.0, 3.5]]  # = data/sea_quests.json cargo (floors checked)
 
 signal changed(event: String, id: String)
 
@@ -28,17 +28,18 @@ var _meshes: Dictionary = {}
 var _t := 0.0
 
 
-## Floor point at a bearing off island i's cliff (terrain.js radius, beaches.js beachFloor).
+## Floor point at a bearing off island i's cliff (terrain.js radius), on the sand of the
+## nearest island as swimStep clamps it (beaches.js beachFloor of waterTarget's index).
 static func spot(i: int, bearing_deg: float, off: float) -> Vector3:
 	var a := Terrain.island(i)
 	var ang := deg_to_rad(bearing_deg)
 	var r := Terrain.radius(i, ang) + off
 	var x := a.x + cos(ang) * r
 	var z := a.z + sin(ang) * r
-	return Vector3(x, Flight.beach_floor(i, x, z), z)
+	return Vector3(x, Flight.beach_floor(int(Flight.water_target(x, z).index), x, z), z)  # the floor the swimmer stands on (flight.js swimStep)
 
 
-func _init(quest_id: String = "cargo", layout: Array = CARGO_TEST, needed: int = 3, float_at: Vector2 = Vector2.INF) -> void:
+func _init(quest_id: String = "cargo", layout: Array = CARGO_TEST, needed: int = 3, float_at: Vector2 = Vector2.INF, model := "sea_cargo") -> void:
 	quest = quest_id
 	need = needed
 	for e: Array in layout:
@@ -48,12 +49,9 @@ func _init(quest_id: String = "cargo", layout: Array = CARGO_TEST, needed: int =
 	buoy = SeaFloat.new(float_at)
 	add_child(buoy)
 	for id: String in things:
-		var m := MeshInstance3D.new()
-		var b := BoxMesh.new()
-		b.size = Vector3(0.36, 0.26, 0.28)
-		m.mesh = b
-		m.material_override = SeaFloat._flat(Color(0.55, 0.42, 0.26))
-		m.position = things[id] + Vector3(0, 0.13, 0)
+		var m := SeaFloat.prop(model)
+		m.position = things[id]
+		m.rotation.y = hash(id) % 628 / 100.0  # each lies its own way
 		add_child(m)
 		_meshes[id] = m
 
@@ -123,11 +121,11 @@ func _emit(event: String, id: String) -> String:
 ## Held thing rides at the chest; the rest glint faintly while underwater (design §4).
 func _shimmer(p: Player) -> void:
 	for id: String in _meshes:
-		var m: MeshInstance3D = _meshes[id]
+		var m: Node3D = _meshes[id]
 		if id == carry:
 			m.position = Vector3(p.x + sin(p.heading) * 0.35, p.y + 0.9, p.z + cos(p.heading) * 0.35)
 		elif not got.has(id):
-			m.position = things[id] + Vector3(0, 0.13, 0)
+			m.position = things[id]
 			m.scale = Vector3.ONE * (1.0 + (0.08 * sin(_t * 3.0) if p.y < SURFACED else 0.0))
 
 

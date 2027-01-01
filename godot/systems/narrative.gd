@@ -142,11 +142,16 @@ func update(dt: float, p: Player, j: Dictionary, mode: String, automatic: bool) 
 		seen[current] = true
 		var sc: Array = scenes[current]
 		chapter = sc[0]
-		var line: String = sc[2]
+		var line: String = StoryLive.t("scene." + current, sc[2])
 		left = minf(8.0, maxf(3.8, 2.2 + line.length() * 0.095)) * (0.88 if automatic else 1.0)
 		reading = Sound.make_line(sc[1], line, left)
 		Hud.put("teaStoryTitle", "text", str(sc[0]) + "　·　" + str(sc[1]))
 		Hud.put("teaStoryLine", "text", line)
+	var live := StoryLive.t("scene." + current, scenes[current][2])
+	if live != str(reading.get("text", live)):  # edited in story.html while it shows
+		Audio.pause(reading)
+		reading = Sound.make_line(scenes[current][1], live, left)
+		Hud.put("teaStoryLine", "text", live)
 	Hud.put("teaStoryGoal", "text", target)
 	if not _shown:
 		_shown = true
