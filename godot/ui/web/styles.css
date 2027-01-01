@@ -861,3 +861,12 @@ html #ruins strong {display:block;max-height:2em;animation:foldAway .6s 4s forwa
   @media(max-width:600px){#ruins button{font-size:13px;padding:7px 9px}#ruins header{font-size:12px}#ruins nav button:nth-child(2){min-width:48vw}}
   @media(max-height:520px){#ruins header{margin:5px 2vw}#ruins article{bottom:6px}#ruins p{font-size:14px;margin:2px auto}#ruins strong{font-size:12px}}
   
+/* autoplay-story: ▷ 자동 여행 in one tap on a phone: a round ▷ icon, no words (title #introTour, play #tour).
+   Play: above the stick (the right column has the lotus and the top action slot); while it runs it steps aside for #stopTrip (Ⅱ 여행 멈춤), and a touch still hands over. */
+#introTour,#hud #tour {--autoIcon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20viewBox%3D%220%200%2032%2032%22%20stroke-width%3D%221.9%22%3E%3Cpath%20d%3D%22M12%209.5Q12%208%2013.3%208.8L22.6%2015Q24%2016%2022.6%2017L13.3%2023.2Q12%2024%2012%2022.5Z%22/%3E%3C/svg%3E");width:48px;height:48px;min-width:48px;min-height:0;padding:0;border-radius:50%;border:1px solid #e3c78b66;background:#0f262bb0;color:#f0d79c;font-size:0;display:grid;place-items:center;pointer-events:auto;box-shadow:none}
+#introTour::before,#hud #tour::before {content:"";width:26px;height:26px;background:currentColor;-webkit-mask:var(--autoIcon) center/contain no-repeat;mask:var(--autoIcon) center/contain no-repeat}
+#introTour {align-self:center}
+#hud #tour {position:absolute;top:auto;right:auto;left:calc(max(6%,env(safe-area-inset-left)) + 34px);bottom:calc(var(--base) + 150px);max-width:none;transition:opacity .6s}
+#hud #tour[aria-pressed=true] {display:none}
+#hud.idle:not(.danger,.showGoal) #tour {opacity:.38}
+#introTour:active,#hud #tour:active {transform:scale(.91)}

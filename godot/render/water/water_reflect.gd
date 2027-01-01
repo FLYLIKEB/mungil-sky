@@ -141,9 +141,8 @@ func _find_planes() -> void:
 	var meshes := _baked.find_children("*", "MeshInstance3D", true, false)
 	for n: Node in meshes:
 		var mi := n as MeshInstance3D
-		if mi.mesh == null:
+		if mi.mesh == null or mi.mesh.get_surface_count() == 0:  # 문길 꼬리's tripo tail is empty until mungil_tail fills it
 			continue
-		if mi.mesh.get_surface_count() == 0: print("DBG empty planes ", mi.get_path())
 		var sm := mi.mesh.surface_get_material(0) as ShaderMaterial
 		if sm == null or not _streams.has(sm):
 			continue
@@ -163,7 +162,7 @@ func _find_planes() -> void:
 	for m: ShaderMaterial in _sea:
 		for n: Node in meshes:
 			var mi := n as MeshInstance3D
-			if mi.mesh and mi.mesh.surface_get_material(0) == m:  # ==, not has(): any material type
+			if mi.mesh and mi.mesh.get_surface_count() > 0 and mi.mesh.surface_get_material(0) == m:  # ==, not has(): any material type
 				_sea_y = mi.position.y
 
 
@@ -191,8 +190,7 @@ func _main_only(g: GeometryInstance3D) -> bool:
 	if g.extra_cull_margin >= 1000.0 or g.get_parent() is GrassField or g.name == "toon hull" or str(g.name).contains(" look "):
 		return true
 	var m: Material = g.material_override
-	if m == null and g is MeshInstance3D and (g as MeshInstance3D).mesh:
-		if (g as MeshInstance3D).mesh.get_surface_count() == 0: print("DBG empty ", g.get_path(), " ", (g as MeshInstance3D).mesh)
+	if m == null and g is MeshInstance3D and (g as MeshInstance3D).mesh and (g as MeshInstance3D).mesh.get_surface_count() > 0:
 		m = (g as MeshInstance3D).mesh.surface_get_material(0)
 	elif m == null and g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh and (g as MultiMeshInstance3D).multimesh.mesh:
 		m = (g as MultiMeshInstance3D).multimesh.mesh.surface_get_material(0)

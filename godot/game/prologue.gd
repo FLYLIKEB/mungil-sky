@@ -54,6 +54,9 @@ static func can_resume(d: Dictionary) -> bool:
 
 
 func _ready() -> void:
+	if get_tree().root.get_meta(&"mg_tour", false):  # autoplay-story: the title's ▷ (soljae.gd introTour)
+		get_tree().root.remove_meta(&"mg_tour")
+		automatic = true
 	add_child(view)
 	view.pixel_ratio = minf(get_tree().root.content_scale_factor, Look.PIXEL_RATIO_CAP) if not Probe.active else float(Probe.value("ratio", "1"))
 	baked = BakedScene.open(Probe.value("bake", "res://baked/prologue.scn"))

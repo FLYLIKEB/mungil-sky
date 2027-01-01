@@ -373,6 +373,17 @@ func _on_pressed(id: String) -> void:
 					get_tree().change_scene_to_file.call_deferred("res://game/prologue.tscn")
 				else:
 					_enter_play()
+		"introTour":  # autoplay-story: the title's ▷ in one tap: go on (or begin the first journey) with the tour on
+			if mode != "intro" or saved.is_empty():
+				return  # an unreadable save stays protected, as for 여정 시작
+			get_tree().root.set_meta(&"mg_tour", true)  # read by the prologue, or by _ready after a scene change
+			if saved.get("data") is Dictionary:
+				_on_pressed("resume")
+			else:
+				_start_fresh()
+			if mode == "play" and get_tree().root.get_meta(&"mg_tour", false):
+				get_tree().root.remove_meta(&"mg_tour")
+				_toggle_tour(true)
 		"start":  # main.js chooseStart
 			if mode != "intro":
 				return
