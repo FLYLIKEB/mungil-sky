@@ -179,10 +179,37 @@ fs.mkdirSync(out + '/programs', { recursive: true })
     // prologue.js mark: hidden until step 1, but the scene animates it, so export it hidden.
     const shown = []
     if (state === 'prologue') scene.traverse((o) => { if (o.isMesh && !o.visible && o.geometry.type === 'OctahedronGeometry') { o.visible = true; shown.push(o) } })
+    // camp.js: the empty tearoom island's camp (places[3]) is hidden from Soljae
+    // (land.visible = distance < 54), and teaHouse() shows its stages by j.build.
+    // Export the whole camp; the hall's 21 stage groups (the last children of its
+    // tea group, in teaHouse() order) go out named 'hall <role>' for soljae.gd,
+    // hidden unless shown at build 0. Rikyu and Yeoni (guest) stay out: cast bundle.
+    const hallShown = []
+    if (state === 'play') {
+      const land = scene.children.find((o) => o.isGroup && o.children[0]?.position.distanceTo({ x: 0, y: 32, z: -143.8 }) < 0.01)
+      if (!land) warn.push('hall: no places[3] camp')
+      else {
+        const tea = land.children[0], n = tea.children.length
+        const roles = ['broken', 'frame', 'deck', 'roof', 'back', 'pineSteps', 'garden', 'scroll', 'open', 'quiet', 'guest',
+          'rail', 'pillar', 'pillar', 'rail', 'pillar', 'pillar', 'lamps', 'curtain', 'lamps', 'curtain']
+        const at0 = new Set(['broken', 'frame', 'garden'])
+        land.visible = true
+        land.children[2].visible = false // camp.js encounter() glow: never placed from this far; combat draws its own
+        roles.forEach((role, k) => {
+          const g = tea.children[n - roles.length + k]
+          g.visible = true
+          if (role === 'guest') for (const c of g.children) if (c.isGroup) c.visible = false
+          const mark = (o) => { if (!o.visible) return; if (o.isMesh) { o.name = 'hall ' + role; if (!at0.has(role)) hallShown.push(o) } for (const c of o.children) mark(c) }
+          mark(g)
+        })
+        renderer.compile(scene, camera)
+      }
+    }
     if (shown.length) renderer.compile(scene, camera)
     scene.traverseVisible(visit)
     for (const root of species.keys()) scene.remove(root)
     for (const o of shown) { o.visible = false; meshes.find((d) => meshObj.get(d) === o).hidden = true }
+    for (const o of hallShown) { const d = meshes.find((x) => meshObj.get(x) === o); if (d) d.hidden = true }
     // Hero parts hidden at bake time (sword, cup, lily, blade wake) go out too:
     // character.js update() shows them per pose, so Godot needs their meshes.
     const shownChain = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true }

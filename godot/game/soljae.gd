@@ -702,6 +702,7 @@ func _process(dt: float) -> void:
 		dt = combat.frame_dt(dt)  # main.js advance(): hit-stop
 	if elapsed == 0.0:
 		print("mungil: first frame at %d ms" % Time.get_ticks_msec())
+	_show_hall()
 	if elapsed == 0.0:
 		_keys()  # later keys land after the animals' step (_update_animals)
 	elapsed += dt
@@ -1018,6 +1019,35 @@ func _tour_log() -> void:
 
 
 var _pine_mesh := {}  # pine id -> baked mesh node (world.js trunks)
+
+
+var _hall := {}  # camp.js teaHouse stage role -> baked meshes named 'hall <role>' (tools/ref/bake.cjs)
+var _hall_key := ""
+
+
+## camp.js teaHouse() update: the empty tearoom's stages by j.build / style / finished.
+## ponytail: no clearView cut-away (sections blocking the camera stay drawn) and no
+## constrainHall walls; Rikyu/Yeoni on the bench come with the cast bundle.
+func _show_hall() -> void:
+	var level := int(journey.get("build", 0))
+	var open := str(journey.get("style", "")) == "open"
+	var key := "%d %s %s %d" % [level, open, journey.get("finished", false), int(journey.get("pineUsed", 0))]
+	if key == _hall_key:
+		return
+	_hall_key = key
+	if _hall.is_empty():
+		for i: int in baked.mesh_nodes:
+			var n := str(baked.manifest.meshes[i].name)
+			if n.begins_with("hall "):
+				if not _hall.has(n.substr(5)):
+					_hall[n.substr(5)] = []
+				_hall[n.substr(5)].append(baked.mesh_nodes[i])
+	var shown := {"broken": level == 0, "frame": level < 2, "deck": level >= 1, "pineSteps": level >= 1 and int(journey.get("pineUsed", 0)) > 0,
+		"roof": level >= 2, "back": level >= 2, "rail": level >= 2, "pillar": level >= 2, "lamps": level >= 3, "curtain": level >= 3 and open,
+		"scroll": level >= 3 and not open, "open": level >= 3 and open, "quiet": level >= 3 and not open, "guest": Tour._t(journey.get("finished")), "garden": true}
+	for role: String in _hall:
+		for n: Node3D in _hall[role]:
+			n.visible = shown.get(role, true)
 
 
 ## world.restoreTrees / fell: a felled pine's mesh is hidden.
