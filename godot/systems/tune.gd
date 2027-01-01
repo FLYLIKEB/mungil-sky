@@ -536,6 +536,16 @@ func _goto(place: String) -> void:
 		var isl := 5 if at.z < -60.0 and at.x < 0.0 else 0  # 돌샘 (the rower, the monk) or 솔재 and the 안개산 ridge
 		_goto("@%f,%f,%f,%f,%d" % [at.x + sin(a) * 1.4, at.y + 0.6, at.z + cos(a) * 1.4, a, isl])  # yaw a: the camera behind him looks at the person
 		return
+	if place.begins_with("build.") and game.get("rebuild"):  # issue 6 captures: the 빈 다실 at stage N (0-3, 4 = finished), r = the repair buttons (phase build, timber 3)
+		var k := place.substr(6)
+		if k == "r":
+			game.journey.merge({"build": 0, "finished": false, "phase": "build", "timber": 3}, true)
+		else:
+			game.journey.merge({"build": mini(3, int(k)), "finished": int(k) >= 4, "phase": "", "timber": 0}, true)
+		var f: Vector3 = (game.rebuild as RebuildView).fire
+		var h := f + Vector3(0.6, 0, 9.0)
+		_goto("@%f,%f,%f,%f,3" % [h.x, Terrain.height(3, h.x, h.z) + 0.6, h.z, atan2(h.x - f.x, h.z - f.z)])
+		return
 	if place.begins_with("day.") and not game.journey.is_empty():  # issue 5 captures: garden day N (TeaSeason.CALENDAR), 문길 by the tea bush
 		GardenState.fill(game.journey).garden.day = int(place.substr(4))
 		var b: Vector2 = MakingStage.AT.bush  # on 약초섬 (MakingStage.ISLAND)

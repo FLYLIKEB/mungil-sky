@@ -20,6 +20,22 @@ const KEYS := {
 
 var people: Array = []  # {id, name, node, angle, phase, at: Vector3, seated, scale, radius, talk}
 var progress: Dictionary = {}  # id -> meetings heard this session
+var away: Dictionary = {}  # id -> true: back at the 빈 다실 (issue 6 RebuildView), so hidden here and not talked to
+
+
+## Every meeting heard (issue 6: only then may the person stand at the 빈 다실, never in two places).
+func finished(id: String) -> bool:
+	var q := person(id)
+	return not q.is_empty() and int(progress.get(id, 0)) >= maxi(1, (q.talk as Array).size())
+
+
+func set_away(id: String, on: bool) -> void:
+	if bool(away.get(id, false)) == on:
+		return
+	away[id] = on
+	for q: Dictionary in people:
+		if q.id == id and q.get("node") is Node3D:
+			(q.node as Node3D).visible = not on
 var _choice: Dictionary = {}  # the open choice: {id, options}
 var breath := 1.0
 var turn := 1.0
@@ -112,6 +128,8 @@ func near(p: Variant) -> String:
 	var best := ""
 	var bd := reach
 	for q: Dictionary in people:
+		if away.get(q.id, false):
+			continue
 		var at: Vector3 = q.at
 		var d := Vector2(float(p.x) - at.x, float(p.z) - at.z).length()
 		if d < bd and absf(float(p.y) - at.y) < 2.5:

@@ -949,7 +949,7 @@ func _process(dt: float) -> void:
 		print("mungil: first frame at %d ms" % Time.get_ticks_msec())
 	_show_hall()
 	if rebuild and not journey.is_empty():
-		rebuild.update(dt, journey, _hall)  # issue 6: smoke, fresh timber, lamps and the residents who come back
+		rebuild.update(dt, journey, _hall, cast)  # issue 6: smoke, fresh timber, lamps and the residents who come back
 	if elapsed == 0.0:
 		_keys()  # later keys land after the animals' step (_update_animals)
 	elapsed += dt

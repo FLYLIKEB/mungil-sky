@@ -48,6 +48,9 @@ func _process(_d: float) -> bool:
 			print("     stage 0: ", s)
 			ok(s.stage == 0 and s.smoke and not s.frame and s.glow == 0.0 and s.helpers == 0, "stage 0: smoke over the charred posts, no frame, no light, nobody")
 			ok(not s.rise, "a loaded stage does not play the rise")
+			var c: Cast = g.cast
+			for id: String in RebuildView.HELPERS:  # all their meetings heard: they may come back (else they stay where they are)
+				c.progress[id] = maxi(1, (c.person(id).talk as Array).size())
 			j.merge({"phase": "build", "timber": 3}, true)
 			g._repair("open")
 			seen.append(1)
@@ -58,6 +61,15 @@ func _process(_d: float) -> bool:
 			ok(int(j.build) == 1 and s.stage == 1 and s.frame and not s.smoke, "repair 1: the fresh timber frame, the smoke is gone")
 			ok(s.rise and r.framing(), "the rise plays: the camera holds the hall")
 			ok(s.helpers == 1 and s.walking, "the first resident walks in")
+			var c2: Cast = g.cast
+			ok(c2.away.get("rower", false) and not (c2.person("rower").node as Node3D).visible and c2.near(c2.person("rower").at) == "",
+				"the resident is not also at their own place (hidden there, not talked to)")
+			c2.progress["rower"] = 0
+			r.update(0.0, j, g._hall, c2)
+			ok(r.state().helpers == 0 and not c2.away.get("rower", false) and (c2.person("rower").node as Node3D).visible,
+				"with meetings left the resident stays at their own place and the hall spot is empty")
+			c2.progress["rower"] = maxi(1, (c2.person("rower").talk as Array).size())
+			r.update(0.0, j, g._hall, c2)
 			var hud: Dictionary = root.get_node("Hud").get("state")
 			ok(hud.get("repairs|hidden") == false and str(hud.get("openHall|html", "")).contains("<svg") and str(hud.get("openHall|html", "")).contains("문짝으로 지붕 받치기"), "touch: #repairs shows the next repair as a picture button (문짝으로 지붕 받치기)")
 			ok(hud.get("quietHall|hidden") == true, "the quiet hall choice waits for the last step")

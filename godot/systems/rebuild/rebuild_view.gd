@@ -53,12 +53,15 @@ static func attach(b: BakedScene, at_fire: Vector3) -> RebuildView:
 
 
 ## hall = soljae._hall: role → the baked meshes ("broken", "frame", "pillar", "roof", "lamps" ...).
-func update(dt: float, j: Dictionary, hall: Dictionary) -> void:
+## cast: a resident stands here only once all their meetings are heard, and is then hidden at their own place
+## (Cast.set_away); with meetings left they stay where they are and their spot here stays empty.
+func update(dt: float, j: Dictionary, hall: Dictionary, cast: Cast = null) -> void:
 	_t += dt
 	if not _built:
 		if hall.is_empty():
 			return
 		_build(hall)
+	_panel = str(j.get("phase", "")) == "build"
 	var s := stage_of(j)
 	if s != stage:
 		if stage >= 0 and s > stage:
@@ -86,7 +89,9 @@ func update(dt: float, j: Dictionary, hall: Dictionary) -> void:
 		h.transparency = 1.0 - _glow * (0.85 + 0.15 * sin(_t * 2.3 + h.position.x))
 	for i: int in _helpers.size():
 		var n := _helpers[i]
-		n.visible = i < stage
+		n.visible = i < stage and (cast == null or cast.finished(HELPERS[i]))
+		if cast:
+			cast.set_away(HELPERS[i], n.visible)
 		if not n.visible:
 			continue
 		_walk[i] = minf(1.0, _walk[i] + dt / WALK)
@@ -118,12 +123,15 @@ func _rise() -> void:
 
 ## The rise shot: the hall from the path, the helpers in front (soljae's ending view, a little closer).
 func framing() -> bool:
-	return rise > 0.0
+	return rise > 0.0 or _panel
+
+
+var _panel := false  # the repair panel is open (phase build): the hall stays in view, so a press changes it in place
 
 
 func camera(cam: Camera3D, aspect: float) -> void:
 	cam.global_position = fire + RISE_EYE * (Vector3.ONE if aspect < 0.8 else Vector3(1, 0.8, 0.6))
-	cam.look_at(fire + Vector3(0, 1.3, -1.8), Vector3.UP)
+	cam.look_at(fire + Vector3(0, 1.3 if rise > 0.0 or aspect >= 0.8 else -0.6, -1.8), Vector3.UP)  # panel open on a phone: aim low, the hall sits above the panel
 
 
 func state() -> Dictionary:
