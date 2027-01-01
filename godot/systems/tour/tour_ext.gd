@@ -104,7 +104,7 @@ func roams(label: String) -> bool:
 
 
 func bonding(label: String) -> bool:
-	return label.begins_with("교감") or label == "물고기 떼"
+	return label.begins_with("교감") or label == "물고기 떼" or label in Tour.HANDLERS and Tour.HANDLERS[label] == "_fox"  # night-gfx: 솔재's first fox rows too (else petting stops each frame and he only stands)
 
 
 func fights(j: Dictionary) -> Array:

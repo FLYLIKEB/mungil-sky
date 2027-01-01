@@ -41,7 +41,10 @@ static var _hull_cache := {}  # Mesh -> hull mesh with smoothed normals
 static var _hulls: Array[MeshInstance3D] = []
 
 
-static func install(baked: BakedScene) -> void:
+## The toon globals at their defaults (added once, then reset). night-gfx: also before the first hull material
+## (Cast and Anhaesan add hulls before Tune installs): a material made before its globals exist reads the wrong
+## slot on the web ("toon_line ... was removed", 50901 console) and its line may not draw.
+static func _add_globals() -> void:
 	var values := {
 		&"toon": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(0.0, 2.0, 0.35, 0.0)],
 		&"toon_shade": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(1.0, 1.0, 1.0, 0.0)],
@@ -58,6 +61,10 @@ static func install(baked: BakedScene) -> void:
 		else:
 			RenderingServer.global_shader_parameter_add(k, e[0], e[1])
 	_globals = true
+
+
+static func install(baked: BakedScene) -> void:
+	_add_globals()
 	# Which shaders draw people and animals (rig parts hang off joints; wildlife and NPCs by name).
 	var living := {}
 	var world := {}
@@ -101,6 +108,8 @@ static func _add_hull(mi: MeshInstance3D) -> void:
 	if hull == null:
 		return
 	if _hull_mat == null:
+		if not _globals:
+			_add_globals()
 		_hull_mat = ShaderMaterial.new()
 		_hull_mat.shader = HULL_SHADER
 		var flip := Shader.new()  # mirrored parts (ears, eyes, sleeves at scale -1) wind the other way

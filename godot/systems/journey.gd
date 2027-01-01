@@ -126,6 +126,8 @@ static func fight(p: Object, j: Dictionary, kind: String) -> String:
 	var d := distance(p, f)
 	if d == 0.0:
 		d = 0.001
+	if kind != "dodge" and calm(j):
+		return _calm(j, f, d)
 	if kind == "dodge":
 		if _t(f.get("active")) and d < 4.0:
 			var dir := 1.0 if p.x > float(f.x) else -1.0
@@ -181,6 +183,46 @@ static func fight(p: Object, j: Dictionary, kind: String) -> String:
 		return "공격 예고 · 피하거나 금빛에 받아치세요"
 	var label := "강공" if heavy else ("마무리 베기" if _n(j.combo) == 3.0 else "베기")
 	return _strike(j, f, 2 if _t(j.get("strong")) or heavy or stagger else 1, label)
+
+
+## autoplay-story (stage16, 8장 소유자 결정 2027-01-02): the sword melted. No blow and no harm any more.
+const CALM_NEED := 3  # hands held out (outside a wind-up) and dodges, together, before the animal goes home
+
+
+static func calm(j: Dictionary) -> bool:
+	return str(j.get("sword", "")) == "melted"
+
+
+## The cut / heavy press holds out a hand (the harvest pose). It settles the animal one step only outside its
+## wind-up and within reach; a wind-up is met by a dodge (enemy_turn counts those too). No toast.
+static func _calm(j: Dictionary, f: Dictionary, d: float) -> String:
+	if _n(f.get("wind")) > 0.0 or _n(j.get("rest")) > 0.0:
+		return ""
+	j.harvest = 0.5
+	j.rest = 0.6
+	if not _t(f.get("hp")) or d > 2.7:
+		return ""
+	f.active = true
+	f.cool = maxf(_n(f.get("cool")), 1.3)  # it pauses at the offered hand
+	f.calm = _n(f.get("calm")) + 1.0
+	if _n(f.calm) >= CALM_NEED:
+		_home(f)
+	return ""
+
+
+## The animal turns and walks out into the mist (the same walk-out as 물러남), unhurt.
+static func _home(f: Dictionary) -> void:
+	f.hp = 0.0
+	f.calm = 0.0
+	f.wind = 0.0
+	f.active = false
+	f.wait = 5.0
+	f.exit = 2.5
+	f.erase("exitYaw")
+	f.contact = 0.0
+	f.swing = 0.0
+	f.broken = 0.0
+	f.block = 0.0
 
 
 static func _strike(j: Dictionary, f: Dictionary, damage: int, label: String) -> String:
@@ -263,7 +305,7 @@ static func enemy_turn(p: Object, j: Dictionary, dt: float, dodge: float, spawn_
 				f.wait = 0.75
 				return ""
 			_assign(f, site)
-			f.merge({"exit": 0.0, "wave": float(next), "type": type, "hp": 5.0 + 2.0 * next, "cycle": float(next), "wind": 0.0,
+			f.merge({"calm": 0.0, "exit": 0.0, "wave": float(next), "type": type, "hp": 5.0 + 2.0 * next, "cycle": float(next), "wind": 0.0,
 				"block": 0.0, "broken": 0.0, "cool": 1.2, "active": false}, true)
 			return type + " · 왼쪽 길에 나타났다"
 	if not _t(f.get("hp")) or _t(p.get("auto")):
@@ -301,6 +343,10 @@ static func enemy_turn(p: Object, j: Dictionary, dt: float, dodge: float, spawn_
 			var reach := _n(f.get("reach")) if _t(f.get("reach")) else 2.6
 			if CombatSpace.blocked(p, f) or distance(p, f) > reach or (expert and not in_arc(p, f)) or dodge > 0.0:
 				f.broken = 2.1 if f.get("type") == "멧돼지" else 1.25
+				if calm(j):  # stage16: a dodge after the sword is melted settles it one step too
+					f.calm = _n(f.get("calm")) + 1.0
+					if _n(f.calm) >= CALM_NEED:
+						_home(f)
 				return "피했다"
 			j.impact = 0.22
 			if expert:

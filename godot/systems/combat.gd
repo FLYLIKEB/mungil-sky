@@ -166,7 +166,7 @@ func press(id: String) -> String:
 	var kind: String = {"cut": "slash", "heavy": "heavy", "roll": "dodge"}.get(id, "")
 	if kind == "":
 		return ""
-	if kind != "dodge" and Tour.near(p, j) == "guest" and j.get("style") == "open":
+	if kind != "dodge" and Tour.near(p, j) == "guest" and j.get("style") == "open" and not Journey.calm(j):
 		if duel.call():
 			return ""
 		j.truce = "drawn"
@@ -174,6 +174,16 @@ func press(id: String) -> String:
 		interact.call()
 		return ""
 	if chop.call(p, kind):
+		return ""
+	if kind != "dodge" and Journey.calm(j):  # autoplay-story (stage16): the sword melted: a hand held out, never a blow (felling above still works)
+		var f := foe()
+		var was := Tour._t(f.get("hp"))
+		var before := _n(f.get("calm"))
+		Journey.fight(p, j, kind)
+		if was and not Tour._t(f.get("hp")):
+			cue.call("rescue")  # it turns and goes home
+		elif _n(f.get("calm")) > before:
+			cue.call("pair")
 		return ""
 	var msg := Journey.fight(p, j, kind)
 	if msg != "":
@@ -242,15 +252,16 @@ func face(current: float, dt: float) -> float:
 func status() -> String:
 	var f := foe()
 	var ready := Journey.can_parry(p, j, f)
-	_hud("cut", "class:gold", ready)
-	_hud("cut", "text", "지금! 받아치기" if ready else "베기")
-	_hud("heavy", "text", "균형 깨기" if _n(f.get("block")) > 0.0 else "강공")
+	var calm := Journey.calm(j)  # stage16: after 8장's melted sword the same buttons hold out a hand (the 교감 words)
+	_hud("cut", "class:gold", ready and not calm)
+	_hud("cut", "text", "손 내밀기" if calm else "지금! 받아치기" if ready else "베기")
+	_hud("heavy", "text", "손 내밀기" if calm else "균형 깨기" if _n(f.get("block")) > 0.0 else "강공")
 	for key: String in ["cut", "roll"]:
 		_hud(key, "hidden", p.ground < 0)
 	var hp := int(_n(j.get("hp")))
 	_hud("health", "text", "기력 " + "●".repeat(hp / 2) + "○".repeat(3 - hp / 2))
-	if p.ground < 0 or p.auto or not Tour._t(f.get("active")) or not Tour._t(f.get("hp")):
-		return ""
+	if p.ground < 0 or p.auto or not Tour._t(f.get("active")) or not Tour._t(f.get("hp")) or calm:
+		return ""  # stage16: no fight objective line once the sword is melted
 	var t: bool = touch.call()
 	var name: String = str(f.type) if Tour._t(f.get("type")) else "야생동물"
 	var hint := ""

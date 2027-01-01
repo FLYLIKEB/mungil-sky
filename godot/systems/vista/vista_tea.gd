@@ -307,7 +307,7 @@ func use(p: Object, j: Dictionary) -> bool:
 	_cup.visible = true
 	_mat.scale = Vector3(1, 1, 0.02)
 	_kettle.rotation = Vector3.ZERO
-	_sword.visible = true  # the sword he takes off (pose() hides the one on his belt)
+	_sword.visible = str(j.get("sword", "")) != "melted"  # the sword he takes off (pose() hides the one on his belt); none once melted (8장)
 	_stand(p)
 	return true
 

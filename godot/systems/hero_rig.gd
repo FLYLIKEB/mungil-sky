@@ -32,6 +32,7 @@ var head: Node3D
 var sheath: Node3D
 var hilt: Node3D
 var sword: Node3D
+var unarmed := false  # autoplay-story (stage16, 8장): the sword melted: no scabbard on the belt, no blade in the hand
 var cup: Node3D
 var flower: Node3D
 var pendant: Node3D  # companion.js jade drop (지우 only)
@@ -229,11 +230,11 @@ func update(t: float, dt: float, state: String, j: Dictionary = {}) -> void:
 	var breeze := sin(t * 3.0)
 	var strike := state == "slash"
 	var drink := state == "drink"
-	sword.visible = strike
+	sword.visible = strike and not unarmed
 	if _arc:
-		_arc_node.visible = strike
+		_arc_node.visible = strike and not unarmed
 	cup.visible = drink
-	sheath.visible = not swim
+	sheath.visible = not swim and not unarmed  # the hilt rides on the sheath
 	hilt.visible = not strike
 	var cut := clampf(1.0 - float(j.get("slash", 0.0)) / 0.38, 0.0, 1.0) if strike else 1.0
 	if not strike or cut < _last_cut:

@@ -729,6 +729,8 @@ func clear_camera(cam: Camera3D, p: Variant) -> void:
 						cam.fov = 66.0
 					else:
 						eye = Vector3(me.x, me.y + 2.4, float(g[3]) + 2.8)
+						if float(g[4]) < 1.0 and absf(me.x) < 3.0:  # night-gfx: under the front porch, inside its posts (z 8.25) and below its beams (y 3.0)
+							eye = Vector3(me.x, me.y + 1.9, 7.9)
 						eye.x = _by_posts(eye.x, eye.z, me, _gallery_blocks(int(round(float(g[4]) * 10.0))))  # night-gfx: not through a post or a lantern
 					break
 	if eye == Vector3.INF:

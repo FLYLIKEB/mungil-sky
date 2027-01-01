@@ -1,0 +1,92 @@
+// Integration sheet: the same autoplay points on every lead build, side by side with the build before.
+// node tools/integration_sheet.cjs <build name, e.g. mungil-034354> [autoplay seconds=480]
+// Wrap it: run-slot.sh node tools/integration_sheet.cjs mungil-XXXXXX
+// Part A: a fresh journey on 50901 (headless Chromium 390x844, no save), the title's ▷ (tour on), and a shot the first
+//   time each speaker talks and each new story caption shows (so the points follow the story, not the clock).
+// Part B: fixed gotos for places the first minutes never reach (duels, water, guest), through live/tune-lead.json.
+// Shots: bundles/integration-sheets/shots/<build>/NN-<label>.png. Sheet: bundles/integration-sheets/<build>.jpg,
+//   one row per point: the previous build's shot (newest other folder in shots/) | this build's shot.
+const { chromium } = require('/Users/jwp/mungil-render-40ecc73e/node_modules/playwright-core');
+const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
+const ROOT = '/Users/jwp/Developer-Previews/mungil-godot';
+const OUT = ROOT + '/bundles/integration-sheets', LEAD = ROOT + '/live/tune-lead.json';
+const [build, secs] = [process.argv[2], +process.argv[3] || 480];
+if (!build) { console.error('usage: integration_sheet.cjs <build> [seconds]'); process.exit(2) }
+const GOTOS = ['duel', 'duel.mujin', 'duel.rikyu', 'water', 'guest'];
+const MAX_A = 18;  // story points kept from part A
+const dir = `${OUT}/shots/${build}`;
+fs.mkdirSync(dir, { recursive: true });
+const slug = s => s.replace(/[\s/\\:·「」"'?!.,…]+/g, '_').slice(0, 24);
+(async () => {
+  const b = await chromium.launch({ headless: true, executablePath: process.env.HOME + '/Library/Caches/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-mac-arm64/chrome-headless-shell', args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu'] });
+  const errs = [];
+  const page = async () => {
+    const p = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+    p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (/SCRIPT ERROR|USER ERROR/.test(m.text())) errs.push(m.text()) });
+    return p;
+  };
+  let n = 0;
+  const shot = async (p, label) => { await p.screenshot({ path: `${dir}/${String(++n).padStart(2, '0')}-${slug(label)}.png` }) };
+  // Part A
+  const p = await page();
+  await p.goto('http://127.0.0.1:50901/', { waitUntil: 'commit', timeout: 120000 });
+  let t0 = 0;
+  for (const s = Date.now(); !t0 && Date.now() - s < 150000;) {
+    await p.waitForTimeout(1000);
+    if (await p.evaluate(() => { const e = document.getElementById('introTour'); if (e && e.offsetParent !== null) { e.click(); return true } return false })) t0 = Date.now();
+  }
+  const seen = new Set();
+  while (t0 && Date.now() - t0 < secs * 1000 && n < MAX_A) {
+    await p.waitForTimeout(1000);
+    const got = await p.evaluate(() => {
+      const vis = id => { const e = document.getElementById(id); return e && e.offsetParent !== null ? e.innerText.trim() : '' };
+      return { talk: vis('talk').split('\n')[0], cap: vis('teaStoryLine').slice(0, 30) };
+    });
+    for (const k of [got.talk && 'talk:' + got.talk, got.cap && 'cap:' + got.cap]) {
+      if (k && !seen.has(k)) { seen.add(k); await p.waitForTimeout(1200); await shot(p, k.replace(/^\w+:/, '')) }
+    }
+  }
+  await p.close();
+  // Part B
+  const tpl = JSON.parse(fs.readFileSync(ROOT + '/studio-data/templates/내 기본.json', 'utf8')).values;
+  fs.writeFileSync(LEAD, JSON.stringify(tpl));
+  const q = await page();
+  const logs = []; q.on('console', m => logs.push(m.text()));
+  await q.goto('http://127.0.0.1:50901/?tune=tune-lead.json');
+  for (let i = 0; i < 1500 && !logs.some(l => /first frame/.test(l)); i++) await q.waitForTimeout(100);
+  await q.waitForTimeout(800); await q.tap('#start').catch(() => {});
+  for (let i = 0; i < 160 && !(await q.evaluate(() => !!document.getElementById('ruinsSkip'))); i++) await q.waitForTimeout(250);
+  await q.waitForTimeout(3000); await q.evaluate(() => { const e = document.getElementById('ruinsSkip'); if (e) e.click() });
+  await q.waitForTimeout(8000);
+  for (const g of GOTOS) {
+    fs.writeFileSync(LEAD, JSON.stringify({ ...tpl, goto: g + '#' + Date.now() }));
+    await q.waitForTimeout(7000);
+    await shot(q, 'goto_' + g);
+  }
+  fs.writeFileSync(LEAD, '{}');
+  await b.close();
+  fs.writeFileSync(`${dir}/errors.txt`, errs.join('\n'));
+  // Sheet
+  const prev = fs.readdirSync(`${OUT}/shots`).filter(d => d !== build && fs.statSync(`${OUT}/shots/${d}`).isDirectory())
+    .sort((a, c) => fs.statSync(`${OUT}/shots/${a}`).mtimeMs - fs.statSync(`${OUT}/shots/${c}`).mtimeMs).pop() || '';
+  const py = `
+import sys, os, re
+from PIL import Image, ImageDraw
+cur, prev, out, name, pname = sys.argv[1:6]
+key = lambda f: re.sub(r'^\\d+-', '', f)
+cf = sorted(f for f in os.listdir(cur) if f.endswith('.png'))
+pf = {key(f): f for f in os.listdir(prev) if f.endswith('.png')} if prev else {}
+W, H, L = 260, 563, 22
+s = Image.new('RGB', (2 * W, L + len(cf) * (H + L)), (24, 24, 24)); d = ImageDraw.Draw(s)
+d.text((4, 4), pname or '(no previous)', fill=(200, 200, 200)); d.text((W + 4, 4), name, fill=(255, 220, 120))
+for i, f in enumerate(cf):
+    y = L + i * (H + L)
+    d.text((4, y + 4), key(f)[:-4], fill=(230, 230, 230))
+    if key(f) in pf:
+        s.paste(Image.open(os.path.join(prev, pf[key(f)])).convert('RGB').resize((W, H)), (0, y + L))
+    s.paste(Image.open(os.path.join(cur, f)).convert('RGB').resize((W, H)), (W, y + L))
+s.save(out, quality=82)
+`;
+  execFileSync('python3', ['-c', py, dir, prev ? `${OUT}/shots/${prev}` : '', `${OUT}/${build}.jpg`, build, prev]);
+  console.log(`sheet ${OUT}/${build}.jpg (${n} points, previous ${prev || 'none'}, page errors ${errs.length})`);
+})();

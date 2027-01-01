@@ -31,16 +31,28 @@ var mode := "intro"  # main.js mode: intro | play
 var spin := 0.0       # main.js spin (intro turntable)
 var saved: Dictionary = {}  # SaveStore.read(): {raw, data} or {} when damaged
 const LINE_GRACE := 8.0  # s past the reading time a talk waits for the voice, at most (Sound's own stall clock is estimate + 5 s)
-var _heard_saved := 0
+var _heard_saved := 0  # autoplay-story (stage15): castHeard's hash at the last write
 var _sixth := -1.0  # autoplay-story (8장): seconds into the last shot of the 다원 at night (-1 = not showing)
 var _sixth_step := 0  # 0 the six lights, 1 the signboard's new line, 2 the ending screen
 var _sixth_back := 12.0  # the hour before it
 var _sixth_lamps: Array[Node3D] = []  # 연이's lamps at the rooms whose sub was not done
 var _mungil_lit := false
 const SIXTH_MIST := 2.6  # 8장's last shot: the mist's thickness (npc.mist is 1)
+const LAMP_HALO := 2.4  # m across: the soft glow round 연이's lamp (stage16)
 const LAMP_SCALE := 1.8  # 연이's lamp at a door, a little larger than a camp's so it reads from below
 var _sixth_sheets: Array = []  # [sheet, position, scale] moved before the 다원 for the shot
-var _sixth_mist := Vector2(1.0, 0.0)  # the mist's amount and rise before the shot  # autoplay-story (stage15): castHeard's hash at the last write
+var _sixth_mist := Vector2(1.0, 0.0)  # the mist's amount and rise before the shot
+var _sixth_dusk := false  # autoplay-story (stage16): the hour turned to 저녁 on the way into 문길's room (8장)
+const SIXTH_LIGHT := 2.5  # s into the last shot when 문길's window lights, last of the six
+const SIXTH_WALK := 4.5  # s into the last shot when it turns to the night path below the gate (the script's two ends)
+const WALK_S := 6.0  # s a walker takes up the path
+const SIXTH_SIGN := 12.5  # s into the last shot when the signboard's new line shows
+const UP_FROM := Vector3(0.0, 0.0, 34.0)  # the path below the gate, in the 다원 frame (TourCast "below the 다원" → "gate")
+const UP_TO := Vector3(0.0, 0.0, 23.2)  # just outside the gate (z 19.5): the path shot sees them arrive
+var _sixth_walkers: Array = []  # [node, from, to, delay] on the path
+var _sixth_away: Dictionary = {}  # id → its away state before the scene (the same person never in two places)
+const SIXTH_EYE := Vector3(0.5, 13.0, -25.0)  # the last shot's eye and aim in the 다원 frame (from the back yard's rise)
+const SIXTH_AIM := Vector3(-1.5, 6.6, -3.0)
 var _replace_at := 0.0
 var grass: GrassField  # systems/grass: dense meadow grass; --grass=1 in probes (they keep the original picture)
 var trees: TreeGrove  # systems/trees: the Blender trees; --trees=1 in probes (they keep the original picture)
@@ -804,14 +816,17 @@ func _end_screen(title: String, result: String) -> void:
 func _sixth_start() -> void:
 	_sixth = 0.0
 	_sixth_step = 0
-	_sixth_back = SkyState.nearest(Daylight.hour)
-	_hour_to(SkyState.HOURS[3])
+	if not _sixth_dusk:
+		_sixth_back = SkyState.nearest(Daylight.hour)
+		_hour_to(SkyState.HOURS[3])
+	if anhaesan and anhaesan.inn:
+		anhaesan.inn.call("set_mungil_lit", false)  # stage16: the house with its five lights; his window lights last (SIXTH_LIGHT)
 	if anhaesan:
 		var m0: Variant = anhaesan._mist_mat.get_shader_parameter(&"amount") if anhaesan._mist_mat else null
 		var y0: Node3D = anhaesan.mist[0] if not anhaesan.mist.is_empty() else null
 		_sixth_mist = Vector2(float(m0) if m0 != null else 1.0, y0.position.y - float(y0.get_meta(&"y0")) if y0 and y0.has_meta(&"y0") else 0.0)
 		anhaesan.set_mist(SIXTH_MIST, 0.0)  # the mountain's own mist sheets, thicker, and a few before the 다원 for the shot
-		var fronts := [Vector3(-9.0, 2.0, 14.0), Vector3(8.0, 3.0, 12.0), Vector3(-2.0, 1.0, 19.0), Vector3(12.0, 6.0, 5.0), Vector3(-12.0, 7.0, 5.0)]
+		var fronts := [Vector3(-10.0, 3.0, -9.0), Vector3(9.0, 4.0, -8.0), Vector3(0.0, 1.5, -11.0), Vector3(12.0, 7.0, -4.0), Vector3(-12.0, 8.0, -4.0)]  # stage16: between the back yard and the house
 		for i in mini(fronts.size(), anhaesan.mist.size()):
 			var m: MeshInstance3D = anhaesan.mist[i]
 			_sixth_sheets.append([m, m.position, m.scale])
@@ -828,7 +843,7 @@ func _sixth_start() -> void:
 				break
 	if src == null:
 		return
-	var doors := {"daon": Vector3(4.2, 4.0, 3.9), "mukyeon": Vector3(-3.6, 7.4, 3.2), "sowol": Vector3(0.9, 7.4, 3.2)}  # on the gallery at the door
+	var doors := {"daon": Vector3(4.665, 5.0, -4.95), "mukyeon": Vector3(-4.0, 8.4, -3.95), "sowol": Vector3(0.0, 8.4, -3.95)}  # stage16: hung outside the room's back window (dawon_window_*), the side the last shot sees
 	var ab := src.get_aabb()
 	var c := src.global_transform * ab.get_center()
 	for id: String in doors:
@@ -840,12 +855,114 @@ func _sixth_start() -> void:
 		var b := src.global_transform.basis.scaled(Vector3.ONE * LAMP_SCALE)
 		l.global_transform = Transform3D(b, want - b * (src.global_transform.affine_inverse() * c))
 		_sixth_lamps.append(l)
+		var halo := _lamp_halo()  # stage16: a soft glow round 연이's lamp, so it reads from below the 다원
+		l.get_parent().add_child(halo)
+		halo.global_position = want
+		_sixth_lamps.append(halo)
+
+
+## stage16: a camera-facing soft warm halo (the fireflies' additive radial quad, larger and slower).
+func _lamp_halo() -> MeshInstance3D:
+	var g := Gradient.new()
+	g.set_color(0, Color(1.0, 0.82, 0.5, 0.85))
+	g.set_color(1, Color(1.0, 0.7, 0.4, 0.0))
+	g.add_point(0.18, Color(1.0, 0.8, 0.48, 0.55))
+	g.add_point(0.45, Color(1.0, 0.75, 0.45, 0.16))
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(0.5, 0.0)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.albedo_texture = tex
+	m.disable_fog = true
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * LAMP_HALO
+	q.material = m
+	var mi := MeshInstance3D.new()
+	mi.name = "연이의 등 빛"
+	mi.mesh = q
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
 
 
 func _sixth_camera() -> void:
 	var xf := Anhaesan.site()
-	cam.global_position = xf * Vector3(-5.0, 5.0, 36.0)
-	cam.look_at(xf * Vector3(0.0, 6.5, 0.0), Vector3.UP)
+	if _sixth >= SIXTH_WALK:  # stage16: the path below the gate, from the yard: the walkers come up towards us
+		cam.global_position = _on_ground(xf * PATH_EYE) + Vector3(0.0, 2.0, 0.0)
+		cam.look_at(_on_ground(xf * PATH_AIM) + Vector3(0.0, 1.0, 0.0), Vector3.UP)
+		return
+	cam.global_position = xf * SIXTH_EYE  # stage16: from the back yard's rise, where each room has its own window
+	cam.look_at(xf * SIXTH_AIM, Vector3.UP)
+
+
+const PATH_EYE := Vector3(3.2, 0.0, 21.0)  # beside the path just outside the gate, a 3/4 view down it (not through the gate posts)
+const PATH_AIM := Vector3(-0.3, 0.0, 27.5)
+
+
+func _on_ground(w: Vector3) -> Vector3:
+	return Vector3(w.x, Terrain.height(0, w.x, w.z), w.z)
+
+
+## stage16 (대본 8장 두 끝, 있는 인물만): melted → the evening bell and island people (노 젓던 아이, 산악 도공,
+## 설원 승려) coming up to drink tea; kept → 문길 at the gate with a light, a night guest (설원 승려) coming up to him.
+func _sixth_ends() -> void:
+	var melted := str(journey.get("sword", "")) == "melted"
+	var who: Array[String] = []
+	who.assign(["rower", "potter", "monk"] if melted else ["monk"])
+	if melted:
+		Audio.cue("bell_open")  # 저녁마다 종이 울린다
+	var living := Cast._living_material(baked)
+	var xf := Anhaesan.site()
+	for i in who.size():
+		var q := cast.person(who[i]) if cast else {}
+		var scene := load("res://assets/cast/%s.glb" % who[i]) as PackedScene
+		if scene == null:
+			continue
+		var body := Node3D.new()
+		body.name = "8장 길 " + who[i]
+		body.add_child(scene.instantiate())
+		if living:
+			Cast._dress(body, living)
+		baked.get_parent().add_child(body)
+		if cast and not q.is_empty():
+			_sixth_away[who[i]] = bool(cast.away.get(who[i], false))
+			cast.set_away(who[i], true)
+		var side := (float(i) - (who.size() - 1) * 0.5) * 0.9
+		var to := UP_TO + Vector3(side, 0.0, 0.8 * i) + (Vector3(0.6, 0.0, 3.0) if not melted else Vector3.ZERO)  # the guest stops a step below 문길
+		_sixth_walkers.append([body, xf * (UP_FROM + Vector3(side * 0.6, 0.0, 2.2 * i)), xf * to, 0.9 * i])
+		_sixth_lamps.append(body)
+	if not melted:  # 문길 goes out to meet the guest: past the gate, facing down the path, a lamp's glow beside him
+		var at := _on_ground(xf * (UP_TO + Vector3(2.2, 0.0, 0.8)))  # out past the gate, beside the path shot's line of sight (the guest comes up on it)
+		player.x = at.x
+		player.y = at.y
+		player.z = at.z
+		var down := xf.basis * Vector3(0.0, 0.0, 1.0)
+		player.heading = atan2(down.x, down.z)
+		var halo := _lamp_halo()
+		baked.get_parent().add_child(halo)
+		halo.global_position = at + xf.basis * Vector3(0.45, 1.1, 0.25)
+		_sixth_lamps.append(halo)
+
+
+func _sixth_walk() -> void:
+	var tt := _sixth - SIXTH_WALK
+	for w: Array in _sixth_walkers:
+		var n: Node3D = w[0]
+		if not is_instance_valid(n):
+			continue
+		var k := clampf((tt - float(w[3])) / WALK_S, 0.0, 1.0)
+		var a: Vector3 = w[1]
+		var b: Vector3 = w[2]
+		var at := _on_ground(a.lerp(b, k))
+		var walking := k > 0.0 and k < 1.0
+		n.position = at + Vector3(0.0, absf(sin(_sixth * 9.0)) * 0.05 if walking else 0.0, 0.0)  # the rebuild helpers' walk
+		var face := b - a
+		n.rotation.y = atan2(face.x, face.z)
 
 
 ## main.js $('continue').onclick
@@ -858,7 +975,12 @@ func _continue() -> void:
 		for l: Node3D in _sixth_lamps:
 			l.queue_free()
 		_sixth_lamps.clear()
+		_sixth_walkers.clear()
+		for id: String in _sixth_away:
+			cast.set_away(id, bool(_sixth_away[id]))
+		_sixth_away.clear()
 		_hour_to(_sixth_back)
+		_sixth_dusk = false
 		if anhaesan:
 			for e: Array in _sixth_sheets:
 				(e[0] as MeshInstance3D).position = e[1]
@@ -996,7 +1118,7 @@ func _bye() -> void:
 	if _sixth >= 0.0 and _sixth_step == 1:
 		_sixth_step = 2  # the ending screen now, after the sixth fire (stage15)
 		_end_screen("둘을 위한 다실" if journey.get("style") == "quiet" else "문이 없는 다실", _ending(journey))
-	elif cast and journey.has("sword") and not journey.get("sixthSeen", false):
+	elif cast and journey.has("sword") and cast.finished("sixth") and not journey.get("sixthSeen", false):
 		journey["sixthSeen"] = true
 		_sixth_start()
 	if cast and cast.progress.hash() != _heard_saved and saved.get("data") is Dictionary and is_same(saved.data.get("j"), journey):
@@ -1256,9 +1378,23 @@ func _process(dt: float) -> void:
 				anhaesan.inn.call("set_mungil_lit", true)
 				if not _talk.is_empty():
 					Audio.cue("spark")
+		if cast and not _sixth_dusk and _sixth < 0.0 and cast.finished("rikyu") and not cast.finished("sixth"):
+			var room: Dictionary = cast.person("sixth")
+			var at: Vector3 = room.at if not room.is_empty() else Vector3.INF
+			if absf(player.y - at.y) < 1.5 and Vector2(player.x - at.x, player.z - at.z).length() < 7.0:  # on his floor, at the 3F gallery
+				_sixth_dusk = true  # stage16: evening falls as he walks into his own room, so its lamp is seen to light
+				_sixth_back = SkyState.nearest(Daylight.hour)
+				_hour_to(SkyState.HOURS[3])
 		if _sixth >= 0.0:
+			var was := _sixth
 			_sixth += dt
-			if _sixth_step == 0 and _sixth >= 4.0 and _talk.is_empty() and cast:
+			if was < SIXTH_LIGHT and _sixth >= SIXTH_LIGHT and anhaesan and anhaesan.inn:
+				anhaesan.inn.call("set_mungil_lit", true)  # the sixth fire: his window, last
+				Audio.cue("spark")
+			if was < SIXTH_WALK and _sixth >= SIXTH_WALK:
+				_sixth_ends()
+			_sixth_walk()
+			if _sixth_step == 0 and _sixth >= SIXTH_SIGN and _talk.is_empty() and cast:
 				_sixth_step = 1  # 8장: a new line on the signboard at the door
 				_duel_talk([cast._split(cast.person("sign"), "npc.yeoni.12")], {})
 		if guests and not journey.is_empty():
@@ -1352,6 +1488,7 @@ func _process(dt: float) -> void:
 		if not journey.is_empty():
 			narrative.update(dt, player, journey, "closet" if _held() or (turn != null and turn.phase != "") else mode, tour.running)  # issue 1: no other narration over the guest; nor over a spar (held, read after it)
 		Audio.update(t, dt, garden.call("sound_state") if garden else _sound_state())
+	rig.unarmed = str(journey.get("sword", "")) == "melted"  # autoplay-story (stage16): 8장's melted sword, from the save
 	rig.update(t, dt, _hero_state(), HeroRig.body(player, _hero_j()))  # b4 HeroRig: character.js update()
 	if water:
 		water.pose(rig)  # issue 2: his arms reach for the bucket and the stream

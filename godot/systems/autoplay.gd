@@ -346,6 +346,16 @@ func visiting_now(site: Variant, j: Dictionary) -> bool:
 func _fight(p: Object, j: Dictionary, f: Dictionary) -> Variant:
 	label = "길 열기"
 	var range_ := distance(p, f)
+	if Journey.calm(j):  # autoplay-story (stage16): the sword melted: dodge each wind-up, hold out a hand between them
+		if _n(f.get("wind")) > 0.0:
+			if not _t(j.get("rest")) and _n(f.wind) <= 0.058 and range_ < 4.0:
+				_act("roll", 0.48)
+			return null
+		if not _t(f.get("active")) or range_ > 2.4:
+			return walk(p, f)
+		if not _t(j.get("rest")) and not _t(f.get("swing")):
+			_act("cut", 0.68)
+		return null
 	if _n(f.get("wind")) > 0.0:
 		# Let a charge close the gap. Sidestep the first rush and heavy
 		# ground strikes, then meet the next attack inside the sword arc.

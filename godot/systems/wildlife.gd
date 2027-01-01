@@ -354,6 +354,9 @@ func update(t: float, p: Object, q: Object, j: Dictionary, bird_seat: Variant = 
 			var gap := Vector2(leader.x - pos.x, leader.z - pos.z).length() if landed else 0.0
 			if landed:
 				a.target = atan2(leader.x - pos.x, leader.z - pos.z)
+				if gap > 1.6:  # night-gfx: heel 0.9 m to one side, not on his track: behind him on a run the fox stood on the follow camera's line and hid him
+					var side := Vector2(leader.z - pos.z, pos.x - leader.x) / gap * 0.9
+					a.target = atan2(leader.x + side.x - pos.x, leader.z + side.y - pos.z)
 			follow_speed = minf(11.0, maxf(0.0, gap - 1.28) * 2.55)
 			if follow_speed < 0.28:
 				follow_speed = 0.0
