@@ -16,7 +16,7 @@ var view := ThreeView.new()
 var cam := Camera3D.new()
 var baked: BakedScene
 var player := Player.new()
-var pose: HeroPose
+var rig: HeroRig
 var tail: MungilTail
 var hero: Node3D
 var t := 0.0
@@ -97,7 +97,7 @@ func _ready() -> void:
 	player.solids = baked.manifest.get("solids", [])
 	obstacles = Obstacles.new(player.solids, (baked.manifest.get("obstacles", {}) as Dictionary).get("pines", []))
 	player.obstacles = obstacles
-	pose = HeroPose.new(baked)
+	rig = HeroRig.new(baked)
 	tail = MungilTail.new(baked)
 	t = baked.t0
 	_steps = [Vector3(0, -100, 0), Vector3(0, -100, 0), Vector3(0, -100, 0), Vector3(0, -100, 0)]
@@ -120,6 +120,9 @@ func _ready() -> void:
 		_enter_play()
 	space = FoxSpace.new(Probe.value("space", "res://baked/animals/space.json"))
 	wildlife = Wildlife.new(baked, space)
+	if combat:
+		combat.space.fox = space  # fox-space.js view() with the canopy
+		wildlife.guard_fox = combat.guard_fox
 	wildlife.start(t, _jj())
 	wildlife.yield_fix = Probe.value("yield_fix", "1") == "1"  # owner asked: fox steps around the legs (work/wildlife.js yieldPath); --yield_fix=0 = the original
 	petting = Petting.new(baked, space, wildlife)
@@ -279,8 +282,10 @@ func _set_journey(j: Dictionary) -> void:
 	if journey.get("foes") is Array:
 		Journey.restore_animals(journey)  # main.js load()
 	CombatSpace.scenery = player.solids
-	combat = Combat.new(player, journey, Combat.Field.new(obstacles))
+	combat = Combat.new(player, journey, Combat.Field.new(obstacles, space))
 	combat.attach(baked)
+	if wildlife:
+		wildlife.guard_fox = combat.guard_fox  # combat-space.js guardFox
 	combat.chop = _chop
 	_show_pines()
 
@@ -373,7 +378,7 @@ func _process(dt: float) -> void:
 		if not journey.is_empty():
 			narrative.update(dt, player, journey, mode, tour.running)
 		Audio.update(t, dt, _sound_state())
-	pose.apply(player.pose_state(), t, elapsed - takeoff)
+	rig.update(t, dt, _hero_state(), HeroRig.body(player, _hero_j()))  # b4 HeroRig: character.js update()
 	tail.update(t, dt, player)
 	if mode == "play":
 		_update_animals(dt)
@@ -631,3 +636,27 @@ func _clear_crowns() -> void:
 	# ponytail: 4 slots; the original hides any number. Raise when a view line crosses more trees.
 	for i in 4:
 		RenderingServer.global_shader_parameter_set(StringName("three_crown%d" % i), out[i] if i < out.size() else Vector4.ZERO)
+
+
+## main.js hero.update(t, dt, state, …): the pose from the journey timers first.
+func _hero_state() -> String:
+	var ph := str(journey.get("phase", ""))
+	if (ph != "" and ph != "build") or mode == "closet":
+		return "idle"
+	if mode == "end":
+		return "win"
+	for k: String in ["slash", "dodge"]:
+		if Tour._t(journey.get(k)):
+			return k
+	if Tour._t(journey.get("harvest")):
+		return "pick"
+	if Tour._t(journey.get("hurt")):
+		return "hurt"
+	return player.pose_state()
+
+
+func _hero_j() -> Dictionary:
+	var out := {}
+	for k: String in ["slash", "dodge", "hurt", "drink", "harvest", "combo", "counter", "bright"]:
+		out[k] = journey.get(k, 0)
+	return out
