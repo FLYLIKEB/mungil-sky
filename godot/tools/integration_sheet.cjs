@@ -30,7 +30,7 @@ const slug = s => s.replace(/[\s/\\:·「」"'?!.,…]+/g, '_').slice(0, 24);
   const shot = async (p, label) => { await p.screenshot({ path: `${dir}/${String(++n).padStart(2, '0')}-${slug(label)}.png` }) };
   // Part A
   const p = await page();
-  await p.goto('http://127.0.0.1:50901/', { waitUntil: 'commit', timeout: 120000 });
+  await p.goto(''+(process.env.MG_URL||'http://127.0.0.1:50901')+'/', { waitUntil: 'commit', timeout: 120000 });
   let t0 = 0;
   for (const s = Date.now(); !t0 && Date.now() - s < 150000;) {
     await p.waitForTimeout(1000);
@@ -53,7 +53,7 @@ const slug = s => s.replace(/[\s/\\:·「」"'?!.,…]+/g, '_').slice(0, 24);
   fs.writeFileSync(LEAD, JSON.stringify(tpl));
   const q = await page();
   const logs = []; q.on('console', m => logs.push(m.text()));
-  await q.goto('http://127.0.0.1:50901/?tune=tune-lead.json');
+  await q.goto(''+(process.env.MG_URL||'http://127.0.0.1:50901')+'/?tune=tune-lead.json');
   for (let i = 0; i < 1500 && !logs.some(l => /first frame/.test(l)); i++) await q.waitForTimeout(100);
   await q.waitForTimeout(800); await q.tap('#start').catch(() => {});
   for (let i = 0; i < 160 && !(await q.evaluate(() => !!document.getElementById('ruinsSkip'))); i++) await q.waitForTimeout(250);
@@ -71,7 +71,7 @@ const slug = s => s.replace(/[\s/\\:·「」"'?!.,…]+/g, '_').slice(0, 24);
   if (fs.existsSync(hs)) {
     const h = await page();
     await h.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); localStorage.setItem('mungil.tea.v2', s); sessionStorage.setItem('seeded', '1') } }, fs.readFileSync(hs, 'utf8'));
-    await h.goto('http://127.0.0.1:50901/', { waitUntil: 'commit', timeout: 120000 });
+    await h.goto(''+(process.env.MG_URL||'http://127.0.0.1:50901')+'/', { waitUntil: 'commit', timeout: 120000 });
     let on = false;
     for (const s = Date.now(); !on && Date.now() - s < 150000;) { await h.waitForTimeout(1000); on = await h.evaluate(() => { const e = document.getElementById('introTour'); if (e && e.offsetParent !== null) { e.click(); return true } return false }) }
     for (const t of [6, 12, 20]) { await h.waitForTimeout(on ? (t === 6 ? 6000 : t === 12 ? 6000 : 8000) : 0); if (on) await shot(h, '하루_등장_' + t + 's') }
