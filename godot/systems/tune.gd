@@ -488,6 +488,9 @@ func _goto(place: String) -> void:
 		if v.size() > 3:
 			q.yaw = v[3]  # the camera sits behind the hero along yaw
 			q.heading = v[3] + PI  # facing away from the camera
+		var inn: Variant = game.get("anhaesan")
+		if inn != null:
+			inn.stand(q)  # a 다원 storey at this height becomes his floor now, before the next step drops him to the ground
 		return
 	var world: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Tour.WORLD_PATH))
 	var names: Array = world.names
