@@ -30,20 +30,11 @@ func ok(c: bool, what: String) -> void:
 
 func _initialize() -> void:
 	Tour.load_world()
-	j = {"build": 3, "finished": true, "style": "open", "introduced": true, "leaves": 6, "water": 6, "cups": 1, "phase": "", "hp": 6}
+	j = {"build": 3, "finished": true, "style": "open", "leaves": 6, "water": 6, "cups": 1, "phase": "", "hp": 6}
 	GardenState.fill(j)
 	var before := j.duplicate(true)
 	before.finished = false
 	ok(not TearoomGuests.waiting(before), "no guest before the hall's first tea")
-	var unmet := j.duplicate(true)
-	unmet.introduced = false
-	ok(not TearoomGuests.waiting(unmet), "no guest before the hall's own first guest (손님)")
-	var c2 := {"home": 3, "j": j, "first": false, "tasks": ["손님 차"]}
-	var walk := false
-	for r: Array in Tour.steps():
-		if (r[0] as Array).has("산길 탐방"):
-			walk = (r[1] as Callable).call(c2)
-	ok(walk, "산길 탐방 still follows a guest's cup")
 	var c := {"home": 3, "j": j}
 	var row: Array = []
 	for r: Array in Tour.steps():

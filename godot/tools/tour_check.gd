@@ -5,7 +5,7 @@ extends SceneTree
 ## plans: same save, same island → same errands and cup. traces: the scripted
 ## world of tour-golden.mjs run() at 60 Hz; label, buttons and island must be
 ## identical every tick, positions within 1 mm. Prints one JSON line, exits 1 on
-## any mismatch. Tearoom guests (issue 1) are not in the original: see _guest_first and _trace.
+## any mismatch.
 
 const TOL := 0.001
 
@@ -81,7 +81,6 @@ func _init() -> void:
 
 func _plans(cases: Array) -> Dictionary:
 	var same := 0
-	var guest := 0
 	for c: Dictionary in cases:
 		var p := Body.new()
 		p.reset(int(c.save.stage), int(c.save.home))
@@ -91,20 +90,9 @@ func _plans(cases: Array) -> Dictionary:
 		tour.plan(p, (c.save.j as Dictionary).duplicate(true))
 		if JSON.stringify(tour.tasks) == JSON.stringify(c.tasks) and tour.tea == c.tea:
 			same += 1
-		elif _guest_first(tour.tasks, c) and tour.tea == c.tea:
-			same += 1
-			guest += 1
 		else:
 			failures.append({"plan": c.save, "want": [c.tasks, c.tea], "got": [tour.tasks, tour.tea]})
-	return {"cases": cases.size(), "same": same, "guest_first": guest}
-
-
-## issue 1 (systems/guests): the original modules have no tearoom guests. A save whose hall has a guest
-## waiting gets the 손님 차 errand first and the original plan unchanged after it.
-static func _guest_first(got: Array, c: Dictionary) -> bool:
-	var j: Dictionary = (c.save.j as Dictionary).duplicate(true)
-	return int(c.save.home) == 3 and TearoomGuests.waiting(j) and TearoomGuests.can_brew(j) \
-		and got.size() == (c.tasks as Array).size() + 1 and got[0] == "손님 차" and JSON.stringify(got.slice(1)) == JSON.stringify(c.tasks)
+	return {"cases": cases.size(), "same": same}
 
 
 # ---- the scripted world (tour-golden.mjs run()) ---------------------------------
@@ -114,7 +102,6 @@ func _trace(name: String, want: Dictionary) -> Dictionary:
 	p.reset(int(save.stage), int(save.home))
 	p.won = save.won
 	var j: Dictionary = (save.j as Dictionary).duplicate(true)
-	j.guests = {"day": TearoomGuests.day(j), "queue": [], "log": []}  # issue 1: today's guests already served (the original world has none)
 	var trees: Array = []
 	for i in Terrain.ISLANDS.size():
 		var a := Terrain.island(i)

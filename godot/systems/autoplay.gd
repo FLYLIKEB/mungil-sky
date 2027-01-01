@@ -117,7 +117,7 @@ static func steps() -> Array:
 		[["손님 차"], func(c: Dictionary) -> bool: return c.home == 3 and TearoomGuests.waiting(c.j) and TearoomGuests.can_brew(c.j)],  # issue 1
 		[["손님"], func(c: Dictionary) -> bool: return c.home == 3 and c.won and not _t(c.j.get("introduced"))],
 		[["찻길의 기억"], func(c: Dictionary) -> bool: return not c.first and world.places[c.home].witness != null and not _flag(c.j, "memories", c.home) and not c.quest],
-		[["산길 탐방"], func(c: Dictionary) -> bool: return not c.first and (c.tasks.is_empty() or c.tasks == ["손님 차"])],  # issue 1: a guest's cup comes first, the walk still follows
+		[["산길 탐방"], func(c: Dictionary) -> bool: return not c.first and c.tasks.is_empty()],
 		[["출발"], func(_c: Dictionary) -> bool: return true],
 	]
 	return _steps_cache

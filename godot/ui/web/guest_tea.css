@@ -1,5 +1,5 @@
-/* issue 1 guests: pick the cup for the guest on the bench. Pictures only, at the bottom in thumb reach (the stick and jump are hidden while a guest is served). */
-#guestTea{position:fixed;inset:auto 0 max(22px,env(safe-area-inset-bottom)) 0;width:auto;height:auto;z-index:6;display:flex;flex-direction:column;align-items:center;gap:10px;color:#f4e2b4;pointer-events:none;padding:0 max(8px,env(safe-area-inset-left)) 0 max(8px,env(safe-area-inset-right))}
+/* issue 1 guests: pick the cup for the guest on the bench. Pictures only, low in thumb reach, just above the touch stick and buttons (ui/touch_hud.gd draws those, about 150 px tall). */
+#guestTea{position:fixed;inset:auto 0 calc(max(16px,env(safe-area-inset-bottom)) + 150px) 0;width:auto;height:auto;z-index:6;display:flex;flex-direction:column;align-items:center;gap:10px;color:#f4e2b4;pointer-events:none;padding:0 max(8px,env(safe-area-inset-left)) 0 max(8px,env(safe-area-inset-right))}
 #guestTea[hidden],#gtWares[hidden]{display:none}
 #guestTea .gtRow{display:flex;align-items:center;gap:8px}
 #gtCups,#gtWares{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:calc(100vw - 80px)}

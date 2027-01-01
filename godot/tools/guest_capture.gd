@@ -2,7 +2,7 @@ extends SceneTree
 ## issue 1 captures (390x844): the guest seated in each state, the cup pictures, reactions, one recording.
 ##   timeout 240 godot_quiet.sh --path . --resolution 390x844 --fixed-fps 30 --script res://tools/guest_capture.gd -- --mode=play --grass=1 --trees=1 --out=<dir>
 ## <dir>: sit-<mood>.png, overview.png, choose.png (game only; the HTML row comes from hud-overlay.cjs),
-## react-<reaction>.png, brew-<loop>-<phase>.png, seq/NNNNNN.jpg (every 2nd frame of the served loop) and hud.json (Hud puts for the overlay).
+## react-<reaction>.png, seq/NNNNNN.jpg (every 2nd frame of the served loop) and hud.json (Hud puts for the overlay).
 
 var g: Node
 var out := "/tmp/iss1-cap"
@@ -16,16 +16,12 @@ var rec := false
 var seq := 0
 var log: Array = []
 var rec_from := 0
-var brew_shots := {}
 
 
 func _initialize() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.substr(6)
-		if a == "--quick":  # one served loop (백차, steep and pour), no seated stills
-			shots = [shots[0]]
-			loops = [loops[1]]
 	DirAccess.make_dir_recursive_absolute(out + "/seq")
 	g = (load("res://game/soljae.tscn") as PackedScene).instantiate()
 	root.add_child(g)
@@ -101,10 +97,6 @@ func _process(_d: float) -> bool:
 				gs.open(L[2] == "auto", g.journey)
 			if n == at + 80 and loop == 0:
 				_shot("choose")
-			var ph := str(g.journey.get("phase", ""))
-			if gs.stage == "brew" and ph in ["heat", "steep", "whisk", "pour"] and not brew_shots.has(str(loop) + ph) and float(g.journey.get("clock", 0.0)) > 0.6:
-				brew_shots[str(loop) + ph] = true
-				_shot("brew-%d-%s" % [loop, ph])
 			if n == at + 90 and L[2] != "auto":
 				gs.pressed("gt_" + str(L[2]), g.journey)
 			if gs.stage == "react" and gs._age >= (1.3 if L[3] != "nod" else 1.0) and gs._age < 1.34 + (0.0 if L[3] != "nod" else -0.3):

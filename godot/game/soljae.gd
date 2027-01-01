@@ -65,7 +65,6 @@ var _ahead := 0.0  # seconds since the last frame the hidden-tab timer already c
 var _frame_us := 0  # Time.get_ticks_usec() at the last frame
 var _fixed_fps := OS.get_cmdline_args().has("--fixed-fps")  # probe runs step a fixed clock: no catch-up
 var _wake: JavaScriptObject  # web: the hidden-tab timer's callback
-var touch: TouchHud  # the native stick and jump (the web draws them in #hud)
 # B5 animals (systems/wildlife.gd, fox_space.gd, petting.gd, fish.gd).
 var j: Dictionary = {"foes": []}  # journey state; SaveStore's j once B7 loads it
 var space: FoxSpace
@@ -130,7 +129,6 @@ func _ready() -> void:
 	if not OS.has_feature("web"):
 		shade.add_child(HudShade.new())  # on the web the DOM's #hud::before draws it
 	var hud := TouchHud.new()
-	touch = hud
 	hud.jump.connect(_jump)
 	hud.look.connect(_look)
 	if FileAccess.file_exists("res://build_stamp.txt"):
@@ -774,8 +772,6 @@ func _clear_keys() -> void:  # main.js keys.clear()
 
 
 func _announce(text: String) -> void:  # main.js announce(): one noticeUntil, shared with combat's toasts
-	if guests and guests.busy():
-		return  # issue 1: the guest's face says it; no flavour line over it
 	if Probe.value("tourlog") == "1":
 		print("NOTE %.1f %s" % [elapsed, text])
 	Hud.put("toast", "text", text)
@@ -881,11 +877,7 @@ func _process(dt: float) -> void:
 				Tea.tick_phase(journey, dt)
 			if str(journey.get("phase", "")) != "":
 				tea.brew(maxi(0, player.ground))  # autoplay-story: the tour brews at every island's fire
-			tea_hud.hud_off = guests != null and guests.busy()  # issue 1: no stick, jump or other HUD while a guest is served
-			var hands_free := not OS.has_feature("web") and not tea_hud.hud_off
-			if touch.controls != hands_free:
-				touch.controls = hands_free
-				touch.queue_redraw()
+			tea_hud.hud_off = guests != null and guests.stage == "menu"  # issue 1
 			if garden == null:  # autoplay-story: a making keeps #hud hidden (showCamp would show it again every frame)
 				tea_hud.show()  # main.js showCamp() every frame (Hud.put drops unchanged values)
 		player.diving = Input.is_action_pressed("jump") and not brewing  # main.js keys.has('Space')
@@ -975,7 +967,7 @@ func _process(dt: float) -> void:
 			if anhaesan:
 				anhaesan.clear_camera(cam, player)  # gd-cast: a short, low boom on the 다원's roofed storeys
 		if hero:
-			hero.visible = (_talk.is_empty() or _talk_at.is_empty()) and not (guests and guests.hides_hero())  # main.js: hero hidden while a portrait talks; issue 1: his hands brew for the guest
+			hero.visible = _talk.is_empty() or _talk_at.is_empty()  # main.js: hero hidden while a portrait talks
 		if tea and ware_root >= 0:
 			Tea.Ware.pose(baked.rig_nodes, ware_root, ware.update(t, journey, brewing, tea.lesson))
 		if turn:
@@ -986,7 +978,7 @@ func _process(dt: float) -> void:
 		sea.update(player, dt)  # reads the swimmer only
 		_sea_hud()
 		if not journey.is_empty():
-			narrative.update(dt, player, journey, "closet" if guests and guests.busy() else mode, tour.running)  # issue 1: no other narration over the guest
+			narrative.update(dt, player, journey, mode, tour.running)
 		Audio.update(t, dt, garden.call("sound_state") if garden else _sound_state())
 	rig.update(t, dt, _hero_state(), HeroRig.body(player, _hero_j()))  # b4 HeroRig: character.js update()
 	hero_parts.update(_hero_state())
@@ -1322,15 +1314,14 @@ func _clear_crowns() -> void:
 			for tr: Dictionary in g.trees:
 				_crowns.append({"x": float(tr.x), "y": float(tr.y), "z": float(tr.z), "r": float(tr.r), "h": float(tr.h), "hidden": false})
 	var eye := cam.global_position
-	var me := guests.focus() if guests and guests.framing() else Vector3(player.x, player.y, player.z)  # issue 1: the guest or the table
-	var dx := eye.x - me.x
-	var dy := eye.y - me.y - 1.05
-	var dz := eye.z - me.z
+	var dx := eye.x - player.x
+	var dy := eye.y - player.y - 1.05
+	var dz := eye.z - player.z
 	var out: Array[Vector4] = []
 	for tr: Dictionary in _crowns:
-		var vx: float = tr.x - me.x
-		var vz: float = tr.z - me.z
-		var vy: float = tr.y + 0.68 * tr.h - me.y - 1.05
+		var vx: float = tr.x - player.x
+		var vz: float = tr.z - player.z
+		var vy: float = tr.y + 0.68 * tr.h - player.y - 1.05
 		var k := pow((tr.r + 0.38) / (0.39 * tr.h + 0.22), 2.0)
 		var u := clampf((vx * dx + vy * dy * k + vz * dz) / (dx * dx + dy * dy * k + dz * dz + 0.0001), 0.0, 1.0)
 		tr.hidden = (vx - u * dx) ** 2 + k * (vy - u * dy) ** 2 + (vz - u * dz) ** 2 < (tr.r + (0.52 if tr.hidden else 0.36)) ** 2
