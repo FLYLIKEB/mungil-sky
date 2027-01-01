@@ -24,6 +24,13 @@ const POUR := 4.6
 const DRINK := 6.6
 const VIEW := 9.6
 const DONE := 13.5
+const SEAT_H := 0.3  # hip height in seiza (pivot)
+const LEG_FOLD := 3.0  # knee: the shin back under the thigh
+const PLEAT_X := 1.1  # the hakama falls from the thighs to the mat
+const PLEAT_S := 0.55
+const SKIRT_X := 1.2
+const VIEW_EYE := Vector3(2.0, 3.3, -7.2)
+const VIEW_LOOK := Vector3(-2.6, 0.2, 16.0)
 
 var stage := ""  # "" | sit
 var id := ""
@@ -35,6 +42,7 @@ var _kettle: Node3D
 var _cup: Node3D
 var _stream: MeshInstance3D
 var _steam: CPUParticles3D
+var _sword: Node3D  # his sheathed sword, laid on the mat at his right while he sits
 var _marks := {}  # id -> the rolled mat left at a visited spot
 var _mats := {}
 
@@ -221,6 +229,13 @@ func _ready() -> void:
 	_steam.color_ramp = ramp
 	_steam.position = Vector3(0, 0.1, 0)
 	_kettle.add_child(_steam)
+	_sword = Node3D.new()
+	_sword.position = Vector3(0.36, 0.045, -0.35)
+	_sword.visible = false
+	_scene.add_child(_sword)
+	_part(_sword, _box(0.05, 0.045, 0.82), Color(0.12, 0.11, 0.12), Vector3(0, 0, 0))  # the scabbard, along the mat's right edge
+	_part(_sword, _box(0.09, 0.02, 0.03), Color(0.55, 0.45, 0.2), Vector3(0, 0.005, 0.43))  # the guard
+	_part(_sword, _box(0.04, 0.04, 0.2), Color(0.2, 0.16, 0.14), Vector3(0, 0, 0.55))  # the grip
 
 
 ## A rolled mat and three stones where he has sat (the record, drawn).
@@ -263,6 +278,7 @@ func use(p: Object, j: Dictionary) -> bool:
 	_cup.visible = true
 	_mat.scale = Vector3(1, 1, 0.02)
 	_kettle.rotation = Vector3.ZERO
+	_sword.visible = true  # the sword he takes off (pose() hides the one on his belt)
 	_stand(p)
 	return true
 
@@ -315,28 +331,47 @@ func _cue(_p: Object, name: String) -> void:
 		audio.call("cue", name)
 
 
-## Kneeling on the mat (seiza), hands on the knees; the cup at his mouth while he drinks.
+## Seiza on the mat: thighs forward, shins folded under, the hakama draped over the knees; hands on the
+## thighs while the kettle heats, then the cup held in both hands under his chin. The sword lies on the mat.
+const HOLD := Vector3(0.0, 0.47, 0.39)  # the cup in the torso's frame: both hands reach it (shoulders ±0.218, 0.406; arm 0.47)
+var _cup_home := Vector3.INF
+
+
 func pose(rig: HeroRig) -> void:
-	if stage == "" or rig == null or rig.pivot == null:
+	if rig == null or rig.pivot == null:
+		return
+	if _cup_home == Vector3.INF:
+		_cup_home = rig.cup.position
+	if stage == "":
+		rig.cup.position = _cup_home
 		return
 	var b := clampf((_age - LAY) / (KNEEL - LAY), 0.0, 1.0) * clampf((DONE - _age) / 0.8, 0.0, 1.0)
 	b = b * b * (3.0 - 2.0 * b)
-	rig.pivot.position.y = lerpf(rig.pivot.position.y, 0.36, b)
-	rig.pivot.rotation.x = lerpf(rig.pivot.rotation.x, 0.0, b)
+	rig.pivot.position.y = lerpf(rig.pivot.position.y, SEAT_H, b)
+	rig.pivot.rotation = rig.pivot.rotation.lerp(Vector3.ZERO, b)
+	rig.sheath.visible = false  # off his belt for the whole scene: laid on the mat at his right (_sword), away from the fox at his left
 	var drinking := _age > DRINK and _age < VIEW - 0.4
-	var sip := clampf(minf(_age - DRINK, VIEW - 0.4 - _age) / 0.5, 0.0, 1.0)
+	var sip := clampf(minf(_age - DRINK, VIEW - 0.4 - _age) / 0.6, 0.0, 1.0)
+	sip = sip * sip * (3.0 - 2.0 * sip)
 	for l: Dictionary in rig.limbs:
 		var s := float(l.s)
-		(l.leg as Node3D).rotation = (l.leg as Node3D).rotation.lerp(Vector3(-1.5, 0, s * 0.12), b)
-		(l.knee as Node3D).rotation = (l.knee as Node3D).rotation.lerp(Vector3(2.75, 0, 0), b)
+		var leg := l.leg as Node3D
+		leg.rotation = leg.rotation.lerp(Vector3(-PI / 2, 0, s * 0.06), b)
+		(l.knee as Node3D).rotation = (l.knee as Node3D).rotation.lerp(Vector3(LEG_FOLD, 0, 0), b)
+		var pl := l.pleats as Node3D
+		pl.rotation = pl.rotation.lerp(Vector3(PLEAT_X, 0, 0), b)
+		pl.scale = Vector3.ONE.lerp(Vector3(1.0, PLEAT_S, 1.0), b)
 		var arm := l.arm as Node3D
-		var rest := Vector3(-0.55, 0, s * 0.18)
-		if drinking and s > 0.0:
-			rest = rest.lerp(Vector3(-1.72, 0, -s * 0.46), sip)
-		arm.rotation = arm.rotation.lerp(rest, b)
-	rig.cup.visible = drinking and sip > 0.3
-	if drinking:
-		rig.head.rotation.x = lerpf(rig.head.rotation.x, 0.18, sip)
+		var knee_top := Vector3(s * 0.12, -0.02, 0.3)  # on his thigh
+		var hand := knee_top.lerp(HOLD + Vector3(s * 0.05, 0, 0), sip)
+		var q := HeroRig._arc_q(HeroRig.DOWN, (hand - arm.position).normalized())
+		arm.quaternion = arm.quaternion.slerp(q, b)
+	for i in rig.skirts.size():
+		var panel := rig.skirts[i]
+		panel.rotation.x = lerpf(panel.rotation.x, SKIRT_X, b)  # the coat's front falls over his lap
+	rig.cup.visible = drinking and sip > 0.05
+	rig.cup.position = _cup_home.lerp(HOLD, sip) if drinking else _cup_home
+	rig.head.rotation.x = lerpf(rig.head.rotation.x, 0.3 * sip + 0.12, b)  # eyes on the cup, then on the view
 
 
 ## The companion's place: at his left on the mat's edge, looking out with him.
@@ -358,8 +393,8 @@ func camera(cam: Camera3D, aspect: float) -> void:
 	if _age > VIEW:
 		var k := clampf((_age - VIEW) / 1.6, 0.0, 1.0)
 		k = k * k * (3.0 - 2.0 * k)
-		eye = eye.lerp(_at * Vector3(-0.4, 1.9, -3.0 if portrait else -2.5), k)  # behind the two of them
-		look = look.lerp(_at * Vector3(-0.4, 0.3, 4.0), k)
+		eye = eye.lerp(_at * (VIEW_EYE if portrait else VIEW_EYE * Vector3(1, 0.8, 0.8)), k)  # far behind and to his right: the two of them small at the foot of the frame
+		look = look.lerp(_at * VIEW_LOOK, k)  # out over the rim: the view fills the frame
 	cam.global_position = eye
 	cam.look_at(look, Vector3.UP)
 

@@ -74,6 +74,10 @@ func _initialize() -> void:
 						k = key
 				ok(k != "" and VistaTea.island_of(k) == int(row[1]), "tour row %d: %s on island %d" % [row[0], l, row[1]])
 	ok("찻자리" in TourExt.PREFIXES, "the tour knows 찻자리 errands")
+	for side: float in [-1.0, 1.0]:  # issue 3 follow-up: both hands reach the held cup (shoulder ±0.218, 0.406; arm 0.47)
+		var reach := (VistaTea.HOLD + Vector3(side * 0.05, 0, 0) - Vector3(side * 0.218, 0.406, 0)).length()
+		ok(absf(reach - 0.47) < 0.05, "hand %+d reaches the cup (%.2f m of 0.47)" % [int(side), reach])
+	ok(Vector2(VistaTea.VIEW_EYE.x, VistaTea.VIEW_EYE.z - VistaTea.SIT.z).length() > 6.0 and VistaTea.VIEW_LOOK.z > 10.0, "the view shot stands well back and looks out over the rim")
 	v = VistaTea.attach(root)
 
 
@@ -90,6 +94,12 @@ func _process(_d: float) -> bool:
 			ok(Vector2(you.x - sit.x, you.z - sit.z).length() < 0.01, "he kneels at the mat")
 			var fs := v.fox_seat()
 			ok(Vector2(float(fs.x) - sit.x, float(fs.z) - sit.z).length() < 1.2, "the fox sits beside him (%.2f m)" % Vector2(float(fs.x) - sit.x, float(fs.z) - sit.z).length())
+		if n == 41:  # the sword lies on the far side from the fox, clear of the fox, the tray and the stove
+			var sw: Node3D = v._sword
+			var tip_a := sw.position + Vector3(0, 0, -0.41)
+			var tip_b := sw.position + Vector3(0, 0, 0.65)
+			ok(sw.visible and sw.position.x * VistaTea.FOX.x < 0.0, "the sword is laid on his right, the fox sits at his left")
+			ok(Vector2(sw.position.x - VistaTea.FOX.x, sw.position.z - VistaTea.FOX.z).length() > 1.0 and absf(sw.position.x) > 0.3 and tip_b.z < 0.42 and tip_a.z > -0.9, "the sword clears the fox, the tray and the stove and stays on the mat")
 		if not spent and int(j.leaves) == 1:
 			spent = true
 			ok(int(j.water) == 1 and not j.jar.has("stone"), "one cup: a leaf and the jar's water")
