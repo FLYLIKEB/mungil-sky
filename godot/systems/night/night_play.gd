@@ -18,6 +18,8 @@ const DARK := 0.5  # Daylight.night from which it is night here
 const FADE := 1.6  # lantern on/off per second
 const OFF_FOR := 2.4  # the tour: dark this long, then lit again
 const AUTO := 3.6
+const SHOT := 2.6  # s the press holds the side shot (him and the lantern, not his back over it)
+const LAMP_Y := 1.3  # the post's lantern above the ground, when its mesh is not found
 const MOTES := 34
 const NEAR := Vector2(1.0, 4.5)  # m round him where a firefly appears
 const FAR := 6.5  # further than this and it comes back near him
@@ -28,6 +30,9 @@ var _baked: Node
 var _hosts := {}  # island -> [[GeometryInstance3D, surface, ShaderMaterial base, ShaderMaterial copy]]
 var _level := {}  # island -> 0..1 lit
 var _auto := 0.0
+var _shot := 0.0  # s left of the side shot that shows the post's lantern going out / coming on
+var _shot_at := Vector3.ZERO  # the post's lantern
+var _shot_island := -1
 var _auto_island := -1
 var _back := -1.0  # the hour to return to after the tour's night
 var _motes: MultiMeshInstance3D
@@ -93,6 +98,24 @@ func spot(home: int) -> Variant:
 	return {"x": c.x + STAND.x, "z": c.z + STAND.z, "act": "use"}
 
 
+## The 등롱 press: from the side, so the lantern is not behind him.
+func framing() -> bool:
+	return _shot > 0.0
+
+
+func camera(cam: Camera3D, aspect: float, p: Object) -> void:
+	var him := Vector3(float(p.get("x")), float(p.get("y")) + 0.9, float(p.get("z")))
+	var flat := Vector3(_shot_at.x - him.x, 0.0, _shot_at.z - him.z)
+	var side := flat.cross(Vector3.UP).normalized() if flat.length() > 0.05 else Vector3.RIGHT
+	var f := fire(_shot_island)
+	if side.dot(Vector3(f.x - him.x, 0.0, f.z - him.z)) > 0.0:
+		side = -side  # the side away from the fire: nothing between the lens and the two of them
+	var mid := (him + _shot_at) * 0.5
+	var r := 3.4 if aspect < 0.8 else 2.8
+	cam.global_position = mid + side * r - flat.normalized() * 0.6 + Vector3(0.0, 0.5, 0.0)
+	cam.look_at(mid, Vector3.UP)
+
+
 func busy() -> bool:
 	return _auto > 0.0
 
@@ -119,6 +142,18 @@ func use(p: Object, j: Dictionary, by_tour := false) -> bool:
 
 
 func _toggle(j: Dictionary, i: int) -> void:
+	_shot = SHOT
+	_shot_island = i
+	_shot_at = fire(i) + POST + Vector3(0.0, LAMP_Y, 0.0)
+	var best := 9.0
+	for h: Array in hosts(i):  # the paper lantern itself: the lamp mesh nearest the post
+		var g: GeometryInstance3D = h[0]
+		if is_instance_valid(g) and g.is_inside_tree():
+			var c := g.global_transform * g.get_aabb().get_center()
+			var d := Vector2(c.x - _shot_at.x, c.z - _shot_at.z).length()
+			if d < best:
+				best = d
+				_shot_at = c
 	if lit(j, i):
 		box(j)[str(i)] = false
 	else:
@@ -159,6 +194,7 @@ func hosts(i: int) -> Array:
 
 func update(dt: float, p: Object, j: Dictionary, label: String, held: bool) -> void:
 	_t += dt
+	_shot = maxf(_shot - dt, 0.0) if near(p) == _shot_island else 0.0  # walked off: the usual camera
 	if _auto > 0.0:
 		var was := _auto
 		_auto -= dt

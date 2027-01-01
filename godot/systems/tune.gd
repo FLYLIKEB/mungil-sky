@@ -578,11 +578,11 @@ func _goto(place: String) -> void:
 		var ks := kf * CharcoalKiln.STAND
 		_goto("@%f,%f,%f,%f,0" % [ks.x, ks.y + 0.6, ks.z, kf.basis.get_euler().y])
 		return
-	if place == "vista":  # issue 3 captures: 문길 on 솔재's 찻자리, a leaf and water in hand (the use button shows)
+	if place == "vista" or place.begins_with("vista."):  # issue 3 captures: 문길 on 솔재's 찻자리 (vista.herb / vista.stone: the other rims), a leaf and water in hand (the use button shows)
 		game.journey.merge({"leaves": 6, "water": 6, "phase": ""}, true)
-		var f := VistaTea.frame("soljae")
+		var f := VistaTea.frame(place.get_slice(".", 1) if place.contains(".") else "soljae")
 		var at := f * Vector3(0, 0, -0.9)
-		_goto("@%f,%f,%f,%f,0" % [at.x, at.y + 0.6, at.z, f.basis.get_euler().y])
+		_goto("@%f,%f,%f,%f,%d" % [at.x, at.y + 0.6, at.z, f.basis.get_euler().y, VistaTea.island_of(place.get_slice(".", 1) if place.contains(".") else "soljae")])
 		return
 	if place == "duel" and game.get("turn"):  # 대결 바로 보기: 이슬터's errand done, 문길 before 오리베, the duel opens
 		CombatTurn.on = true

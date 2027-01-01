@@ -1110,6 +1110,8 @@ func _process(dt: float) -> void:
 			guests.camera(cam, aspect)  # issue 1: the guest while choosing, brewing for them and reacting
 		elif rebuild and rebuild.framing():
 			rebuild.camera(cam, aspect)  # issue 6: a stage rose: the hall from the path for a moment
+		elif night and night.framing():
+			night.camera(cam, aspect, player)  # issue 8: 등롱: him and the post's lantern from the side
 		elif brewing:
 			var eye: Array[Vector3] = Tea.camera(_fire(), journey, aspect, tea.lesson) if player.ground <= 0 else _tea_side_shot(aspect)
 			cam.global_position = eye[0]

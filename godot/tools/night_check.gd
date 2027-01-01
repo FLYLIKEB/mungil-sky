@@ -147,7 +147,7 @@ func _process(_d: float) -> bool:
 			at = n + int((VistaTea.VIEW + 2.0) * 60)
 		7:
 			var cam: Camera3D = g.cam
-			var moon_at: Vector3 = cam.global_position + _day().sun_dir * 150.0
+			var moon_at: Vector3 = cam.global_position + _day().moon_dir * 150.0
 			var him := Vector3(g.player.x, g.player.y + 0.6, g.player.z)
 			ok(cam.is_position_in_frustum(moon_at) and cam.is_position_in_frustum(him), "the last shot holds him and the moon")
 			step = 8

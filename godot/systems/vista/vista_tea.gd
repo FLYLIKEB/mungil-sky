@@ -123,7 +123,7 @@ static func moons(j: Dictionary) -> Dictionary:
 
 ## issue 8: at night the mat turns on its spot to face the moon (he looks at it, the last shot over his shoulder).
 static func moon_frame(k: String) -> Transform3D:
-	var sky: Vector3 = NightPlay.day().sun_dir if NightPlay.day() else Vector3.FORWARD  # the night sky's crescent stands where the sun's direction points
+	var sky: Vector3 = NightPlay.day().moon_dir if NightPlay.day() else Vector3.FORWARD  # the night sky's crescent stands where the sun's direction points
 	return Transform3D(Basis(Vector3.UP, atan2(sky.x, sky.z)), frame(k).origin)
 
 
@@ -440,7 +440,7 @@ func camera(cam: Camera3D, aspect: float) -> void:
 		var k := 1.0 if moon else clampf((_age - VIEW) / 1.6, 0.0, 1.0)  # issue 8: a cut, a glide from his face round to his back would brush his head
 		k = k * k * (3.0 - 2.0 * k)
 		if moon:  # issue 8: from behind him and the fox, up to the moon they face
-			var sky: Vector3 = NightPlay.day().sun_dir
+			var sky: Vector3 = NightPlay.day().moon_dir
 			var him := _at * Vector3(-0.3, MOON_UP, SIT.z)
 			var away := Vector3(sky.x, 0.0, sky.z).normalized()
 			var e := him - away * MOON_BACK - away.cross(Vector3.UP) * MOON_SIDE

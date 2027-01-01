@@ -235,7 +235,7 @@ func _process(_dt: float) -> void:
 	mat.set_shader_parameter(&"emit_set", Vector4(_num("emit.only"), _num("emit.pool"), _num("emit.halo"), 0.0))
 	var moon := _level(_kinds.get("moon", {}), "moon", dusk, all, t, 0.0) * night
 	var star := _level(_kinds.get("star", {}), "star", dusk, all, t, 0.0) * night
-	var sun: Vector3 = _day.get("sun_dir") if _day else Vector3.UP
+	var sun: Vector3 = _day.get("moon_dir") if _day else Vector3.UP
 	mat.set_shader_parameter(&"emit_sky", Vector4(moon, star, 0.0, 0.0))
 	mat.set_shader_parameter(&"emit_moon", (sun + Vector3(0.016, 0.012, 0.004)).normalized())
 	Glow.emitting(all > 0.0)
