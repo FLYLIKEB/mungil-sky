@@ -268,9 +268,9 @@ func _bond(tour: Tour, p: Object, j: Dictionary) -> Variant:
 	var fish := sp.begins_with("물고기")
 	var a: Variant = _ask("animal", [j, tour.home, sp])
 	if a == null:
-		if TourTable.rule(_row(tour, tour.label), tour.label) == "resident" and _missing == "":
-			return null  # wait for the resident until the table's timeout
-		_finish(tour, "대상 없음" if _missing == "" else "연결 전: " + _missing)
+		if TourTable.rule(_row(tour, tour.label), tour.label) == "resident" and _missing == "" and tour.age <= 10.0:
+			return null  # wait for the resident a little (coordinator: not the table's 90 s)
+		_finish(tour, ("상주 없음" if TourTable.rule(_row(tour, tour.label), tour.label) == "resident" else "대상 없음") if _missing == "" else "연결 전: " + _missing)
 		return null
 	if Tour._t(a.get("absent")) and tour.age > 10.0:  # coordinator: no 90 s idle at an empty den
 		_finish(tour, "상주 없음")

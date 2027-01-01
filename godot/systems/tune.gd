@@ -70,6 +70,9 @@ func _init(g: Node) -> void:
 	_key("wind.gust", "돌풍 세기 (배수)", 0, 5, 1.0)
 	_key("leaf.sway", "나뭇잎 빛 흔들림 (배수)", 0, 5, 1.0)
 	_key("water.waves", "물결 세기 (배수)", 0, 5, 1.0)
+	for k: String in Komorebi.KEYS:  # render/komorebi: sunlight through the leaves (0 = the current picture)
+		var d: Array = Komorebi.KEYS[k]
+		_key(k, d[0], d[1], d[2], d[3])
 	_key("grade.saturation", "채도 (배수)", 0, 3, 1.0)
 	_key("grade.contrast", "대비 (배수)", 0, 3, 1.0)
 	_key("grade.brightness", "밝기 (배수)", 0, 3, 1.0)
@@ -103,6 +106,7 @@ func _init(g: Node) -> void:
 		for d: Dictionary in m.shader.get_shader_uniform_list():
 			if d.name == "night" or d.name == "warmth":
 				_time_base.append([m, d.name, m.get_shader_parameter(d.name)])
+	Komorebi.install(baked)  # before the first frame: later changes are uniforms only
 	_patch_shaders()
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval(POLL, true)
@@ -177,6 +181,8 @@ func apply(data: Dictionary) -> void:
 		game.baked.set_uniform(&"tune_shaft", _num("sun.shafts"))
 	if groups.has("water"):
 		game.baked.set_uniform(&"tune_water", _num("water.waves"))
+	if groups.has("komorebi"):
+		Komorebi.set_values(_num("komorebi.strength"), _num("komorebi.size"), _num("komorebi.soft"), _num("komorebi.glow"))
 	cam_distance = _num("camera.distance")
 	cam_height = _num("camera.height")
 	fov = _num("camera.fov")
