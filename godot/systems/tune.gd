@@ -100,6 +100,7 @@ func _init(g: Node) -> void:
 	_patch_shaders()
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval(POLL, true)
+		JavaScriptBridge.eval("mgTune.keys=%s" % JSON.stringify(_keys), true)  # studio: {key: [desc, min, max, default]} of this build
 	else:
 		_path = Probe.value("tune")
 
