@@ -115,7 +115,7 @@ func _apply_cheeks() -> void:
 		for n in Cheek.IDX.size():  # another face (not the character.js grid): leave it alone
 			var i: int = Cheek.IDX[n]
 			if _skin_rest[i].distance_to(Vector3(Cheek.BASE[n * 3], Cheek.BASE[n * 3 + 1], Cheek.BASE[n * 3 + 2])) > 1e-3:
-				push_warning("HeroParts: face skin differs from hero_cheek_data, cheek off")
+				push_warning("HeroParts: face skin differs from hero_cheek_data, cheek off DBG n=%d i=%d got=%s want=%s faces=%d" % [n, i, _skin_rest[i], Vector3(Cheek.BASE[n * 3], Cheek.BASE[n * 3 + 1], Cheek.BASE[n * 3 + 2]), rig._faces.size()])
 				_skin = {}
 				_skin_rest = PackedVector3Array()
 				return
