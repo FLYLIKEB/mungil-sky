@@ -46,7 +46,7 @@ const FIGHTS_AFTER := [0, 1, 2, 4, 5]  # §1 #5, j.finished
 
 const ROWS := [
 	[1, 0, 0, [], 0.0, "", ""],
-	[2, 0, 0, ["교감 · 고양이"], 15.0, "skip", ""],
+	[2, 0, 0, ["만남 · 안개산", "교감 · 고양이"], 15.0, "skip", ""],  # 만남: autoplay-story, the story before the chores (up to six 안개산 talks a visit, TourCast); was row 10
 	[3, 0, 0, ["교감 · 강아지"], 15.0, "skip", ""],
 	[4, 0, 0, ["교감 · 산토끼"], 15.0, "again", ""],
 	[5, 0, 0, ["교감 · 산새"], 15.0, "skip", ""],
@@ -54,10 +54,10 @@ const ROWS := [
 	[7, 0, 0, ["교감 · 물고기(개울)"], 15.0, "skip", ""],
 	[8, 0, 0, ["다원 · 가꾸기"], 20.0, "none", ""],
 	[9, 0, 0, ["다원 · 따기", "물 긷기 · 안개산", "찻자리 · 솔재 벼랑", "숯 · 나무", "숯 · 굽기", "돌탑 · 솔재", "밤 · 등롱", "달맞이 · 솔재 벼랑"], 20.0, "none", ""],  # 물 긷기: issue 2 (systems/water); 찻자리: issue 3 (systems/vista); 숯: issue 4 (systems/charcoal); 밤 · 달맞이: issue 8 (systems/night); 돌탑: issue 10 (systems/path_props)
-	[10, 0, 0, ["제다 · 이어 하기", "만남 · 안개산"], 20.0, "stage", ""],  # 만남: autoplay-story (2), up to four 안개산 talks (TourCast)
+	[10, 0, 0, ["제다 · 이어 하기"], 20.0, "stage", ""],
 	[11, 0, 0, [], 0.0, "", ""],
 	[12, 4, 1, [], 0.0, "", ""],
-	[13, 4, 1, ["교감 · 붉은여우"], 15.0, "again", ""],
+	[13, 4, 1, ["만남 · 숲의 다실", "교감 · 붉은여우"], 15.0, "again", ""],  # 만남: autoplay-story, 요괴 다인's bout at the forest 다실 gate before the chores (duels.json yokai)
 	[14, 4, 1, ["교감 · 멧돼지"], 20.0, "resident", ""],
 	[15, 4, 1, ["다원 · 따기 · 재래종", "찻자리 · 약초섬 끝"], 20.0, "none", ""],
 	[16, 4, 1, ["제다 · 녹차"], 20.0, "stage", ""],
@@ -77,7 +77,7 @@ const ROWS := [
 	[30, 2, 4, ["흙 · 캐기", "흙 · 반죽", "물레 · 빚기", "물레 · 굽깎기", "흙 · 말리기"], 20.0, "stage", ""],
 	[31, 2, 4, [], 0.0, "", ""],
 	[32, 3, 5, [], 0.0, "", ""],
-	[33, 3, 5, ["꾸미기 · 다실", "교감 · 산토끼", "교감 · 산새"], 15.0, "again", ""],  # 꾸미기: issue 7 (systems/decor)
+	[33, 3, 5, ["만남 · 솔재 다실", "꾸미기 · 다실", "교감 · 산토끼", "교감 · 산새"], 15.0, "again", ""],  # 만남: autoplay-story, 센리큐's spar after his name (one sword press at the guest spot), then his last line after the peace; 꾸미기: issue 7 (systems/decor)
 	[34, 3, 5, ["바다로", "벼랑 오르기 · 높은 벽"], 15.0, "cliff", ""],
 	[35, 3, 5, [], 0.0, "", ""],
 	[36, 2, 6, ["길 열기", "교감 · 반달가슴곰"], 90.0, "resident", ""],

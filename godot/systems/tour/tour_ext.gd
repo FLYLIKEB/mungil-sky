@@ -85,6 +85,7 @@ func _fresh() -> void:
 	_path.clear()
 	_roaded = false
 	_who = ""
+	_leaving = false
 
 
 func handles(label: String) -> bool:
@@ -98,7 +99,7 @@ func handles(label: String) -> bool:
 
 ## Sea legs may start past the island rim, so the "back to the village" walk stays off.
 func roams(label: String) -> bool:
-	return TourTable.sea(label) or label in ["만남 · 안개산", "물 긷기 · 안개산"]  # autoplay-story: the 다원 and its creek are past 솔재's rim
+	return TourTable.sea(label) or label in ["만남 · 안개산", "물 긷기 · 안개산", "만남 · 숲의 다실", "만남 · 돌샘"]  # autoplay-story: the 다원 and its creek are past 솔재's rim
 
 
 func bonding(label: String) -> bool:
@@ -134,11 +135,16 @@ func plan(tour: Tour, p: Object, j: Dictionary) -> void:
 			for l: String in r[3]:
 				if _wanted(tour, l, add):
 					add.append(l)
+		if tour.home == 0 and _ask("meeting", [0]) != null and _wanted(tour, "만남 · 안개산", add):
+			add.push_front("만남 · 안개산")  # autoplay-story: 솔재's other visit a lap meets too when someone is due (the story before the chores)
 	else:
 		for sp: String in TourTable.SMALL.get(tour.home, []):
 			if _wanted(tour, "교감 · " + sp, add):
 				add.append("교감 · " + sp)
 				break
+		if tour.home == 0 and _ask("meeting", [0]) != null and _wanted(tour, "만남 · 안개산", add):  # autoplay-story: the 안개산 people from the first visit, right after the visit's own story errand
+			var after := tour.tasks.find("이야기")
+			tour.tasks.insert(after + 1 if after >= 0 else maxi(0, tour.tasks.find("출발")), "만남 · 안개산")
 		if tour.home == 4:
 			var at := tour.tasks.find("차 한 잔")
 			for l: String in ["제다 · 녹차", "다원 · 따기 · 재래종"]:
@@ -508,12 +514,15 @@ func _school(tour: Tour, p: Object, j: Dictionary) -> Variant:
 ## round), each walked along the cast_walk chain and opened with E; the talk itself runs on the
 ## tour's talk branch (nextLine = the first choice). Then back down the chain to the spur root.
 ## _sub: 1 pick, 2 walk, 3 talk, 4 down (never 0 after the start: the row clock stays off).
-const MEETS := 4
+const MEETS := 6
 const MEET_LEG := 40.0  # s per leg before it counts as stuck (cast_walk LIMIT)
 var _path: Array[Vector2] = []
 var _who := ""
 var _met := 0
 var _heard := -1
+var _spot := Vector2.ZERO
+var _leaving := false
+var _missed: Array[String] = []  # this visit's people not reached (not asked again until the next visit)
 var _roaded := false  # 물 긷기 · 안개산: the road leg is walked
 
 
@@ -521,9 +530,10 @@ func _meet(tour: Tour, p: Object, dt: float) -> Variant:
 	if _sub == 0:
 		_sub = 1
 		_met = 0
+		_missed.clear()
 	match _sub:
 		1:
-			var m: Variant = _ask("meeting", [tour.home]) if _met < MEETS else null
+			var m: Variant = _ask("meeting", [tour.home, _missed]) if _met < MEETS else null
 			if m == null:
 				_sub = 4
 				_path.clear()
@@ -532,17 +542,36 @@ func _meet(tour: Tour, p: Object, dt: float) -> Variant:
 				_timer = 0.0
 				return null
 			_who = str(m.id)
-			_path = _meet_path(p, _who, Vector2(float(m.x), float(m.z)))
+			_spot = Vector2(float(m.x), float(m.z))
+			_path = _meet_path(p, _who, _spot)
 			_timer = 0.0
 			_heard = -1
 			_sub = 2
 		2:
-			var v := _walk_path(tour, p, dt, 0.12 if TourCast.stop(_who) >= 0 else 0.9)
+			var out := _out_of_room(tour, p)
+			if not out.is_empty():
+				return out
+			var v := _walk_path(tour, p, dt, 0.12 if TourCast.stop(_who) >= 0 and _path.size() > 0 and not TourCast.in_back(_path[-1]) else 0.9)
 			if not v.is_empty():
 				return v
 			_sub = 3
 		3:
-			if _who.begins_with("duel."):  # the bout opens by itself 5 m from him; the tour waits (soljae: not stepped while it runs)
+			if _who.begins_with("talk."):  # 센리큐's line after the peace: E once, the talk branch reads it
+				if _heard < 0:
+					_heard = 0
+					tour._act("use", 0.6)
+					return null
+				_ask("told", [_who])
+				_met += 1
+				_sub = 1
+				return null
+			if _who.begins_with("duel."):  # the bout opens by itself near him (센리큐: one sword press); the tour waits (soljae: not stepped while it runs)
+				if _heard < 0:
+					_heard = 0
+					var key := str(_ask("duel_key", [_who]))
+					if key != "":
+						tour._act(key, 0.3)
+						return null
 				_timer += dt
 				if _ask("duel_won", [_who]) == true:
 					_met += 1
@@ -556,6 +585,7 @@ func _meet(tour: Tour, p: Object, dt: float) -> Variant:
 			if _heard < 0:
 				if str(_ask("meet_near", [p])) != _who:
 					_record(tour, tour.label, "말 걸기 닿지 않음 · " + _who)
+					_missed.append(_who)
 					_met += 1
 					_sub = 1
 					return null
@@ -578,18 +608,47 @@ func _meet(tour: Tour, p: Object, dt: float) -> Variant:
 ## spur points and the person's own spot (the elder on 솔재: down the chain, then straight).
 func _meet_path(p: Object, who: String, spot: Vector2) -> Array[Vector2]:
 	var s := TourCast.stop(who)
+	if s >= 0 and TourCast.in_back(spot) and int(Tour._n(p.get("ground"))) == 0:  # moved to the back yard after the first talk (cast later)
+		var out_back := TourCast.path(p, TourCast.YARD)
+		out_back.append_array(TourCast.back_path(spot))
+		return out_back
 	if s >= 0:
 		return TourCast.path(p, s)
 	var off: Array = TourCast.OFF.get(who, [-1, []])
 	var out: Array[Vector2] = []
+	if TourCast.stop(who) < 0 and not TourCast.OFF.has(who) and int(Tour._n(p.get("ground"))) != 0:
+		out = TourCast.road(p, int(Tour._n(p.get("ground"))))  # 요괴 다인: the tour road up to the forest 다실's gate
 	if int(off[0]) >= 0:
 		out = TourCast.path(p, int(off[0]))
 	elif TourCast.on_chain(p) > 0:
 		out = TourCast.path(p, 0)
+	var g := int(Tour._n(p.get("ground")))
+	if (who == "elder" and g == 0) or (who == "rower" and g == 5):  # along the island's road first (the elder from its side, not through his wall; the rower from 돌샘's west spout)
+		out.append_array(TourCast.road_to(out[-1] if not out.is_empty() else Vector2(float(p.x), float(p.z)), g, spot))
 	for w: Variant in off[1]:
 		out.append(TourCast.point(w))
 	out.append(spot)
 	return out
+
+
+## Out of the visit's own room first (솔재's merchant shop after its 이야기): the tour's door path
+## (homes.js visitAim), then the meeting's path again from outside. {} = not in a room.
+func _out_of_room(tour: Tour, p: Object) -> Dictionary:
+	var site: Variant = Tour.world.get("homes", {}).get(tour.home)
+	if site == null or not site.room or int(Tour._n(p.get("ground"))) != tour.home:
+		return {}
+	var l := Tour.local(site, p)
+	if not (Tour.inside(site, p) or (absf(float(l.u)) < 0.76 and float(l.v) > 1.6 and float(l.v) < 3.78)):
+		if _leaving:
+			_leaving = false
+			_path = _meet_path(p, _who, _spot)
+			_timer = 0.0
+		return {}
+	_leaving = true
+	var aim: Variant = Tour.visit_aim(site, p, false)
+	var d := Vector2(float(aim.x) - float(p.x), float(aim.z) - float(p.z))
+	var v := d.normalized() * (1.0 if d.length() > 1.2 else 0.45)
+	return {"x": v.x, "z": v.y}
 
 
 ## One leg at a time (cast_walk: full stick, 0.45 within 1.2 m). {} once the last point is reached.

@@ -602,7 +602,7 @@ func _use() -> void:
 		return  # issue 3: the tour's 찻자리
 	if charcoal and (charcoal.busy() or charcoal.use(player, journey)):
 		return  # issue 4: the tour's 숯 · 굽기
-	if decor and (decor.busy() or decor.use(player, journey, true)):
+	if decor and (decor.busy() or (tour.label.begins_with("꾸미기") and decor.use(player, journey, true))):  # autoplay-story: only its own errand (the fire's 차 한 잔 stands on the same spot), as 밤 below
 		return  # issue 7: the tour's 꾸미기 · 다실
 	if night and tour.label.begins_with("밤") and (night.busy() or night.use(player, journey, true)):
 		return  # issue 8: the tour's 밤 · 등롱 (only that errand may turn the hour)
@@ -1068,7 +1068,10 @@ func _process(dt: float) -> void:
 			# main.js: actionLabel($('tour'), 'Ⅱ ' + tour.label + ' · ', 'P ', '멈춤')
 			var full := "Ⅱ " + tour.label + " · P 멈춤"
 			Hud.put("tour", "html", '<span class="actionLabel" data-full="%s"><span>Ⅱ %s · <span>P </span>멈춤</span></span>' % [full, tour.label])
-		player.update(dt, Vector2.ZERO if garden or brewing or turning or _held() or travel != null or not _talk.is_empty() or mode == "end" else GameInput.move_vector(), travel)  # main.js: travel?.x ?? stick
+		var flown := player.update(dt, Vector2.ZERO if garden or brewing or turning or _held() or travel != null or not _talk.is_empty() or mode == "end" else GameInput.move_vector(), travel)  # main.js: travel?.x ?? stick
+		if flown == "seal":  # main.js loop: event 'seal' → j.timber++ (the ferry's plank: the hall's timber past the first pine)
+			journey.timber = int(journey.get("timber", 0)) + 1
+			Audio.cue("seal")
 		if combat and not turning:
 			combat.status()
 			if t > combat.notice_until and combat.notice_until > -INF:  # main.js: t > noticeUntil

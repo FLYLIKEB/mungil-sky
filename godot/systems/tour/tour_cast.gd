@@ -80,6 +80,34 @@ const PASS := [Vector3(-6.0, 0.0, 12.0), Vector3(-12.0, 0.0, 8.0), Vector3(-12.0
 	Vector2(104.0, -1.0), Vector2(107.0, -0.5)]  # west of the 갱도 rock (v 1.6-8.4); from u 107 straight up, as tools/combat_turn_demo walks
 
 
+## The back yard (cast.json later: 다온 by the well, 산하 at the 갱도 mouth, after their first talk):
+## from the yard west round the building, then along behind it north of the well. Walked back the same way.
+const BACK := [Vector3(-6.0, 0.0, 12.0), Vector3(-12.0, 0.0, 8.0), Vector3(-12.0, 0.0, -8.5)]
+const BACK_EAST := Vector3(0.0, 0.0, -8.5)  # past the well (x -4.8..-3.2, z -11.3..-9.7) for the 갱도 side
+const YARD := 5  # the chain stop the back and the pass routes leave from
+
+
+## x/z in the 다원 frame.
+static func frame(q: Vector2) -> Vector3:
+	return Anhaesan.site().affine_inverse() * Vector3(q.x, Anhaesan.site().origin.y, q.y)
+
+
+static func in_back(q: Vector2) -> bool:
+	var f := frame(q)
+	return f.z < -7.2 and f.z > -15.5 and absf(f.x) < 14.0
+
+
+## From the yard to a back-yard spot.
+static func back_path(spot: Vector2) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for w: Variant in BACK:
+		out.append(point(w))
+	if frame(spot).x > -2.0:
+		out.append(point(BACK_EAST))
+	out.append(spot)
+	return out
+
+
 ## World x/z of chain stop i.
 static func at(i: int) -> Vector2:
 	return point(CHAIN[i][1])
@@ -126,6 +154,13 @@ static func path(p: Object, to: int) -> Array[Vector2]:
 			out.append(point(PASS[k]))
 		from = int(OFF["duel.mujin"][0])
 		out.append(at(from))
+	elif from < 0 and int(Tour._n(p.get("ground"))) == 0 and in_back(Vector2(float(p.x), float(p.z))):  # in the back yard: back round the west side
+		if frame(Vector2(float(p.x), float(p.z))).x > -2.0:
+			out.append(point(BACK_EAST))
+		for k in range(BACK.size() - 1, -1, -1):
+			out.append(point(BACK[k]))
+		from = YARD
+		out.append(at(from))
 	elif from < 0:
 		from = 0
 		out.append_array(approach(p))
@@ -140,6 +175,33 @@ static func path(p: Object, to: int) -> Array[Vector2]:
 	return out
 
 
+## Along island i's tour road from its point nearest `from` to the one nearest `spot` (the elder on 솔재:
+## he sits north of the road behind his broken wall, reached from the road's side). [] off it.
+static func road_to(from: Vector2, i: int, spot: Vector2) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var home: Variant = Tour.world.get("homes", {}).get(i)
+	if home == null:
+		return out
+	var road: Array = home.road
+	var a := _nearest(road, from)
+	var b := _nearest(road, spot)
+	var step := 1 if b >= a else -1
+	var k := a
+	while k != b:
+		k += step
+		if k == b or absi(k - a) % 3 == 0:
+			out.append(Vector2(float(road[k].x), float(road[k].z)))
+	return out
+
+
+static func _nearest(road: Array, q: Vector2) -> int:
+	var best := 0
+	for k in road.size():
+		if Vector2(float(road[k].x), float(road[k].z)).distance_to(q) < Vector2(float(road[best].x), float(road[best].z)).distance_to(q):
+			best = k
+	return best
+
+
 ## Past the 다원's back (the pass path), where the way down is round the building.
 static func behind(p: Object) -> bool:
 	return int(Tour._n(p.get("ground"))) == 0 and Anhaesan.uv(float(p.x), float(p.z)).x > 100.0
@@ -148,17 +210,28 @@ static func behind(p: Object) -> bool:
 ## From 솔재 to the spur root: along the tour road to the merchant's gate (tour_world homes["0"].road),
 ## not straight (that line runs into the elder's broken wall west of the start). [] off 솔재.
 static func approach(p: Object) -> Array[Vector2]:
+	if Vector2(float(p.x), float(p.z)).length() > 18.0:
+		var none: Array[Vector2] = []
+		return none  # already out on the spur
+	return road(p, 0)
+
+
+## The tour road of island `i` (tour_world homes[i].road) from its point nearest p to its end (the gate). [] off it.
+static func road(p: Object, i: int) -> Array[Vector2]:
 	var out: Array[Vector2] = []
-	var home: Variant = Tour.world.get("homes", {}).get(0)  # int keys (autoplay.gd loads them so)
-	if home == null or int(Tour._n(p.get("ground"))) != 0 or Vector2(float(p.x), float(p.z)).length() > 18.0:
-		return out  # off 솔재, or already out on the spur
+	var home: Variant = Tour.world.get("homes", {}).get(i)  # int keys (autoplay.gd loads them so)
+	if home == null or int(Tour._n(p.get("ground"))) != i:
+		return out
 	var road: Array = home.road
+	var who: Variant = (Tour.world.places[i] as Dictionary).get("resident")
 	var here := Vector2(float(p.x), float(p.z))
 	var first := 0
 	for k in road.size():
 		if Vector2(float(road[k].x), float(road[k].z)).distance_to(here) < Vector2(float(road[first].x), float(road[first].z)).distance_to(here):
 			first = k
 	for k in range(first, road.size(), 6):
-		out.append(Vector2(float(road[k].x), float(road[k].z)))
+		var q := Vector2(float(road[k].x), float(road[k].z))
+		if q.distance_to(here) > 2.0 and (who == null or q.distance_to(Vector2(float(who.x), float(who.z))) > 1.3):  # 약초섬's road starts on its resident
+			out.append(q)
 	out.append(Vector2(float(road[-1].x), float(road[-1].z)))
 	return out

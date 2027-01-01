@@ -284,7 +284,7 @@ const STEPS := {"다원 · 따기": ["tea:pick"], "다원 · 따기 · 재래종
 ## autoplay-story (2): the next 안개산 talk, round by round in script order (TourCast.ORDER):
 ## everyone's first meeting, then the second... {id, x, z} or null. On 돌샘 (home 5) the rower,
 ## once 소월 has had her first talk and before her second (REPORT 00-2, 7-1).
-func meeting(home: int) -> Variant:
+func meeting(home: int, skip: Array = []) -> Variant:
 	var c: Cast = game.cast if game != null else null
 	if c == null:
 		return null
@@ -292,6 +292,16 @@ func meeting(home: int) -> Variant:
 	if home == 5:
 		if int(c.progress.get("rower", 0)) == 0 and int(c.progress.get("sowol", 0)) == 1:
 			best = c.person("rower")
+	elif home == 4:
+		best = _memory_duel(4)
+		if not best.is_empty():
+			return best
+	elif home == 3:
+		best = _drawn_duel(3)
+		if best.is_empty():
+			best = _peace_talk(3)
+		if not best.is_empty():
+			return best
 	elif home == 0:
 		var duel := _duel_due()
 		if not duel.is_empty():
@@ -300,7 +310,9 @@ func meeting(home: int) -> Variant:
 		for id: String in TourCast.ORDER:
 			var q := c.person(id)
 			var n := int(c.progress.get(id, 0))
-			if not q.is_empty() and (TourCast.stop(id) >= 0 or TourCast.OFF.has(id)) and n < (q.talk as Array).size() and n < low:
+			if id == "sowol" and n == 1 and int(c.progress.get("rower", 0)) == 0:
+				continue  # REPORT 00-2 7-1: the rower on 돌샘 comes between 소월's first and second talk
+			if not q.is_empty() and not skip.has(id) and (TourCast.stop(id) >= 0 or TourCast.OFF.has(id)) and n < (q.talk as Array).size() and n < low:
 				low = n
 				best = q
 	if best.is_empty():
@@ -321,6 +333,56 @@ func _duel_due() -> Dictionary:
 			var at := CombatTurn._xz(x.hero_at)
 			return {"id": "duel." + k, "x": at.x, "z": at.y}
 	return {}
+
+
+## A duel after a memory on this island (요괴 다인: memories 4), its room's gate as the walk's end
+## (the bout opens within its "near" of the room's spot). {id "duel.<k>", x, z} or {}.
+func _memory_duel(home: int) -> Dictionary:
+	var t: CombatTurn = game.get("turn") if game != null else null
+	var site: Variant = Tour.world.get("homes", {}).get(home)
+	if t == null or not CombatTurn.on or site == null or site.get("gate") == null:
+		return {}
+	for k: String in t.duels:
+		var x: Dictionary = t.duels[k]
+		if x.has("after_memory") and int(x.island) == home and Tour._flag(t.j, "memories", int(x.after_memory)) and not t._won(k):
+			return {"id": "duel." + k, "x": float(site.gate.x), "z": float(site.gate.z)}
+	return {}
+
+
+## 센리큐 (duels.json "drawn"): his name told, the open 다실, no truce yet, not won: one sword press
+## at the guest spot opens the spar (combat.gd press → CombatTurn.drawn). {id "duel.<k>", x, z} or {}.
+func _drawn_duel(home: int) -> Dictionary:
+	var t: CombatTurn = game.get("turn") if game != null else null
+	if t == null or not CombatTurn.on or t.j.get("style") != "open" or not Tour._t(t.j.get("finished")) or str(t.j.get("truce", "")) != "":
+		return {}
+	for k: String in t.duels:
+		var x: Dictionary = t.duels[k]
+		if x.has("drawn") and int(x.island) == home and Tour._t(t.j.get(x.drawn)) and not t._won(k):
+			var g := Tour.guest_spot(t.j)
+			return {"id": "duel." + k, "x": float(g.x), "z": float(g.z)}
+	return {}
+
+
+var _told := {}  # session: the last line after a duel's peace, heard once
+
+
+## After 센리큐's spar and the cup brewed again (truce "peace"): his last line once, a talk at the guest spot.
+func _peace_talk(home: int) -> Dictionary:
+	var t: CombatTurn = game.get("turn") if game != null else null
+	if t == null or str(t.j.get("truce", "")) != "peace" or _told.has("rikyu") or not t._won("rikyu") or int(t.duels.get("rikyu", {}).get("island", -1)) != home:
+		return {}
+	var g := Tour.guest_spot(t.j)
+	return {"id": "talk.rikyu", "x": float(g.x), "z": float(g.z)}
+
+
+## The button that opens a duel where its person waits: "cut" for a "drawn" one (센리큐), "" = it opens by itself.
+func duel_key(id: String) -> String:
+	var t: CombatTurn = game.get("turn") if game != null else null
+	return "cut" if t != null and (t.duels.get(id.trim_prefix("duel."), {}) as Dictionary).has("drawn") else ""
+
+
+func told(id: String) -> void:
+	_told[id.trim_prefix("talk.")] = true
 
 
 func duel_won(id: String) -> bool:
