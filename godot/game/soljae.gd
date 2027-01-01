@@ -38,6 +38,7 @@ var _talk: Array = []  # main.js lines: [[speaker, line], ...] while mode is 'ta
 var _line := 0
 var _notice := 0.0  # main.js noticeUntil (#toast)
 var tour: Tour
+var lily := Lily.new()  # lily.js: the lotus dial, goal peek (ui/lily.gd)
 var narrative := Narrative.new()
 var _more := false  # morePanel open
 var journey: Dictionary = {}  # the save's j (read only here; main.js j)
@@ -261,6 +262,8 @@ func _show_launch() -> void:
 
 
 func _on_pressed(id: String) -> void:
+	if mode == "play" and lily.press(id):
+		return
 	match id:
 		"hour":  # main.js $('hour').onclick: next hour, then save()
 			if mode == "play":
@@ -534,6 +537,7 @@ func _process(dt: float) -> void:
 		if combat:
 			combat.begin(dt, active)  # main.js combatStep before the frame
 		var travel: Variant = tour.update(dt, player, journey, "play") if tour.running else null
+		lily.update(dt, tour.running)
 		if Probe.value("tourlog") == "1" and tour.running:
 			_tour_log()
 		if combat:

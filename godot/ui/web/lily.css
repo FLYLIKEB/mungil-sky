@@ -1,0 +1,10 @@
+/* ui-input-fix: the lotus dial's states (ui/lily.gd). No words: a dimmed, dash-ringed mark means "not now". */
+#lilyMenu.off {opacity:.34 !important;filter:grayscale(1);cursor:not-allowed}
+#lilyMenu.off::before {content:'';position:absolute;inset:5px;border-radius:50%;border:1.5px dashed #f4ead0aa;pointer-events:none}
+#petals #petalsBack {position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;cursor:default;z-index:0}
+#petals #lilyNotes,#petals #dial {z-index:1}
+#dial button.off {cursor:not-allowed;opacity:.38;filter:grayscale(1)}
+#dial button.off::before {background:#1d2a2bcc !important;border-style:dashed !important;border-color:#e9dcbc66 !important}
+#dial button.off span {opacity:.7}
+/* lily.js shows the hovered/focused petal's name (#lilyInfo); here the petal shows it itself, CSS only. */
+#dial button[data-pick]:is(:hover,:focus-visible) span {clip-path:none;width:auto;height:auto;overflow:visible;top:-1.7em;left:50%;translate:-50% 0;font:650 14px/1.2 var(--serif);color:#ffe0a3;text-shadow:0 1px 4px #051e24}

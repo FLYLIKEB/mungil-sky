@@ -73,7 +73,7 @@ var _cb: JavaScriptObject
 func _ready() -> void:
 	JavaScriptBridge.eval(GLUE, true)
 	_ui = JavaScriptBridge.get_interface("mgUi")
-	_ui.css(FileAccess.get_file_as_string("res://ui/web/styles.css") + FileAccess.get_file_as_string("res://ui/web/garden_making.css"))
+	_ui.css(FileAccess.get_file_as_string("res://ui/web/styles.css") + FileAccess.get_file_as_string("res://ui/web/lily.css") + FileAccess.get_file_as_string("res://ui/web/garden_making.css"))
 	_cb = JavaScriptBridge.create_callback(_from_js)
 	_ui.listen(_cb)
 	var hud := get_parent()
