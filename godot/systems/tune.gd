@@ -203,8 +203,10 @@ func apply(data: Dictionary) -> void:
 	if groups.has("leaf"):
 		game.baked.set_uniform(&"tune_leaf", _num("leaf.sway"))
 	if groups.has("toon") or groups.has("outline"):
-		Toon.set_values(_num("toon.strength"), _num("toon.steps"), _num("toon.soft"), _num("toon.world"), _color("toon.shadow"), _num("toon.rim"), _num("outline.width"), _num("outline.far"), _color("outline.color"))
+		Toon.set_values(_num("toon.strength"), _num("toon.steps"), _num("toon.soft"), _num("toon.world"), _color("toon.shadow"), 0.0, _num("outline.width"), _num("outline.far"), _color("outline.color"))
 		Toon.set_face(_num("toon.face"), _color("toon.skin"))
+	if groups.has("rim"):
+		Toon.set_rim(_num("rim.strength"), _num("rim.width"), _num("rim.sharp"), _color("rim.color"), _num("rim.glow"), _num("rim.world"))
 	if groups.has("sun"):
 		game.baked.set_uniform(&"tune_shaft", _num("sun.shafts"))
 	if groups.has("water"):

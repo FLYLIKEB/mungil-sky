@@ -7,10 +7,16 @@ global uniform vec4 toon_shade;   // rgb: shade colour (linear multiplier of the
 global uniform vec4 toon_line;    // width (0 = off), far (m: thins out and fades by here), unused, unused
 global uniform vec3 toon_ink;     // line colour (linear)
 global uniform vec4 toon_face;    // x: how much toon shade a face keeps (0 = flat bright), yzw: warm shade on skin (multiplier)
+global uniform vec4 toon_rim;     // rim light: strength, width (share of the grazing range), sharpness 0..1, glow (soft halo)
+global uniform vec4 toon_rim_tint; // rgb: colour multiplier on the sun and sky light (linear), a: share on the scenery
 
 // TOON_K (defined per program by Toon): how much toon this material takes.
 #ifndef TOON_K
 #define TOON_K (toon.x * toon.w)
+#endif
+// TOON_RIM_K: 1 on people and animals (set by Toon), the scenery share elsewhere.
+#ifndef TOON_RIM_K
+#define TOON_RIM_K (toon_rim_tint.a)
 #endif
 
 // Skin (warm, light, moderately saturated albedo: faces, hands): 1. Fur, cloth and wood: 0.
@@ -40,10 +46,43 @@ float toon_nl(float nl, float k) {
 	return mix(x, cel, clamp(k, 0.0, 1.0));
 }
 
-// Shade colour on the unlit side and a soft rim of light at the silhouette.
-vec3 toon_light(vec3 direct, vec3 indirect, vec3 emissive, vec3 albedo, vec3 n_view, vec3 to_camera, float k) {
+// Rim light: a thin bright line just inside the silhouette (Fresnel that rises
+// steeply at the edge), brighter on the sun and sky sides and when backlit, so
+// people and animals stand off the background even in shade; a soft halo around
+// it feeds the glow pass. Its colour follows the sunlight and the sky light.
+// `view` = mat3(VIEW_MATRIX): the sun and "up" in view space.
+vec3 toon_rim_light(vec3 n_view, vec3 to_camera, mat3 view, float on) {
+	float s = toon_rim.x * on;
+	if (s <= 0.0)
+		return vec3(0.0);
+	vec3 n = normalize(n_view);
+	vec3 v = normalize(to_camera);
+	float f = 1.0 - clamp(abs(dot(n, v)), 0.0, 1.0);
+	float w = clamp(toon_rim.y, 0.02, 0.9);
+	float aa = max(fwidth(f), 1e-3);  // about one pixel of the Fresnel ramp
+	float soft = mix(0.6 * w, aa, clamp(toon_rim.z, 0.0, 1.0));
+	float line = smoothstep(1.0 - w - soft, 1.0 - w + soft, f);
+	float halo = toon_rim.w * 0.3 * smoothstep(1.0 - 3.0 * w, 1.0, f);
+	vec3 sun_v = normalize(view * normalize(three_sun_dir));
+	vec3 up_v = normalize(view * vec3(0.0, 1.0, 0.0));
+	float sun_side = max(dot(n, sun_v), 0.0);
+	float sky_side = max(dot(n, up_v), 0.0);
+	float back = max(dot(-sun_v, v), 0.0);  // the sun behind what we look at
+	float side = 0.45 + 0.55 * sun_side + 0.35 * sky_side + 0.6 * back * back;
+	float ls = dot(three_sun_color, vec3(0.2126, 0.7152, 0.0722));
+	float lk = dot(three_hemi_sky, vec3(0.2126, 0.7152, 0.0722));
+	vec3 sun_c = three_sun_color / max(ls, 1e-3);
+	vec3 sky_c = three_hemi_sky / max(lk, 1e-3);
+	vec3 col = mix(vec3(1.0), mix(sky_c, sun_c, clamp(0.35 + 0.65 * sun_side + 0.4 * back, 0.0, 1.0)), 0.55) * toon_rim_tint.rgb;  // light itself: half white, half the sun and sky colour
+	float level = 0.35 + 0.65 * clamp((ls + 0.5 * lk) / 2.0, 0.0, 1.0);  // softer at night, never gone
+	return col * s * (line + halo) * side * level * 0.9;
+}
+
+// Shade colour on the unlit side, and the rim light.
+vec3 toon_light(vec3 direct, vec3 indirect, vec3 emissive, vec3 albedo, vec3 n_view, vec3 to_camera, float k, mat3 view) {
+	vec3 rim = toon_rim_light(n_view, to_camera, view, TOON_RIM_K);
 	if (k <= 0.0)
-		return direct + indirect + emissive;
+		return direct + indirect + emissive + rim;
 	float kk = clamp(k, 0.0, 1.0);
 	float d = dot(direct, vec3(0.299, 0.587, 0.114));
 	float lit = d / max(d + dot(indirect, vec3(0.299, 0.587, 0.114)), 1e-4);
@@ -52,9 +91,7 @@ vec3 toon_light(vec3 direct, vec3 indirect, vec3 emissive, vec3 albedo, vec3 n_v
 	vec3 tint = mix(toon_shade.rgb, toon_face.yzw, skin);
 	float dark = 1.0 - smoothstep(mix(0.15, 0.02, skin), mix(0.65, 0.2, skin), lit);
 	vec3 shade = mix(vec3(1.0), tint, kk * dark);
-	float rim = pow(1.0 - clamp(abs(dot(normalize(n_view), normalize(to_camera))), 0.0, 1.0), 3.0);
-	vec3 rim_light = toon_shade.a * kk * rim * (0.35 + 0.65 * lit) * (direct + indirect) * 0.9;
-	return direct + indirect * shade + emissive + rim_light;
+	return direct + indirect * shade + emissive + rim;
 }
 
 // Ink line in the material's own pass (contour.js's brush: view-normal bend → width,

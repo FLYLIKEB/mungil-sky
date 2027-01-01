@@ -13,17 +13,22 @@ const TYPES := ["MeshLambertMaterial", "MeshStandardMaterial", "MeshPhongMateria
 const LIVING := ["붉은여우", "산토끼", "山兎", "산새", "고양이", "강아지", "문길", "후루타 오리베", "요괴 다인", "떠돌이 차 상인", "황무지 다이묘"]
 # Tune keys: [description, min, max, default]. Defaults = the current picture.
 const KEYS := {
-	"outline.width": ["외곽선 굵기 (0 = 없음, 1 = 화면 높이 844 기준 약 2.5화소)", 0.0, 4.0, 0.0],
+	"outline.width": ["외곽선 굵기 (0 = 없음, 0.45 = 화면 높이 844 기준 약 2.2화소, 1 = 약 3.6화소)", 0.0, 4.0, 0.0],
 	"outline.color": ["외곽선 색", 0, 0, "3a2419"],
-	"outline.far": ["외곽선이 가늘어지며 사라지는 거리 (m)", 2.0, 80.0, 24.0],
+	"outline.far": ["외곽선이 사라지는 거리 (m, 이 거리의 65%까지는 같은 굵기)", 2.0, 80.0, 24.0],
 	"toon.strength": ["툰 명암 세기 (0 = 지금, 1 = 완전 툰)", 0.0, 1.0, 0.0],
 	"toon.steps": ["명암 단 수", 1.0, 4.0, 2.0],
 	"toon.soft": ["명암 경계 부드러움 (0 = 또렷, 1 = 부드럽게)", 0.0, 1.0, 0.5],
 	"toon.shadow": ["그늘 색 (곱하기, ffffff = 그대로)", 0, 0, "f0d4dc"],
-	"toon.rim": ["가장자리 빛 (0 = 없음)", 0.0, 2.0, 0.0],
 	"toon.world": ["풍경에 툰을 적용하는 정도 (0 = 인물·동물만, 1 = 풍경도 똑같이)", 0.0, 1.0, 0.0],
 	"toon.face": ["얼굴(피부)에 남기는 툰 그늘 (0 = 평평하게 밝게, 1 = 몸과 같이)", 0.0, 1.0, 0.15],
 	"toon.skin": ["피부 그늘 색 (곱하기)", 0, 0, "f6d0c4"],
+	"rim.strength": ["가장자리 빛 선 세기 (인물·동물 실루엣 안쪽의 밝은 선, 0 = 없음)", 0.0, 3.0, 1.3],
+	"rim.width": ["빛 선 굵기 (0.02 = 아주 가늘게, 0.6 = 넓게)", 0.02, 0.6, 0.2],
+	"rim.sharp": ["빛 선 또렷함 (0 = 부드럽게 퍼짐, 1 = 칼같이)", 0.0, 1.0, 0.8],
+	"rim.color": ["빛 선 색 (곱하기, ffffff = 햇빛·하늘빛 그대로)", 0, 0, "ffffff"],
+	"rim.glow": ["빛 선 번짐 (아련한 빛무리)", 0.0, 2.0, 0.6],
+	"rim.world": ["풍경(나무·집·돌)에도 빛 선을 주는 정도 (0 = 인물·동물만)", 0.0, 1.0, 0.0],
 }
 
 const HULL_SHADER := preload("res://render/toon/toon_hull.gdshader")
@@ -43,6 +48,8 @@ static func install(baked: BakedScene) -> void:
 		&"toon_line": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(0.0, 24.0, 0.0, 0.0)],
 		&"toon_ink": [RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3(0.042, 0.018, 0.010)],
 		&"toon_face": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(0.15, 0.92, 0.63, 0.55)],
+		&"toon_rim": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(KEYS["rim.strength"][3], KEYS["rim.width"][3], KEYS["rim.sharp"][3], KEYS["rim.glow"][3])],
+		&"toon_rim_tint": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(1.0, 1.0, 1.0, 0.0)],
 	}
 	for k: StringName in values:
 		var e: Array = values[k]
@@ -187,9 +194,9 @@ static func patch_code(code: String, living: bool) -> String:
 	out = out.replace("float dotNL = clamp( dot( geometryNormal, directLight.direction ), 0.0, 1.0 );",
 		"float dotNL = toon_nl( dot( geometryNormal, directLight.direction ), toon_k( TOON_K, material.diffuseColor ) );")
 	out = out.replace("vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;",
-		"vec3 outgoingLight = toon_light( reflectedLight.directDiffuse, reflectedLight.indirectDiffuse, totalEmissiveRadiance, diffuseColor.rgb, normal, vViewPosition, toon_k( TOON_K, diffuseColor.rgb ) );")
+		"vec3 outgoingLight = toon_light( reflectedLight.directDiffuse, reflectedLight.indirectDiffuse, totalEmissiveRadiance, diffuseColor.rgb, normal, vViewPosition, toon_k( TOON_K, diffuseColor.rgb ), mat3( VIEW_MATRIX ) );")
 	out = out.replace("vec3 totalDiffuse = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;",
-		"vec3 totalDiffuse = toon_light( reflectedLight.directDiffuse, reflectedLight.indirectDiffuse, vec3(0.0), diffuseColor.rgb, normal, vViewPosition, toon_k( TOON_K, diffuseColor.rgb ) );")
+		"vec3 totalDiffuse = toon_light( reflectedLight.directDiffuse, reflectedLight.indirectDiffuse, vec3(0.0), diffuseColor.rgb, normal, vViewPosition, toon_k( TOON_K, diffuseColor.rgb ), mat3( VIEW_MATRIX ) );")
 	var frag := "t3_frag = vec4( outgoingLight, diffuseColor.a );"
 	if not code.contains("widthInk"):  # contour.js materials (문길) keep their own line
 		out = out.replace(frag, "outgoingLight = toon_ink_line( outgoingLight, normal, vViewPosition, 1.0 );\n" + frag)
@@ -197,11 +204,17 @@ static func patch_code(code: String, living: bool) -> String:
 	if out == code:
 		return code
 	stats["living" if living else "world"] += 1
-	var k := "\n#define TOON_K (toon.x)" if living else ""
+	var k := "\n#define TOON_K (toon.x)\n#define TOON_RIM_K (1.0)" if living else ""
 	return out.replace(THREE_INCLUDE, THREE_INCLUDE + k + INCLUDE)
 
 
 ## Live values from the studio (Tune): uniforms only.
+static func set_rim(strength: float, width: float, sharp: float, tint: Color, glow: float, world: float) -> void:
+	var c := tint.srgb_to_linear()
+	RenderingServer.global_shader_parameter_set(&"toon_rim", Vector4(strength, width, sharp, glow))
+	RenderingServer.global_shader_parameter_set(&"toon_rim_tint", Vector4(c.r, c.g, c.b, world))
+
+
 static func set_face(keep: float, skin: Color) -> void:
 	var c := skin.srgb_to_linear()
 	RenderingServer.global_shader_parameter_set(&"toon_face", Vector4(keep, c.r, c.g, c.b))

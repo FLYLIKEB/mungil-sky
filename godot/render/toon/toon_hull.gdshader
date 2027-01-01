@@ -14,7 +14,9 @@ void vertex() {
 	vec3 n = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	float dist = -view.z;
 	float far = max(toon_line.y, 1.0);
-	float px = toon_line.x * 2.5 * (VIEWPORT_SIZE.y / 844.0) * (1.0 - smoothstep(0.35 * far, far, dist));
+	// A 1 px base so a thin setting still reads as a drawn line (0.45 = about 2.2 px at 844 tall);
+	// full width to 0.65 far, like a hand-drawn line that stays even, then fades out.
+	float px = toon_line.x > 0.0 ? (1.0 + 2.6 * toon_line.x) * (VIEWPORT_SIZE.y / 844.0) * (1.0 - smoothstep(0.65 * far, far, dist)) : 0.0;
 	// Set back from the camera: the shell shows only past the silhouette, never over the part's
 	// neighbours or over parts the material hides (other outfits, closed eyelids).
 	vec4 clip = PROJECTION_MATRIX * vec4(view.xyz + normalize(view.xyz) * 0.12, 1.0);

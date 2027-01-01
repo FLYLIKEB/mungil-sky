@@ -24,8 +24,8 @@ static var _globals := false
 static func install(baked: Node3D) -> void:
 	var values := {
 		&"glow": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ZERO],
-		&"glow_haze": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(1.0, 0.84, 0.65, 0.0)],
-		&"glow_more": [RenderingServer.GLOBAL_VAR_TYPE_VEC2, Vector2(90.0, 0.0)],
+		&"glow_haze": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ZERO],
+		&"glow_more": [RenderingServer.GLOBAL_VAR_TYPE_VEC2, Vector2.ZERO],
 	}
 	for k: StringName in values:
 		var e: Array = values[k]
@@ -46,8 +46,10 @@ static func install(baked: Node3D) -> void:
 	_quad.extra_cull_margin = 16384.0  # never culled: the vertex shader covers the screen
 	_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_quad.layers = 1
-	_quad.visible = false
 	baked.add_child(_quad)
+	# Tune only sends changed keys: start from the key defaults.
+	set_values(KEYS["glow.strength"][3], KEYS["glow.threshold"][3], KEYS["glow.size"][3], KEYS["glow.soft"][3],
+		KEYS["haze.strength"][3], Color(KEYS["haze.color"][3]), KEYS["haze.far"][3], KEYS["glow.back"][3])
 
 
 ## Live values from the studio (Tune): uniforms only, and the pass's visibility.
