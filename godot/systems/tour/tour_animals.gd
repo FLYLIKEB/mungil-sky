@@ -266,3 +266,53 @@ func sea_ask(home: int) -> bool:
 		if int(sea.data.quests[id].giver) == home and sea.opened(id) and not sea.quest(id).started:
 			return true
 	return false
+
+
+## autoplay-story: 다원 · 제다 at the 약초섬 bush (GardenMaking), 흙 · 물레 · 가마 at the 솔바람뜰 wheel
+## (GardenPottery: one session runs until the piece dries or cools, the next row goes on), 흙 · 흰 흙 at
+## the 돌샘 clay (one press). 가꾸기 · 차광 · 큰잎 · 홍차 have no Godot making yet: null (할 일 없음).
+## The game's "use" opens the making in watch (auto) mode; the stage is its kind().
+var game: Node
+var _making := ""  # the label whose making was seen open
+var _made := {}  # label → garden day it was finished (once a garden day)
+var _seen := {}  # "tea:fix" / "pot:throw" … → garden day that step ran (one session does several rows' steps)
+const STEPS := {"다원 · 따기": ["tea:pick"], "다원 · 따기 · 재래종": ["tea:pick"], "제다 · 이어 하기": ["tea:fix", "tea:roll"], "제다 · 녹차": ["tea:fix", "tea:roll"],
+	"흙 · 캐기": ["pot:dig"], "흙 · 반죽": ["pot:wedge"], "물레 · 빚기": ["pot:throw"], "물레 · 굽깎기": ["pot:trim"], "흙 · 말리기": ["pot:dry"],
+	"가마 · 유약": ["pot:glaze"], "가마 · 넣기": ["pot:kiln"], "가마 · 불 때기": ["pot:kiln"], "가마 · 문 열기": ["pot:open"]}
+
+
+func craft(j: Dictionary, home: int, label: String) -> Variant:
+	var kind := "clay" if label == "흙 · 흰 흙" else "tea" if label in ["다원 · 따기", "다원 · 따기 · 재래종", "제다 · 이어 하기", "제다 · 녹차"] \
+			else "pot" if label.begins_with("흙") or label.begins_with("물레") or label.begins_with("가마") else ""
+	if kind == "" or game == null or home != {"tea": 4, "pot": PotteryStage.ISLAND, "clay": PotteryStage.WHITE_ISLAND}[kind]:
+		return null
+	var w: Vector3 = PotteryStage.white_clay_spot() if kind == "clay" else PotteryStage.ground("wheel")
+	var at: Vector2 = MakingStage.AT.bush if kind == "tea" else Vector2(w.x, w.z)
+	var s := {"x": at.x, "z": at.y, "act": "use"}
+	var g := GardenState.fill(j)
+	var day := int(g.garden.day)
+	if kind == "clay":
+		for e: Variant in g.ware.levigating:
+			if e is Dictionary and int(e.get("ready", 0)) == day + 1:
+				return null  # today's clay is dug
+		return s
+	var open: Node = game.get("garden")
+	if open != null and (open is GardenMaking if kind == "tea" else open is GardenPottery):
+		_making = label
+		var m: Object = open.get("making")
+		var stage := str(m.call("kind")) if m != null else ""
+		if stage != "":
+			_seen[kind + ":" + stage] = day
+		return s.merged({"open": true, "stage": stage})
+	if _making == label:
+		_making = ""
+		_made[label] = day
+		return s.merged({"done": true})
+	if int(_made.get(label, -1)) == day or (STEPS.get(label, []) as Array).any(func(k: String) -> bool: return int(_seen.get(k, -1)) == day):
+		return s.merged({"done": true})
+	if kind == "tea" and not TeaMaking.can_pick(j):
+		return null  # no flush on the bush today
+	var piece := PotteryMaking.active_piece(j)
+	if kind == "pot" and str(piece.get("state", "")) in ["drying", "cooling"] and day < int(piece.get("ready", 0)):
+		return null  # the piece waits for a later garden day
+	return s.merged({"open": false, "stage": ""})

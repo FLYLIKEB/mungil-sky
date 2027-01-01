@@ -6,6 +6,7 @@ global uniform vec3 sea_deep;     // water colour looking down / far below (sRGB
 global uniform vec3 sea_shallow;  // water colour just under the surface (sRGB)
 global uniform vec4 sea_look;     // caustics, shafts, visibility (m), night 0..1
 global uniform vec4 sea_more;     // sway, motes, surface y, unused
+global uniform vec4 sea_edge;     // sea.cliff (the shelf's steep lip), sea.bedmatch (open seabed to the baked sand), unused, unused
 global uniform vec4 toon;         // render/toon: strength, steps, softness, share on the world
 global uniform vec4 toon_line;    // width (0 = off), far (m)
 global uniform vec3 toon_ink;     // line colour (linear)

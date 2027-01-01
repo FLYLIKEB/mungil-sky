@@ -288,6 +288,7 @@ func apply(data: Dictionary) -> void:
 		(game.biomes as Biomes).configure(bv)
 	if groups.has("sea"):
 		_sea.configure(_num("sea.new") >= 0.5, _num("sea.shafts"), _num("sea.caustics"), _num("sea.depthfog"), _color("sea.color"), _color("sea.shallow"), _num("sea.plants"), _num("sea.sway"), _num("sea.fish"), _num("sea.motes"))
+		_sea.edges(_num("sea.cliff"), _num("sea.bedmatch"))
 	if groups.has("mountain") and game.get("mountains"):
 		(game.mountains as MountainRange).configure(_num("mountain.new") >= 0.5, _num("mountain.snow"), _num("mountain.haze"))
 	if groups.has("npc") and game.get("anhaesan"):

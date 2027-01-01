@@ -206,6 +206,7 @@ func _ready() -> void:
 	tour_animals.player = player
 	tour_animals.sea = sea  # autoplay-story: the sea errands' things, float and school for the tour
 	tour_animals.fish = fish
+	tour_animals.game = self  # autoplay-story: the open making (garden) for craft()
 	if ext_on:
 		tour.wildlife = tour_animals
 		tour.ext = TourExt.new(tour_animals)
@@ -475,8 +476,39 @@ func _press(id: String) -> void:
 				tea.pick(id)
 
 
-## main.js interact() for the tour's "use": the fire here, the rest through _interact (talks, gathering).
+## G2: at the 약초섬 bush, the 솔바람뜰 wheel or the 돌샘 white clay, open the making (or dig).
+## watch (autoplay-story, the tour's "use"): the making plays itself (auto) and a 다완 or, with white clay, a 개완.
+func _open_garden(watch := false) -> bool:
+	if garden != null or journey.is_empty() or str(journey.get("phase", "")) != "":
+		return false
+	var at := Vector2(player.x, player.z)
+	var wheel := PotteryStage.ground("wheel")
+	var clay := PotteryStage.white_clay_spot()
+	if at.distance_to(MakingStage.AT.bush) < 1.8 and TeaMaking.can_pick(journey):
+		garden = GardenMaking.new(journey, cam, garden_stage)
+	elif at.distance_to(Vector2(wheel.x, wheel.z)) < 1.8:
+		var form := ""
+		if watch:
+			form = "gaiwan" if int(GardenState.fill(journey).ware.clay.get("white", 0)) >= 2 else "chawan"
+		garden = GardenPottery.new(journey, cam, pottery_stage, form)
+	elif at.distance_to(Vector2(clay.x, clay.z)) < 1.6:
+		Audio.cue("chop" if PotteryMaking.dig_white_once(journey) else "seal")
+		return true
+	if garden == null:
+		return false
+	if watch and garden.get("making") != null:
+		garden.get("making").set("auto", true)
+	garden.connect("closed", func(_entry: Dictionary) -> void:
+		garden.queue_free()
+		garden = null)  # ponytail: the save write after a can or a bowl waits for the journey save (B7)
+	add_child(garden)
+	return true
+
+
+## main.js interact() for the tour's "use": the making spots, the fire, the rest through _interact (talks, gathering).
 func _use() -> void:
+	if _open_garden(true):
+		return
 	if Tour.near(player, journey) == "fire":
 		if tea:
 			tea.open_fire(player.ground, player.won)
@@ -770,21 +802,8 @@ func _process(dt: float) -> void:
 		# G2: interact at the 약초섬 bush (1.8 m) makes tea by hand (TeaMaking checks there is a flush); at the
 		# 솔바람뜰 wheel it makes a bowl; at the 돌샘 white clay it digs a bowl's worth (once a garden day).
 		var use := Input.is_action_pressed("interact")
-		if garden == null and use and not _garden_use and not journey.is_empty() and str(journey.get("phase", "")) == "":
-			var at := Vector2(player.x, player.z)
-			var wheel := PotteryStage.ground("wheel")
-			var clay := PotteryStage.white_clay_spot()
-			if at.distance_to(MakingStage.AT.bush) < 1.8 and TeaMaking.can_pick(journey):
-				garden = GardenMaking.new(journey, cam, garden_stage)
-			elif at.distance_to(Vector2(wheel.x, wheel.z)) < 1.8:
-				garden = GardenPottery.new(journey, cam, pottery_stage)
-			elif at.distance_to(Vector2(clay.x, clay.z)) < 1.6:
-				Audio.cue("chop" if PotteryMaking.dig_white_once(journey) else "seal")
-			if garden:
-				garden.connect("closed", func(_entry: Dictionary) -> void:
-					garden.queue_free()
-					garden = null)  # ponytail: the save write after a can or a bowl waits for the journey save (B7)
-				add_child(garden)
+		if use and not _garden_use:
+			_open_garden()
 		# B10: main.js interact() at the fire (2.6 m; ponytail: the spring's 2.35 m check comes with its port),
 		# then journey tick (tea timers, tea clock) and brew().
 		if tea and garden == null and use and not _garden_use and str(journey.get("phase", "")) == "" \

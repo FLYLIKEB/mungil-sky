@@ -176,7 +176,7 @@ func limit(tour: Tour, label: String, visiting: bool) -> float:
 		return 24.0 if visiting else 9.0
 	var r := _row(tour, label)
 	# A running minigame has its own per-stage clock; a finished bond only waits on its farewell.
-	if (TourTable.rule(r, label) == "stage" and _sub >= 1) or (label.begins_with("교감") and _sub >= 3):
+	if ((TourTable.rule(r, label) == "stage" or _is_craft(label)) and _sub >= 1) or (label.begins_with("교감") and _sub >= 3):
 		return INF
 	return TourTable.timeout(r, label)
 
@@ -489,6 +489,10 @@ func _school(tour: Tour, p: Object, j: Dictionary) -> Variant:
 			_finish(tour)
 			tour._act("bondPlay", TourTable.BOND_LINGER)
 	return null
+
+
+static func _is_craft(label: String) -> bool:
+	return PREFIXES.slice(6).any(func(x: String) -> bool: return label.begins_with(x))  # 다원 제다 흙 물레 가마: an open making keeps its per-stage clock only
 
 
 ## 다원 · 제다 · 흙 · 물레 · 가마: walk to the spot, press its button; a

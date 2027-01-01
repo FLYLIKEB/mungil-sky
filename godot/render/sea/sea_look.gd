@@ -22,6 +22,8 @@ const KEYS := {
 	"sea.sway": ["해초 흔들림 (배수)", 0.0, 3.0, 1.0],
 	"sea.fish": ["물고기 떼 (배수, 0 = 없음)", 0.0, 3.0, 1.0],
 	"sea.motes": ["떠다니는 입자·공기 방울 (배수)", 0.0, 3.0, 1.0],
+	"sea.cliff": ["벼랑 발치 비탈 (모래톱 가파른 면의 물빛 무늬와 깊이 색, 배수, 0 = 없음)", 0.0, 3.0, 1.0],
+	"sea.bedmatch": ["열린 바다 바닥 맞춤 (밝기와 안개를 모래톱에 맞춤, 0 = 그대로, 1 = 같게)", 0.0, 1.0, 0.8],
 }
 
 const GLB := "res://assets/sea/sea_life.glb"
@@ -81,6 +83,7 @@ static func install(g: Node) -> SeaLook:
 		&"sea_shallow": [RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3(0.18, 0.62, 0.61)],
 		&"sea_look": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(1.0, 1.0, 24.0, 0.0)],
 		&"sea_more": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(1.0, 1.0, -15.0, 0.0)],
+		&"sea_edge": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(1.0, 0.8, 0.0, 0.0)],  # sea.cliff, sea.bedmatch
 	}
 	for k: StringName in values:
 		var e: Array = values[k]
@@ -160,6 +163,11 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if RenderingServer.frame_pre_draw.is_connected(_fog):
 		RenderingServer.frame_pre_draw.disconnect(_fog)
+
+
+## Tune: sea.cliff (the shelf's steep lip) and sea.bedmatch (the open seabed against the baked sand).
+func edges(cliff: float, bedmatch: float) -> void:
+	RenderingServer.global_shader_parameter_set(&"sea_edge", Vector4(cliff, clampf(bedmatch, 0.0, 1.0), 0.0, 0.0))
 
 
 ## Tune: every sea.* value at once.

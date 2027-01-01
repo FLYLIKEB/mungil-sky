@@ -32,6 +32,13 @@ void fragment() {
 	sand = mix(sand, mix(vec3(0.97, 0.9, 0.82), vec3(0.85, 0.55, 0.45), step(0.93, bit)), shell);
 	float grit = fract(sin(dot(floor(p * 9.0), vec2(12.9898, 78.233))) * 43758.5453);
 	sand *= 0.93 + 0.12 * grit;
-	vec3 lit = sea_light(sand, n, world, TIME, sea_caustic(world, TIME));
-	ALBEDO = three_output(sea_fog(three_srgb_encode(max(lit, vec3(0.0))), world, CAMERA_POSITION_WORLD));
+	float caustic = sea_caustic(world, TIME);
+	vec3 lit = sea_light(sand, n, world, TIME, caustic);
+	vec3 own = sea_fog(three_srgb_encode(max(lit, vec3(0.0))), world, CAMERA_POSITION_WORLD);
+	// sea.bedmatch: lit and fogged like the baked sand next to it (three_fog's ramp, the same
+	// water colour), so the beach's outer edge does not end in a bright cut.
+	float vd = length(world - CAMERA_POSITION_WORLD);
+	vec3 dim = three_srgb_encode(sand * (0.5 + 0.18 * caustic * sea_look.x) * (1.0 - 0.55 * sea_look.w));
+	vec3 baked = mix(dim, three_fog_color, smoothstep(three_fog_range.x, three_fog_range.y, vd));
+	ALBEDO = three_output(mix(own, baked, sea_edge.y));
 }
