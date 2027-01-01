@@ -1112,7 +1112,10 @@ func _show_hall() -> void:
 		_elder = (load("res://assets/cast/rikyu.glb") as PackedScene).instantiate() as Node3D
 		var a: Dictionary = Tour.world.places[3].fire
 		_elder.position = Vector3(float(a.x) - 1.08, float(a.y) + 0.64, float(a.z) - 1.76)
-		baked.add_child(_elder)
+		baked.get_parent().add_child(_elder)  # beside the bake, as Cast.attach does
+		var living := Cast._living_material(baked)
+		if living:
+			Cast._dress(_elder, living)
 	if _elder:
 		_elder.visible = elder_on
 

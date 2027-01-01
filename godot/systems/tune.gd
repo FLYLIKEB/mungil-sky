@@ -155,7 +155,7 @@ func _init(g: Node) -> void:
 	_key("time.warmth", "노을 따뜻함 0~1 (-1 = 원래)", -1, 1, -1.0)
 	_key("combat.turn", "턴제 전투 (켜기: 1 = 턴제 시안, 0 = 지금 실시간 전투)", 0, 1, 0.0)
 	_key("look.new", "새 모습 켜기 (0 = 원본, 1 = 새 모습)", 0, 1, 0.0)
-	_key("goto", "문길 위치: 섬 이름 또는 섬.fire|spring|den|resident", 0, 0, "")
+	_key("goto", "문길 위치: 섬 이름 또는 섬.fire|spring|den|resident, 또는 @x,y,z[,yaw] (솔재 땅 위 좌표)", 0, 0, "")
 	for n in baked.rig_nodes:
 		if n.name == "문길 꼬리":
 			_tail = n
@@ -479,6 +479,15 @@ func _spot() -> void:
 
 
 func _goto(place: String) -> void:
+	if place.begins_with("@"):  # a point on Soljae's ground (the 안개산 ridge included): x,y,z[,heading]
+		var v := place.substr(1).split_floats(",")
+		var q: Player = game.player
+		Flight.reset(q, q.stage, 0)
+		q.x = v[0]; q.y = v[1]; q.z = v[2]
+		if v.size() > 3:
+			q.yaw = v[3]  # the camera sits behind the hero along yaw
+			q.heading = v[3] + PI  # facing away from the camera
+		return
 	var world: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Tour.WORLD_PATH))
 	var names: Array = world.names
 	var i := names.find(place.get_slice(".", 0))
