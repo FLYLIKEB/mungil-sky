@@ -11,8 +11,8 @@ const CROWN_HEIGHT := 2.6  # metres from the ground to sunlight.js crowns, for a
 # Tune keys: [description, min, max, default]. Default = the current picture.
 const KEYS := {
 	"komorebi.strength": ["나뭇잎 사이 햇빛 세기 (0 = 지금, 1 = 권장, 2 = 강조)", 0.0, 3.0, 0.0],
-	"komorebi.size": ["빛 얼룩 크기 (m)", 0.1, 2.0, 0.55],
-	"komorebi.soft": ["빛 얼룩 번짐 (0 = 또렷, 1 = 흐릿)", 0.0, 1.0, 0.45],
+	"komorebi.size": ["빛 얼룩 크기 (0.1 = 약 0.3m, 0.55 = 약 0.6m, 2 = 약 1.5m)", 0.1, 2.0, 0.55],
+	"komorebi.soft": ["빛 얼룩 가장자리 번짐 (0 = 또렷, 1 = 부드럽게; 둥근 모양은 남음)", 0.0, 1.0, 0.45],
 	"komorebi.glow": ["잎 가장자리 투과광 (0 = 지금)", 0.0, 3.0, 0.0],
 }
 
@@ -83,6 +83,10 @@ static func patch_code(code: String) -> String:
 	if ground and out.contains("meadowSteps") and out.contains("  vWorldPosition = worldPosition.xyz;"):
 		# meadow.js blades: the instance table moves each tuft, MODEL_MATRIX does not; pools follow the blade itself.
 		out = out.replace("  vWorldPosition = worldPosition.xyz;", "  vWorldPosition = worldPosition.xyz;\n  t3_world = vWorldPosition;")
+	var g := out.find("float glint=1.-smoothstep(")
+	if ground and g >= 0:  # sunlight.js leaf glint: round pools instead of the leaf tile
+		var e := out.find(";", g) + 1
+		out = out.insert(e, "\n            glint=komorebi_glint(glint, t3_world, TIME);")
 	var frag := "t3_frag = vec4( outgoingLight, diffuseColor.a );"
 	if crowns and out.contains(frag):
 		out = out.replace(frag, "outgoingLight += komorebi_glow(normal, vViewPosition, (VIEW_MATRIX * vec4(three_sun_dir, 0.0)).xyz, three_sun_color, diffuseColor.rgb);\n" + frag)

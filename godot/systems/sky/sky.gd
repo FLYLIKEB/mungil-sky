@@ -16,6 +16,8 @@ const NAMES: Array[String] = ["아침", "낮", "노을", "저녁"]
 const ENV := "res://systems/sky/env_hours.json"
 
 var hour := 12.0
+var force_warmth := -1.0  # Tune time.warmth (노을) 0..1 instead of the hour's; -1 = the hour's
+var force_night := -1.0   # Tune time.night (밤)
 var turn := Vector2.ZERO  # Tune sun.angle / sun.height (degrees) on top of the hour's sun
 var rate := 0.0  # ponytail: >0 flows the clock; per-hour baked data (env, canopy) then snaps to the nearest T-key hour
 
@@ -99,6 +101,10 @@ func compute(eye_y: float = 0.0, compact: bool = true) -> void:
 	night = smoothstep(18.32, 20.18, h)
 	warmth = (1.0 - smoothstep(6.0, 9.6, h)) * 0.71 + smoothstep(15.0, 18.44, h)
 	noon = smoothstep(8.0, 11.3, h) * (1.0 - smoothstep(14.5, 17.8, h))
+	if force_warmth >= 0.0 or force_night >= 0.0:  # the studio's dusk / night on any hour: same formulas below
+		warmth = force_warmth if force_warmth >= 0.0 else warmth
+		night = force_night if force_night >= 0.0 else night
+		noon *= 1.0 - maxf(warmth, night)
 	sun_offset = solar_offset(h)
 	if turn != Vector2.ZERO:
 		var flat := Vector2(sun_offset.x, sun_offset.z).length()
