@@ -14,7 +14,8 @@ extends RefCounted
 
 const GLB := "res://systems/hero_parts/blender/hero_parts.glb"
 const Cheek := preload("res://systems/hero_parts/hero_cheek_data.gd")  # blender/hero_cheek.py
-const CHEEK := 1.0  # tune.gd hero.cheek default: 0 = the character.js face, 1 = the full pads (2 = double)
+const CHEEK := 1.0  # tune.gd hero.cheek default (아래 볼살): 0 = the character.js face, 1 = full low side cheeks (2 = double)
+const CHEEKBONE := 0.0  # tune.gd hero.cheekbone default (광대 폭): 0 = as before the cheeks, 1 = the apple pad under the eyes
 const NAPE_Y := -0.07  # head space: below it the back hair hangs (blender/hero_parts.py NAPE_Y)
 const SWAY_PIVOT := Vector3(0, 0.15, -0.08)
 const Outfit := preload("res://systems/hero_parts/hero_outfit.gd")  # blender/hero_tripo.glb (blender/tripo/)
@@ -28,7 +29,8 @@ var _pose: Array[String] = []
 var _skin: Dictionary  # rig._faces entry of the face skin (101 x 89 grid)
 var _skin_rest: PackedVector3Array
 var _skin_normal: PackedVector3Array
-var cheek := -1.0
+var cheek := 0.0
+var cheekbone := 0.0
 var backhair := 1.0   # tune.gd hero.backhair: hanging length x (1 = covers the neck)
 var _hair_rest := {}  # MeshInstance3D -> [surface arrays]
 var _sway := 0.0
@@ -37,6 +39,7 @@ var outfit: RefCounted  # hero_outfit.gd
 
 func _init(hero_rig: HeroRig, baked: BakedScene) -> void:
 	rig = hero_rig
+	cheekbone = CHEEKBONE
 	set_cheek(CHEEK)
 	var parts := _load(GLB)
 	if parts.is_empty():
@@ -85,11 +88,22 @@ func update(state: String) -> void:
 			_pose[i] = pose
 
 
-## Cheek fullness (tune.gd hero.cheek): the face skin's rest shape and normals move by
-## k x the Blender pad. Expressions keep working (they start from rig._faces rest).
+## Low side cheeks (tune.gd hero.cheek, 아래 볼살) and the apple pad under the eyes
+## (hero.cheekbone, 광대 폭): the face skin's rest shape and normals move by k x each
+## Blender key. Expressions keep working (they start from rig._faces rest).
 func set_cheek(k: float) -> void:
-	if k == cheek:
-		return
+	if k != cheek:
+		cheek = k
+		_apply_cheeks()
+
+
+func set_cheekbone(k: float) -> void:
+	if k != cheekbone:
+		cheekbone = k
+		_apply_cheeks()
+
+
+func _apply_cheeks() -> void:
 	if _skin.is_empty():
 		for f: Dictionary in rig._faces:
 			if (f.rest as PackedVector3Array).size() == 101 * 89:
@@ -103,15 +117,21 @@ func set_cheek(k: float) -> void:
 			if _skin_rest[i].distance_to(Vector3(Cheek.BASE[n * 3], Cheek.BASE[n * 3 + 1], Cheek.BASE[n * 3 + 2])) > 1e-3:
 				push_warning("HeroParts: face skin differs from hero_cheek_data, cheek off")
 				_skin = {}
+				_skin_rest = PackedVector3Array()
 				return
-	cheek = k
+	if _skin_rest.is_empty():
+		return
+	var lo := maxf(cheek, 0.0)
+	var hi := maxf(cheekbone, 0.0)
 	var pos := _skin_rest.duplicate()
 	var nrm := _skin_normal.duplicate()
 	for n in Cheek.IDX.size():
 		var i: int = Cheek.IDX[n]
 		var m := n * 6
-		pos[i] += k * Vector3(Cheek.MOVE[m], Cheek.MOVE[m + 1], Cheek.MOVE[m + 2])
-		nrm[i] = (nrm[i] + k * Vector3(Cheek.MOVE[m + 3], Cheek.MOVE[m + 4], Cheek.MOVE[m + 5])).normalized()
+		pos[i] += lo * Vector3(Cheek.MOVE[m], Cheek.MOVE[m + 1], Cheek.MOVE[m + 2]) \
+			+ hi * Vector3(Cheek.BONE[m], Cheek.BONE[m + 1], Cheek.BONE[m + 2])
+		nrm[i] = (nrm[i] + lo * Vector3(Cheek.MOVE[m + 3], Cheek.MOVE[m + 4], Cheek.MOVE[m + 5])
+			+ hi * Vector3(Cheek.BONE[m + 3], Cheek.BONE[m + 4], Cheek.BONE[m + 5])).normalized()
 	_skin.rest = pos
 	var arrays: Array = _skin.arrays
 	arrays[Mesh.ARRAY_VERTEX] = pos

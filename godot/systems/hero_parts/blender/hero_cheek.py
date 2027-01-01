@@ -1,7 +1,11 @@
-# 문길 cheek fullness (hero.cheek): a shape key on the original face skin.
+# 문길 cheeks: two shape keys on the original face skin.
 # Rebuilds character.js skinMesh (surface(head, .., 100, 88) with profile()/depth())
-# exactly, adds a soft pad below the cheekbone toward the mouth corners, and writes the
-# per-vertex move + normal change for HeroParts.set_cheek().
+# exactly and writes per-vertex moves + normal changes for HeroParts:
+#   MOVE (hero.cheek, 아래 볼살): the lower side cheeks, nose tip to mouth height, pushed out
+#     sideways like a baby's, so from the front the face is narrow above, widest at the low
+#     cheeks and rounds in to the chin; it stays off the lips (no pout in profile). The
+#     toon-friendly egg normals ride on this key too.
+#   BONE (hero.cheekbone, 광대 폭): the earlier apple pad under and beside the eyes.
 #   Blender -b -P hero_cheek.py
 # Out: hero_cheek.blend (face + shape key "cheek"), ../hero_cheek_data.gd
 import bpy, bmesh, math, os
@@ -14,8 +18,11 @@ FACE = [
     [0.01, 0.171, 0.161, 0], [0.076, 0.174, 0.161, 0], [0.136, 0.165, 0.15, -0.005],
     [0.19, 0.136, 0.123, -0.01], [0.223, 0.076, 0.075, -0.012], [0.24, 0.002, 0.002, -0.012],
 ]
-# The pad: centre (|x|, y) in eye-relative metres, radii, height along the normal.
+# The apple pad (hero.cheekbone): centre (|x|, y) in eye-relative metres, radii, height along the normal.
 PAD = dict(x=0.078, y=-0.06, rx=0.042, ry=0.036, h=0.028)
+# The low side cheeks (hero.cheek): height y (nose tip -0.082, mouth -0.13), reach up / down,
+# sideways push at hero.cheek 1, and how much of it also goes forward.
+LOW = dict(y=-0.115, up=0.036, down=0.04, h=0.03, fwd=0.2)
 # Toon-friendly normals: on the front of the face the shading normal leans towards an
 # egg round the head, so a one-step toon shadow edge runs as one soft curve over the
 # cheek instead of breaking into blocks along the nose, brow and cheekbone.
@@ -77,6 +84,24 @@ def pad(x, y, cos_a):
     return PAD["h"] * g * keep
 
 
+def low(x, y, cos_a):
+    """Metres of the low side-cheek push: widest at the face outline seen from the front
+    (the side of the grid), fading round to the front, off the lips and the nose, and
+    slowly to nothing at the chin so the jaw line stays round."""
+    a = abs(x)
+    dy = y - LOW["y"]
+    g = math.exp(-(dy * dy) / ((LOW["up"] if dy > 0 else LOW["down"]) ** 2))
+    side = math.exp(-((cos_a - 0.25) ** 2) / (0.5 ** 2))
+    return LOW["h"] * g * side * smooth(0.045, 0.085, a) * smooth(-0.222, -0.13, y)
+
+
+def low_dir(x, cos_a):  # three.js axes: out to the side, a little forward on the front
+    sx = 1.0 if x >= 0 else -1.0
+    f = LOW["fwd"] * max(0.0, cos_a)
+    n = math.hypot(1.0, f)
+    return (sx / n, 0.0, f / n)
+
+
 verts, faces = [], []
 for j in range(K + 1):
     for i in range(N + 1):
@@ -102,28 +127,44 @@ for p in me.polygons:
 base_n = [tuple(v.normal) for v in me.vertices]
 
 ob.shape_key_add(name="Basis")
-key = ob.shape_key_add(name="cheek")
+kb = ob.shape_key_add(name="cheekbone")
+kl = ob.shape_key_add(name="cheek")
 moved = []
 for k, p in enumerate(verts):
     x, y, z = p
-    s = pad(x, y, math.cos((k % (N + 1) / N - 0.5) * 2 * math.pi))
-    if s < 5e-6:
-        continue
-    n = base_n[k]
-    key.data[k].co = (me.vertices[k].co.x + n[0] * s, me.vertices[k].co.y + n[1] * s,
-                      me.vertices[k].co.z + n[2] * s)
-    moved.append(k)
-
-# Normals of the full pad: evaluate the shape key as a mesh.
-key.value = 1.0
-dg = bpy.context.evaluated_depsgraph_get()
-ev = ob.evaluated_get(dg).to_mesh()
-full_n = [tuple(v.normal) for v in ev.vertices]
-full_p = [tuple(v.co) for v in ev.vertices]
-for k, p in enumerate(verts):  # lean the normals to the egg (Blender axes: (x, -z, y))
     ca = math.cos((k % (N + 1) / N - 0.5) * 2 * math.pi)
-    # On the front cheeks the pad's own shading shows through the egg, so they read round.
-    m = egg_mask(p[0], p[1], ca) * (1 - 0.8 * min(1.0, pad(p[0], p[1], ca) / (0.5 * PAD["h"])))
+    co = me.vertices[k].co
+    s_b = pad(x, y, ca)
+    if s_b >= 5e-6:
+        n = base_n[k]
+        kb.data[k].co = (co.x + n[0] * s_b, co.y + n[1] * s_b, co.z + n[2] * s_b)
+    s_l = low(x, y, ca)
+    if s_l >= 5e-6:
+        d = low_dir(x, ca)  # three.js -> Blender (x, -z, y)
+        kl.data[k].co = (co.x + d[0] * s_l, co.y - d[2] * s_l, co.z + d[1] * s_l)
+    if s_b >= 5e-6 or s_l >= 5e-6:
+        moved.append(k)
+
+dg = bpy.context.evaluated_depsgraph_get()
+
+
+def full(key):
+    """Positions and normals with only this key at 1."""
+    for kk in (kb, kl):
+        kk.value = 1.0 if kk == key else 0.0
+    dg.update()
+    ev = ob.evaluated_get(dg).to_mesh()
+    out = [tuple(v.co) for v in ev.vertices], [tuple(v.normal) for v in ev.vertices]
+    ob.evaluated_get(dg).to_mesh_clear()
+    return out
+
+
+bone_p, bone_n = full(kb)
+full_p, full_n = full(kl)
+for k, p in enumerate(verts):  # lean the low key's normals to the egg (Blender axes: (x, -z, y))
+    ca = math.cos((k % (N + 1) / N - 0.5) * 2 * math.pi)
+    # Where the low cheeks swell their own shading shows through the egg, so they read round.
+    m = egg_mask(p[0], p[1], ca) * (1 - 0.8 * min(1.0, low(p[0], p[1], ca) / (0.5 * LOW["h"])))
     if m <= 0.0:
         continue
     q = full_p[k]
@@ -132,8 +173,7 @@ for k, p in enumerate(verts):  # lean the normals to the egg (Blender axes: (x, 
     n = [full_n[k][i] * (1 - m) + e[i] * m for i in range(3)]
     ln = math.sqrt(sum(v * v for v in n))
     full_n[k] = tuple(v / ln for v in n)
-ob.evaluated_get(dg).to_mesh_clear()
-key.value = 0.0
+kb.value = kl.value = 0.0
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "hero_cheek.blend"))
 
 
@@ -143,20 +183,25 @@ def three(v):  # Blender (x, -z, y) back to three.js / Godot (x, y, z)
 
 # Normals change one ring beyond the moved vertices too.
 touched = sorted(set(moved) | {k for k in range(len(verts))
-                               if math.dist(full_n[k], base_n[k]) > 1e-5})
-idx, base, move = [], [], []
+                               if math.dist(full_n[k], base_n[k]) > 1e-5 or math.dist(bone_n[k], base_n[k]) > 1e-5})
+idx, base, move, bone = [], [], [], []
 for k in touched:
-    p0, p1 = three(me.vertices[k].co), three(full_p[k])
-    n0, n1 = three(base_n[k]), three(full_n[k])
+    p0 = three(me.vertices[k].co)
+    n0 = three(base_n[k])
     idx.append(k)
     base += [round(c, 5) for c in p0]
-    move += [round(p1[c] - p0[c], 5) for c in range(3)] + [round(n1[c] - n0[c], 4) for c in range(3)]
+    for (pp, nn, out) in ((full_p[k], full_n[k], move), (bone_p[k], bone_n[k], bone)):
+        p1, n1 = three(pp), three(nn)
+        out += [round(p1[c] - p0[c], 5) for c in range(3)] + [round(n1[c] - n0[c], 4) for c in range(3)]
 
 with open(os.path.join(HERE, "..", "hero_cheek_data.gd"), "w") as f:
-    f.write("# generated by blender/hero_cheek.py (do not edit): face skin vertices the cheek pad touches\n")
+    f.write("# generated by blender/hero_cheek.py (do not edit): face skin vertices the cheek keys touch\n")
     f.write("const PAD := %s\n" % repr(PAD).replace("'", '"'))
+    f.write("const LOW := %s\n" % repr(LOW).replace("'", '"'))
     f.write("const IDX := %s\n" % idx)
     f.write("const BASE := %s  # rest x, y, z (checked before use)\n" % base)
-    f.write("const MOVE := %s  # dx, dy, dz, dnx, dny, dnz at hero.cheek 1 (normals also lean to EGG)\n" % move)
-print("cheek: moved %d, touched %d, max move %.4f" % (len(moved), len(touched),
-      max(math.dist(three(me.vertices[k].co), three(full_p[k])) for k in moved)))
+    f.write("const MOVE := %s  # hero.cheek 1 (low side cheeks): dx, dy, dz, dnx, dny, dnz (normals also lean to EGG)\n" % move)
+    f.write("const BONE := %s  # hero.cheekbone 1 (apple pad under the eyes): dx, dy, dz, dnx, dny, dnz\n" % bone)
+print("cheek: moved %d, touched %d, max low %.4f, max bone %.4f" % (len(moved), len(touched),
+      max(math.dist(three(me.vertices[k].co), three(full_p[k])) for k in moved),
+      max(math.dist(three(me.vertices[k].co), three(bone_p[k])) for k in moved)))

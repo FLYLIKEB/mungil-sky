@@ -142,7 +142,8 @@ func _init(g: Node) -> void:
 	_key("hero.height", "문길 키 (배수)", 0.3, 3, 1.0)
 	_key("hero.head", "문길 머리 크기 (배수)", 0.3, 3, 1.0)
 	_key("hero.face", "문길 얼굴 길이 (배수, 1 = 원본)", 0.8, 1.2, 1.0)
-	_key("hero.cheek", "문길 볼살 (0 = 예전 얼굴, 1 = 통통한 앞볼, 2 = 아주 통통)", 0, 2, HeroParts.CHEEK)
+	_key("hero.cheek", "아래 볼살 (코끝~입 높이 옆볼을 옆으로 통통하게, 0 = 예전 얼굴, 1 = 통통, 2 = 아주 통통)", 0, 2, HeroParts.CHEEK)
+	_key("hero.cheekbone", "광대 폭 (눈 아래~눈 옆 앞볼 부풀림, 0 = 볼 키우기 전, 1 = 앞서 키운 광대)", 0, 2, HeroParts.CHEEKBONE)
 	_key("hero.backhair", "문길 뒷머리 길이 (1 = 목을 덮는 새 길이, 0.55 = 예전 길이)", 0.3, 1.4, 1.0)
 	_key("hero.outfit", "새 옷·머리 (0 = 지금, 1 = 새 모습)", 0, 1, HeroParts.OUTFIT)
 	_key("hero.speed", "걷기·달리기 속도 (배수)", 0.1, 5, 1.0)
@@ -341,6 +342,8 @@ func apply(data: Dictionary) -> void:
 	if game.hero_parts != null:  # systems/hero_parts: face skin and back hair meshes
 		if changed.has("hero.cheek"):
 			(game.hero_parts as HeroParts).set_cheek(_num("hero.cheek"))
+		if changed.has("hero.cheekbone"):
+			(game.hero_parts as HeroParts).set_cheekbone(_num("hero.cheekbone"))
 		if changed.has("hero.backhair"):
 			(game.hero_parts as HeroParts).set_backhair(_num("hero.backhair"))
 		if changed.has("hero.outfit"):
