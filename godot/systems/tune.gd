@@ -522,7 +522,9 @@ func _goto(place: String) -> void:
 		var gs: TearoomGuests = game.guests
 		gs._leave()
 		gs._gap = 0.0
-		_goto("@0.9,32,-141,%f,3" % 0.15)
+		var seat: Vector3 = gs._seat.position
+		var at := seat + (gs.fire - seat).normalized() * 1.5  # in reach of the guest (TearoomGuests.REACH 2.4 m): the serve button shows
+		_goto("@%f,%f,%f,%f,3" % [at.x, gs.fire.y + 0.6, at.z, atan2(at.x - seat.x, at.z - seat.z)])
 		if place == "guest.menu":
 			get_tree().create_timer(2.0).timeout.connect(func() -> void: gs.open(false, j))
 		return
