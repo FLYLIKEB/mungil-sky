@@ -17,6 +17,8 @@ const Cheek := preload("res://systems/hero_parts/hero_cheek_data.gd")  # blender
 const CHEEK := 1.0  # tune.gd hero.cheek default: 0 = the character.js face, 1 = the full pads (2 = double)
 const NAPE_Y := -0.07  # head space: below it the back hair hangs (blender/hero_parts.py NAPE_Y)
 const SWAY_PIVOT := Vector3(0, 0.15, -0.08)
+const Outfit := preload("res://systems/hero_parts/hero_outfit.gd")  # blender/hero_tripo.glb (blender/tripo/)
+const OUTFIT := 0.0  # tune.gd hero.outfit default: 0 = today's clothes and hair, 1 = the Tripo clothes, hair and tail
 
 var rig: HeroRig
 var hair: MeshInstance3D
@@ -30,15 +32,18 @@ var cheek := -1.0
 var backhair := 1.0   # tune.gd hero.backhair: hanging length x (1 = covers the neck)
 var _hair_rest := {}  # MeshInstance3D -> [surface arrays]
 var _sway := 0.0
+var outfit: RefCounted  # hero_outfit.gd
 
 
 func _init(hero_rig: HeroRig, baked: BakedScene) -> void:
 	rig = hero_rig
 	set_cheek(CHEEK)
-	var parts := _load()
+	var parts := _load(GLB)
 	if parts.is_empty():
 		return
 	var mat := _material()
+	outfit = Outfit.new(rig, mat, _load)
+	set_outfit(OUTFIT)
 	for mi: MeshInstance3D in parts.values():
 		mi.material_override = mat
 		mi.layers = 1 | BakedScene.SHADOW_LAYER
@@ -118,6 +123,12 @@ func set_cheek(k: float) -> void:
 	_rehull(rig._node(int(_skin.node)), mesh)
 
 
+## New outfit on/off (tune.gd hero.outfit, >= 0.5 = on).
+func set_outfit(k: float) -> void:
+	if outfit:
+		outfit.call(&"set_on", k)
+
+
 ## Back hair length (tune.gd hero.backhair): the part below the nape line stretches by k
 ## (1 = down over the neck onto the collar, about 0.4 = the old length).
 func set_backhair(k: float) -> void:
@@ -154,11 +165,11 @@ func _rehull(node: Node, mesh: ArrayMesh) -> void:
 
 # --- parts ---------------------------------------------------------------------
 
-func _load() -> Dictionary:
+func _load(path: String) -> Dictionary:
 	var doc := GLTFDocument.new()
 	var st := GLTFState.new()
-	if doc.append_from_file(GLB, st) != OK:
-		push_error("HeroParts: cannot read " + GLB)
+	if doc.append_from_file(path, st) != OK:
+		push_error("HeroParts: cannot read " + path)
 		return {}
 	var scene := doc.generate_scene(st)
 	var out := {}
