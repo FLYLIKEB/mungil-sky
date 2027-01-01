@@ -72,17 +72,21 @@ const slug = s => s.replace(/[\s/\\:·「」"'?!.,…]+/g, '_').slice(0, 24);
     .sort((a, c) => fs.statSync(`${OUT}/shots/${a}`).mtimeMs - fs.statSync(`${OUT}/shots/${c}`).mtimeMs).pop() || '';
   const py = `
 import sys, os, re
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
+try:
+    F = ImageFont.truetype('/System/Library/Fonts/AppleSDGothicNeo.ttc', 14)
+except Exception:
+    F = None
 cur, prev, out, name, pname = sys.argv[1:6]
 key = lambda f: re.sub(r'^\\d+-', '', f)
 cf = sorted(f for f in os.listdir(cur) if f.endswith('.png'))
 pf = {key(f): f for f in os.listdir(prev) if f.endswith('.png')} if prev else {}
 W, H, L = 260, 563, 22
 s = Image.new('RGB', (2 * W, L + len(cf) * (H + L)), (24, 24, 24)); d = ImageDraw.Draw(s)
-d.text((4, 4), pname or '(no previous)', fill=(200, 200, 200)); d.text((W + 4, 4), name, fill=(255, 220, 120))
+d.text((4, 4), pname or '(no previous)', fill=(200, 200, 200), font=F); d.text((W + 4, 4), name, fill=(255, 220, 120), font=F)
 for i, f in enumerate(cf):
     y = L + i * (H + L)
-    d.text((4, y + 4), key(f)[:-4], fill=(230, 230, 230))
+    d.text((4, y + 4), key(f)[:-4], fill=(230, 230, 230), font=F)
     if key(f) in pf:
         s.paste(Image.open(os.path.join(prev, pf[key(f)])).convert('RGB').resize((W, H)), (0, y + L))
     s.paste(Image.open(os.path.join(cur, f)).convert('RGB').resize((W, H)), (W, y + L))
