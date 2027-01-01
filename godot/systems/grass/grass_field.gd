@@ -11,12 +11,16 @@ extends Node3D
 ## light, leaf light, moon, wind and footsteps) with its instance table swapped
 ## for the grid, its colour pulled towards the ground under each tuft
 ## (grass_match) and its normal bent towards the ground's, so grass and ground
-## light alike. The baked meadow and clearing grass are hidden while it runs.
+## light alike; toon() gives it the ground's toon shading too. Its tuft is its
+## own: BLADES thin tapered blades (grass.width narrows them). The baked meadow
+## and clearing grass are hidden while it runs.
 
 const MAP := "res://systems/grass/"
 const NEAR_SPACING := 0.3  # m between tufts at density 1 (11 tufts/m2; meadow.js: 8.2)
 const MID_SPACING := 1.0
-const NEAR_WIDTH := 1.45     # knee-high tufts spread wider so they close over the ground
+const NEAR_WIDTH := 1.2      # tuft spread
+const BLADES := 7            # thin blades per tuft
+const MAX_SIDE := 256        # cap on a grid's side (instances = side²), whatever the density
 const MID_WIDTH := 2.2       # clump = a tuft this much wider
 const NEAR_MAX := 22.0       # m; blades give way to clumps here
 
@@ -83,8 +87,9 @@ static func attach(b: BakedScene) -> GrassField:
 	b._by_uniform.clear()  # set_uniform (meadowSteps, tune, Daylight) now reaches the field too
 	mats[0].set_shader_parameter(&"grass_width", NEAR_WIDTH)
 	mats[1].set_shader_parameter(&"grass_width", MID_WIDTH)
-	f.near = f._grid(tuft.multimesh.mesh, mats[0])
-	f.mid = f._grid(tuft.multimesh.mesh, mats[1])
+	var mesh := _tuft()
+	f.near = f._grid(mesh, mats[0])
+	f.mid = f._grid(mesh, mats[1])
 	f.configure(0.0, 40.0)  # default off until the owner approves (tune grass.density default must match)
 	b.add_child(f)
 	return f
@@ -92,7 +97,7 @@ static func attach(b: BakedScene) -> GrassField:
 
 ## density 0 turns the field off and brings the original grass back.
 func configure(d: float, dist: float) -> void:
-	d = clampf(d, 0.0, 2.0)
+	d = clampf(d, 0.0, 4.0)
 	dist = clampf(dist, 10.0, 120.0)
 	if is_equal_approx(d, density) and is_equal_approx(dist, distance):
 		return
@@ -107,6 +112,61 @@ func configure(d: float, dist: float) -> void:
 	# near tufts fade out over the last 5 m, clumps fade in over them and out over the last quarter
 	_ring(near, NEAR_SPACING / sqrt(d), near_to, Vector4(-2.0, -1.0, near_to - 5.0, near_to))
 	_ring(mid, MID_SPACING / sqrt(d), dist, Vector4(near_to - 6.0, near_to - 1.0, dist * 0.75, dist))
+
+
+## The ground's toon shading (render/toon) on the grass too. Toon leaves meadow programs
+## alone, so the uniform name is hidden while it patches; the ink line is left out (thin blades).
+func toon() -> void:
+	var sh := (near.material_override as ShaderMaterial).shader
+	var code := Toon.patch_code(sh.code.replace("meadowSteps", "grassSteps_"), false)
+	code = code.replace("grassSteps_", "meadowSteps").replace("outgoingLight = toon_ink_line( outgoingLight, normal, vViewPosition, 1.0 );\n", "")
+	if code != sh.code:
+		sh.code = code
+
+
+## BLADES thin blades around the tuft root: y = height fraction h (the shader's
+## blade curve), xz = spread at height 1. UV = the blade's centre line at that
+## height, so the shader narrows blades (grass_blade) without moving them. CUSTOM0 = ear (none).
+static func _tuft() -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var pos := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var levels := [[0.0, 1.0], [0.38, 0.86], [0.72, 0.52], [0.9, 0.24]]  # [h, half width share]
+	for b in BLADES:
+		var a := TAU * (float(b) + rng.randf() * 0.6) / float(BLADES)
+		var base := Vector2(cos(a), sin(a)) * rng.randf_range(0.02, 0.2)
+		var lean := Vector2(cos(a + rng.randf_range(-0.6, 0.6)), sin(a + rng.randf_range(-0.6, 0.6))) * rng.randf_range(0.12, 0.34)
+		var tall := rng.randf_range(0.7, 1.08)
+		var half := 0.034 * rng.randf_range(0.8, 1.15)
+		var side := Vector2(-lean.y, lean.x).normalized()
+		var first := pos.size()
+		for lv: Array in levels:
+			var h: float = lv[0]
+			var c := base + lean * pow(h, 1.6)
+			for sgn: float in [-1.0, 1.0]:
+				var p := c + side * sgn * half * float(lv[1])
+				pos.append(Vector3(p.x, h * tall, p.y))
+				uv.append(c)
+		var tip := base + lean
+		pos.append(Vector3(tip.x, tall, tip.y))
+		uv.append(tip)
+		for k in 3:
+			var i := first + k * 2
+			idx.append_array([i, i + 1, i + 2, i + 1, i + 3, i + 2])
+		idx.append_array([first + 6, first + 7, first + 8])
+	var custom := PackedFloat32Array()
+	custom.resize(pos.size() * 4)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = pos
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	arrays[Mesh.ARRAY_CUSTOM0] = custom
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	return mesh
 
 
 func _grid(mesh: Mesh, mat: ShaderMaterial) -> MultiMeshInstance3D:
@@ -125,6 +185,7 @@ func _grid(mesh: Mesh, mat: ShaderMaterial) -> MultiMeshInstance3D:
 
 
 func _ring(n: MultiMeshInstance3D, spacing: float, reach: float, fades: Vector4) -> void:
+	spacing = maxf(spacing, 2.0 * reach / float(MAX_SIDE - 4))
 	var side := int(ceil(2.0 * reach / spacing)) + 4
 	var mm := n.multimesh
 	if mm.instance_count != side * side:
@@ -153,7 +214,9 @@ uniform int grass_pool = 1;
 uniform float grass_width = 1.0;
 uniform float grass_match = 0.85;
 uniform float grass_length = 1.0;  // tune grass.length: the new grass only (grass.height stays with the baked grass)
-uniform float grass_bright = 0.41;  // linear luminance of sunlit meadow ground (75th percentile of the map)
+uniform float grass_blade = 1.0;  // tune grass.width: blade width
+uniform float grass_pastel = 0.5;  // tune grass.pastel: softer, less saturated blade colour and variation
+uniform float grass_tip = 0.25;  // tune grass.tip: warm bright tips and the rim light (1 = the original meadow)
 uniform vec3 tune_grass = vec3(1.0);
 uniform vec3 tune_grass_tint = vec3(1.0);
 uniform vec2 tune_wind = vec2(0.0, 1.0);
@@ -201,13 +264,9 @@ float grass_place(int id, vec3 cam, out vec4 root, out vec4 shoot, out vec3 pigm
 	float keep = step(r.z * .999, g.a) * smoothstep(0., .55, g.a);
 	// knee-high (median ~0.37 m); always negative: no seed heads, they read as white shards in strong sun
 	root = vec4(xz.x, y, xz.y, -abs(src.w) * .85 * keep * mix(.82, 1.08, fract(r.x * 7.31)));
-	ground = sRGBTransferEOTF(vec4(g.rgb, 1.)).rgb * (.93 + .14 * fract(r.x * 13.7 + r.y * 7.1));  // a small tone step per tuft
+	ground = sRGBTransferEOTF(vec4(g.rgb, 1.)).rgb * (1. + (1. - .7 * grass_pastel) * .14 * (fract(r.x * 13.7 + r.y * 7.1) - .5));  // a small tone step per tuft
 	float lod = clamp(log2(max(1., distance(vec3(xz.x, y, xz.y), cam)) * .35), 0., 6.);
 	ground *= 1. + (textureLod(grainTile, xz * .25, lod).a - .5) * .49;
-	// follow the ground's hue, but as sunlit meadow: lift dark ground to the sunlit level, keep saturation
-	float lum = dot(ground, vec3(.2126, .7152, .0722));
-	ground *= clamp(grass_bright / max(lum, 1e-4), 1., 1.8);
-	ground = max(mix(vec3(dot(ground, vec3(.2126, .7152, .0722))), ground, 1.15), vec3(0.));
 	ao = textureLod(contactTile, (xz + vec2(128., 198.)) / 256., 0.).r;
 	return keep > 0. ? 1. : 0.;
 }
@@ -222,13 +281,13 @@ const EDITS := [
 	["vec3 pigment = three_instance_fetch(t3_instance_data, 2).xyz;", ""],
 	["transformedNormal = normalMatrix * transformedNormal;", "transformedNormal = normalMatrix * transformedNormal; grassN = normalize(transformedNormal);"],
 	["float farFade=1.-smoothstep(17.,36.,distance(root.xyz,cameraPosition));", "float grassD=distance(root.xyz,cameraPosition); float farFade=grassKeep*smoothstep(grass_fade.x,grass_fade.y,grassD)*(1.-smoothstep(grass_fade.z,grass_fade.w,grassD));"],
-	["float tall=abs(root.w)*farFade;", "float tall=abs(root.w)*farFade*grass_length*smoothstep(1.5,4.5,grassD);"],
-	["vec2 local=position.xz;", "vec2 local=position.xz*grass_width;"],
+	["float tall=abs(root.w)*farFade;", "float tall=abs(root.w)*farFade*grass_length*smoothstep(2.5,6.,grassD);"],
+	["vec2 local=position.xz;", "vec2 local=(UV+(position.xz-UV)*grass_blade)*grass_width;"],
 	["-meadowTime*1.6);", "-meadowTime*1.6); gust*=tune_wind.y;"],
 	["offset+=wind*h*h*", "wind=mat2(vec2(cos(tune_wind.x),sin(tune_wind.x)),vec2(-sin(tune_wind.x),cos(tune_wind.x)))*wind; offset+=wind*tune_grass.y*h*h*"],
-	["vec3(.95,.78,.36),ear);", "vec3(.95,.78,.36),ear); bladeTone=tune_grass_tint*mix(bladeTone,grassGround*mix(vec3(.95),vec3(1.5,1.42,1.),h),grass_match);  // the original's warm bright tips, on the ground colour"],
-	["bladeMoon=meadowNight*(.35+.65*h);", "bladeMoon=meadowNight*(.35+.65*h); bladeLight*=1.5;"],
-	["vec3 normal = normalize( cross( fdx, fdy ) );", "vec3 normal = normalize( cross( fdx, fdy ) )*faceDirection; normal = normalize(mix(normal, grassN, .2*grass_match));  // a little: less speckle, blades still catch a low sun"],
+	["vec3(.95,.78,.36),ear);", "vec3(.95,.78,.36),ear); bladeTone=mix(bladeTone,vec3(dot(bladeTone,vec3(.2126,.7152,.0722))),.45*grass_pastel); bladeTone=tune_grass_tint*mix(bladeTone,grassGround*mix(.78+.1*grass_pastel,1.,sqrt(h)),grass_match)*mix(vec3(1.),mix(vec3(1.32,1.26,1.),vec3(1.14),grass_pastel),h*grass_tip);  // soft root shade, the ground's colour above it"],
+	["bladeMoon=meadowNight*(.35+.65*h);", "bladeMoon=meadowNight*(.35+.65*h); bladeLight*=grass_tip;"],
+	["vec3 normal = normalize( cross( fdx, fdy ) );", "vec3 normal = normalize( cross( fdx, fdy ) )*faceDirection; normal = normalize(mix(normal, grassN, grass_match));  // the ground's normal: the same light and toon bands as the ground"],
 	["      normal*=faceDirection;", ""],
 	["vWorldPosition = worldPosition.xyz;", "vWorldPosition = worldPosition.xyz; t3_world = vWorldPosition;"],  # komorebi: the blade, not the tuft mesh at the origin
 	[" vec3 outgoingLight = reflectedLight.directDiffuse", " reflectedLight.indirectDiffuse*=1.-.48*grassAO*grass_match;\n vec3 outgoingLight = reflectedLight.directDiffuse"],

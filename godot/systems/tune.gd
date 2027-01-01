@@ -34,6 +34,7 @@ var _tail: Node3D
 var _restored := false
 var _scale_base := {}  # node -> baked scale
 var _day: SkyState
+var _cloud_nodes: Array[MeshInstance3D] = []
 var _ground := -1
 
 
@@ -84,10 +85,13 @@ func _init(g: Node) -> void:
 	_key("grass.height", "풀 키 (배수)", 0, 4, 1.0)
 	_key("grass.sway", "풀 흔들림 (배수)", 0, 5, 1.0)
 	_key("grass.color", "풀 색 곱하기", 0, 0, "ffffff")
-	_key("grass.density", "풀 빽빽함 (배수, 0 = 원래 풀)", 0, 2, 0.0)
+	_key("grass.density", "풀 빽빽함 (배수, 0 = 원래 풀)", 0, 4, 0.0)
 	_key("grass.distance", "풀 보이는 거리 (m)", 10, 120, 40.0)
 	_key("grass.match", "풀 색이 땅색 따라가기 (0 = 원래 색, 1 = 땅색)", 0, 1, 0.85)
 	_key("grass.length", "새 풀 길이 (배수, grass.height는 원래 풀만)", 0, 3, 1.0)
+	_key("grass.width", "새 풀 잎 폭 (배수, 1 = 얇은 기본)", 0.2, 3, 1.0)
+	_key("grass.pastel", "새 풀 파스텔 (0 = 선명, 1 = 부드럽게)", 0, 1, 0.5)
+	_key("grass.tip", "새 풀 끝 밝기·노란 강조 (0 = 없음, 1 = 원래 풀)", 0, 1, 0.25)
 	_key("camera.distance", "카메라 거리 (배수)", 0.2, 4, 1.0)
 	_key("camera.height", "카메라 높이 더하기 (m)", -3, 6, 0.0)
 	_key("camera.fov", "시야각 (도, 0 = 원래)", 0, 120, 0.0)
@@ -102,6 +106,7 @@ func _init(g: Node) -> void:
 	_key("ui.text", "글자 크기 (배수)", 0.4, 3, 1.0)
 	_key("sound.volume", "전체 소리 (0~1)", 0, 1, 1.0)
 	_key("time.night", "밤 정도 0~1 (-1 = 원래)", -1, 1, -1.0)
+	_key("sky.cloudmesh", "각진 구름 덩어리 (0 = 숨김: 하늘에 그린 구름만, 1 = 보임)", 0, 1, 0.0)
 	_key("night.dark", "밤 어둡기 (0 = 원본 밤, 1 = 아주 캄캄; 등불·화덕은 그대로)", 0, 0.95, 0.6)
 	_key("time.warmth", "노을 따뜻함 0~1 (-1 = 원래)", -1, 1, -1.0)
 	_key("look.new", "새 모습 켜기 (0 = 원본, 1 = 새 모습)", 0, 1, 0.0)
@@ -113,8 +118,17 @@ func _init(g: Node) -> void:
 		if n:
 			_scale_base[n] = n.scale
 	_day = (Engine.get_main_loop() as SceneTree).root.get_node("Daylight")  # by path: --script checks compile Tune before autoloads exist
+	for k: int in 2:  # world.js cloud meshes (Daylight finds their materials); the sky's own wisps stay
+		for m: ShaderMaterial in (_day.get("_clouds") as Array)[k]:
+			for i: int in baked.mesh_nodes:
+				var mi := baked.mesh_nodes[i] as MeshInstance3D
+				if mi and mi.get_active_material(0) == m:
+					_cloud_nodes.append(mi)
+	_show_clouds()
 	_day.uploaded.connect(_overlay)  # the hour's light first, then what the studio changed
 	Toon.install(baked)  # before the first frame: later changes are uniforms only
+	if g.grass:  # the grass takes the ground's toon shading
+		(g.grass as GrassField).toon()
 	Komorebi.install(baked)  # before the first frame: later changes are uniforms only
 	Glow.install(baked)  # one screen pass, hidden when every value is 0
 	_patch_shaders()
@@ -181,6 +195,9 @@ func apply(data: Dictionary) -> void:
 		game.baked.set_uniform(&"tune_wind", Vector2(deg_to_rad(_num("wind.angle")), _num("wind.gust")))
 		game.baked.set_uniform(&"grass_match", _num("grass.match"))
 		game.baked.set_uniform(&"grass_length", _num("grass.length"))
+		game.baked.set_uniform(&"grass_blade", _num("grass.width"))
+		game.baked.set_uniform(&"grass_pastel", _num("grass.pastel"))
+		game.baked.set_uniform(&"grass_tip", _num("grass.tip"))
 		if game.grass:
 			(game.grass as GrassField).configure(_num("grass.density"), _num("grass.distance"))
 	if groups.has("leaf"):
@@ -209,11 +226,18 @@ func apply(data: Dictionary) -> void:
 		var css := "#mgUi{zoom:%s}#mgUi button{zoom:%s}#mgUi{font-size:%s%%}" % [_num("ui.scale"), _num("ui.button"), _num("ui.text") * 100.0]
 		JavaScriptBridge.eval("mgTune.style.textContent=%s" % JSON.stringify(css), true)
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(_num("sound.volume"), 0.0001)))
+	if changed.has("sky.cloudmesh"):
+		_show_clouds()
 	if changed.has("look.new"):  # render/look LookLayer follows profile_changed
 		var look: Node = game.get_tree().root.get_node("Look")
 		look.call("set_profile", 1 if _num("look.new") >= 0.5 else 0)
 	if changed.has("goto") and str(want.goto) != "":
 		_goto(str(want.goto).get_slice("#", 0))
+
+
+func _show_clouds() -> void:
+	for n: MeshInstance3D in _cloud_nodes:
+		n.visible = _num("sky.cloudmesh") >= 0.5
 
 
 func _num(k: String) -> float:
