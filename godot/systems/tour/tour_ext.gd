@@ -21,6 +21,7 @@ extends RefCounted
 ##   craft(j, home, label) -> {x, z, act, open?, stage?, done?} | null   garden, tea making, clay, wheel, kiln
 ##   caddy(j, tea) -> bool              that tea is in the caddy (§1 #9)
 
+const RESIDENT_WAIT := 10.0  # coordinator: at most 10 s at an empty den (the table's 20-90 s was idle time)
 const PREFIXES := ["교감", "바다로", "바다 의뢰", "물고기 떼", "벼랑 오르기", "다원", "제다", "흙", "물레", "가마"]
 
 var systems: Object
@@ -268,11 +269,11 @@ func _bond(tour: Tour, p: Object, j: Dictionary) -> Variant:
 	var fish := sp.begins_with("물고기")
 	var a: Variant = _ask("animal", [j, tour.home, sp])
 	if a == null:
-		if TourTable.rule(_row(tour, tour.label), tour.label) == "resident" and _missing == "" and tour.age <= 10.0:
+		if TourTable.rule(_row(tour, tour.label), tour.label) == "resident" and _missing == "" and tour.age <= RESIDENT_WAIT:
 			return null  # wait for the resident a little (coordinator: not the table's 90 s)
 		_finish(tour, ("상주 없음" if TourTable.rule(_row(tour, tour.label), tour.label) == "resident" else "대상 없음") if _missing == "" else "연결 전: " + _missing)
 		return null
-	if Tour._t(a.get("absent")) and tour.age > 10.0:  # coordinator: no 90 s idle at an empty den
+	if Tour._t(a.get("absent")) and tour.age > RESIDENT_WAIT:  # coordinator: no 90 s idle at an empty den
 		_finish(tour, "상주 없음")
 		return null
 	match _sub:

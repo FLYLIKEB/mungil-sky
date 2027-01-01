@@ -356,9 +356,9 @@ func _fault(save: Dictionary, fault: String) -> Dictionary:
 			ok = ok and mine.filter(func(e: Array) -> bool: return e[2] == "교감 · 산토끼" and e[3] == "놀라 달아남").size() >= 1 \
 				and run.log.filter(func(e: Array) -> bool: return e[1] == "press" and e[3] == "교감 · 산토끼").is_empty()
 		"absent:늑대":
-			ok = ok and _timed(mine, "교감 · 늑대", "상주 없음", row.call(6)[4])
+			ok = ok and _timed(mine, "교감 · 늑대", "상주 없음", minf(row.call(6)[4], TourExt.RESIDENT_WAIT))
 		"absent:반달가슴곰":
-			ok = ok and _timed(mine, "교감 · 반달가슴곰", "상주 없음", row.call(36)[4])
+			ok = ok and _timed(mine, "교감 · 반달가슴곰", "상주 없음", minf(row.call(36)[4], TourExt.RESIDENT_WAIT))
 		"rail":
 			ok = ok and mine.any(func(e: Array) -> bool: return e[3] == "벼랑에서 못 떨어짐") and int(run.state.climbs) == 0 and not run.labels.has("바다 의뢰 · 찻짐")
 		"deep":
@@ -373,7 +373,11 @@ func _fault(save: Dictionary, fault: String) -> Dictionary:
 			ok = ok and not mine.is_empty() and mine.all(func(e: Array) -> bool: return str(e[3]).begins_with("연결 전"))
 		"trusted":  # bonded before: one stroke and leave, no play (A2 §2.2)
 			var plays: Array = run.log.filter(func(e: Array) -> bool: return e[1] == "press" and e[2] == "bondPlay" and not str(e[3]).begins_with("교감 · 물고기") and TourTable.RESIDENTS.find(TourTable.species(str(e[3]))) < 0 and e[3] != "물고기 떼")
-			ok = ok and plays.is_empty() and (run.state.greeted as Array).size() >= 8
+			var kinds := {}  # every non-resident species the lap visits gets its hello (greeted is by species)
+			for l: String in run.labels:
+				if l.begins_with("교감 · ") and TourTable.RESIDENTS.find(TourTable.species(l)) < 0:
+					kinds[TourTable.species(l)] = true
+			ok = ok and plays.is_empty() and (run.state.greeted as Array).size() >= kinds.size() and kinds.size() >= 6
 			out.greeted = run.state.greeted
 		"coop":
 			ok = ok and not run.labels.any(func(l: String) -> bool: return TourTable.sea(l))
