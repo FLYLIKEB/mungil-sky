@@ -174,6 +174,9 @@ func place_camera(cam: Camera3D, aspect: float) -> void:
 	# camera hugs 문길's back. While walking, swing it behind the heading until the boom is free.
 	if boom > 0.5 and Vector2(eye.x - x, eye.z - z).length() < boom * 0.45 and speed() > 0.25 and not swim and not climb:
 		yaw = lerp_angle(yaw, heading - PI, 0.04)
+	# ...and never closer than 1 m: a wall right behind put the camera inside 문길's body. Step up over the shoulder instead.
+	if boom > 1.2 and Vector2(eye.x - x, eye.z - z).length() < 1.0:
+		eye = Vector3(x + sin(yaw) * 1.0, maxf(eye.y, focus + 1.25), z + cos(yaw) * 1.0)
 	cam.look_at_from_position(eye, Vector3(x, focus, z), Vector3.UP)
 
 
