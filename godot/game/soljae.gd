@@ -43,6 +43,9 @@ var _reading: Dictionary = {}  # autoplay-story: the voiced talk line
 var _line_age := 0.0
 var _line_need := 0.0
 var _talk_at: Dictionary = {}  # the talk camera's speaker (main.js resident / guestSpot)
+var _course_seen := false  # main.js p.courseSeen (= p.won on load)
+var _end_age := 0.0
+var _end_need := 0.0
 var _witness := -1  # the island whose witness is talking (main.js resident.chapter)
 var _notice := 0.0  # main.js noticeUntil (#toast)
 var tour: Tour
@@ -212,6 +215,7 @@ func _ready() -> void:
 			Flight.reset(player, int(start.stage), int(start.home))  # a save without a position starts at its island
 		if start.has("t"):
 			t = start.t  # combat-record.cjs: main.js t (the impact shake's clock)
+		_course_seen = player.won
 		_toggle_tour(true)
 	if Probe.args.has("clock"):
 		var rows: Array = JSON.parse_string(FileAccess.get_file_as_string(Probe.value("clock")))
@@ -225,7 +229,7 @@ func _ready() -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	# autoplay-story: a touch or click on the game hands control back (main.js pointerdown stops the tour).
-	if tour.running and mode == "play" and (e is InputEventScreenTouch or e is InputEventMouseButton) and e.is_pressed():
+	if tour.running and mode != "intro" and (e is InputEventScreenTouch or e is InputEventMouseButton) and e.is_pressed():
 		_toggle_tour(false)
 	if garden:
 		return  # GardenMaking takes the touches
@@ -289,7 +293,7 @@ func _show_launch() -> void:
 func _on_pressed(id: String) -> void:
 	if mode == "play" and lily.press(id):
 		return
-	if tour.running and mode == "play" and not id in ["tour", "stopTrip"]:
+	if tour.running and mode != "intro" and not id in ["tour", "stopTrip"]:
 		_toggle_tour(false)  # main.js pointerdown on any button but #tour/#stopTrip
 	match id:
 		"hour":  # main.js $('hour').onclick: next hour, then save()
@@ -305,6 +309,8 @@ func _on_pressed(id: String) -> void:
 			_interact()
 		"nextLine":
 			_next_line()
+		"continue":
+			_continue()
 		"bye":
 			_bye()
 		"bond", "bondPlay":  # main.js: bond.act(p, j[, true])
@@ -380,6 +386,7 @@ func _enter_play() -> void:
 			Daylight.set_hour(float(data.get("hour", 12.0)))  # main.js load(): setTime(data.hour)
 	Hud.put("hour", "text", Daylight.label())
 	Hud.show_screen("play")
+	_course_seen = player.won  # main.js load(): p.courseSeen = p.won
 	if hero:
 		hero.rotation.y = player.heading
 
@@ -390,6 +397,7 @@ func _set_journey(j: Dictionary) -> void:
 	if tea_hud:
 		tea_hud.queue_free()
 	tea = Tea.new(journey)  # B10: the camp tea reads and writes the journey's tea fields
+	tea.ended.connect(func(_style: String) -> void: _end_screen("둘을 위한 다실" if journey.get("style") == "quiet" else "문이 없는 다실", _ending(journey)))  # main.js serve: mode 'end'
 	tea_hud = TeaHud.new(tea)  # #ritual through Hud; tea keys and the whisk drag
 	add_child(tea_hud)
 	# ponytail: tea.save_requested (main.js save() after each cup) waits for the journey save (B7).
@@ -440,6 +448,8 @@ func _press(id: String) -> void:
 			_use()
 		"nextLine":
 			_next_line()
+		"continue":
+			_continue()
 		"leave":
 			if tea:
 				tea.leave()
@@ -549,6 +559,40 @@ func _speaker_spot(kind: String, g: int) -> Dictionary:
 	if not spot is Dictionary:
 		return {}
 	return {"x": float(spot.x), "z": float(spot.z), "face": float(spot.y) + eye, "angle": float(spot.get("angle", PI))}
+
+
+## main.js mode 'end': #end over the game (the HUD hidden), read, then 여행 계속.
+func _end_screen(title: String, result: String) -> void:
+	mode = "end"
+	_end_age = 0.0
+	_end_need = maxf(5.0, 1.0 + result.length() * 0.06)
+	_clear_keys()
+	Hud.put("hud", "hidden", true)
+	Hud.put("ending", "text", title)
+	Hud.put("result", "text", result)
+	Hud.put("end", "hidden", false)
+	if Probe.value("tourlog") == "1":
+		print("END %.1f %s｜%s" % [elapsed, title, result.replace("\n", " / ")])
+
+
+## main.js $('continue').onclick
+func _continue() -> void:
+	if mode != "end":
+		return
+	mode = "play"
+	Hud.put("end", "hidden", true)
+	Hud.put("hud", "hidden", false)
+	if Probe.value("tourlog") == "1":
+		print("CONTINUE %.1f" % elapsed)
+
+
+## story.js ending(j)
+static func _ending(j: Dictionary) -> String:
+	var seat := "긴 평상 끝에 낯선 노인이 앉았다. 연이는 그의 손을 잡고 있었다. “다리 위에서 내 손을 잡아 준 사람이야.”" if j.get("style") == "open" \
+		else "두 방석 사이로 소나무 그림자가 길어졌다. 낯익은 손이 금 간 사발을 내 쪽으로 밀었다. “첫 잔은 네 거야, 문길아.”"
+	var scent := "연이가 풀잎 향을 맡고 웃었다. “돌샘에 아직도 그 풀이 나네.”" if float(j.get("heat", 0)) < 85.0 else "구수한 향에 연이가 웃었다. “넌 아직도 불을 너무 세게 때는구나.”"
+	var cup := "이제야 혼자 연습하던 차를 내놓을 수 있었다." if int(j.get("cups", 0)) > 1 else "물 한 잎을 더 올렸다."
+	return seat + "\n\n" + scent + "\n\n" + cup
 
 
 ## Screen text for a talk line: the story room's layer (lines.json "=화자　줄"),
@@ -714,8 +758,15 @@ func _process(dt: float) -> void:
 			_line_age += dt
 			if _line_age >= _line_need and not Audio.dialogue_busy():
 				tour.update(dt, player, journey, "talk")
+		elif tour.running and mode == "end":
+			_end_age += dt
+			if _end_age >= _end_need:  # the ending stays up long enough to read, then 여행 계속
+				tour.update(dt, player, journey, "end")
 		elif tour.running:
 			travel = tour.update(dt, player, journey, "play")
+		if mode == "play" and player.won and not _course_seen:  # main.js: the course's end, once
+			_course_seen = true
+			_end_screen("다리의 끝에 남은 집", "다리의 나무는 피란선이 되었고, 그 배는 다실이 되었다.\n“저녁에 불빛이 보이면 차를 마시러 갈게.”  ─ 연이\n여행 계속을 눌러 북쪽 화로에서 다실을 고치세요.")
 		if tour.running and GameInput.move_vector().length() > 0.3:
 			_toggle_tour(false)  # main.js pointerdown on #stick: the user takes over
 		lily.update(dt, tour.running)
@@ -730,7 +781,7 @@ func _process(dt: float) -> void:
 			# main.js: actionLabel($('tour'), 'Ⅱ ' + tour.label + ' · ', 'P ', '멈춤')
 			var full := "Ⅱ " + tour.label + " · P 멈춤"
 			Hud.put("tour", "html", '<span class="actionLabel" data-full="%s"><span>Ⅱ %s · <span>P </span>멈춤</span></span>' % [full, tour.label])
-		player.update(dt, Vector2.ZERO if garden or brewing or turning or travel != null or not _talk.is_empty() else GameInput.move_vector(), travel)  # main.js: travel?.x ?? stick
+		player.update(dt, Vector2.ZERO if garden or brewing or turning or travel != null or not _talk.is_empty() or mode == "end" else GameInput.move_vector(), travel)  # main.js: travel?.x ?? stick
 		if combat and not turning:
 			combat.status()
 			if t > combat.notice_until and combat.notice_until > -INF:  # main.js: t > noticeUntil
@@ -752,6 +803,10 @@ func _process(dt: float) -> void:
 			var eye: Array[Vector3] = Tea.camera(_fire(), journey, aspect, tea.lesson)
 			cam.global_position = eye[0]
 			cam.look_at(eye[1], Vector3.UP)
+		elif mode == "end" and player.ground == 3:  # main.js: the hall from outside while the ending shows
+			var a: Dictionary = Tour.world.places[3].fire
+			cam.global_position = Vector3(float(a.x) + 3.0, float(a.y) + 2.6, float(a.z) + (12.0 if aspect < 0.8 else 6.6))
+			cam.look_at(Vector3(float(a.x), float(a.y) + 0.85, float(a.z) - 2.0), Vector3.UP)
 		elif not _talk.is_empty() and not _talk_at.is_empty():
 			# main.js mode 'talk': a portrait of the speaker's face from in front (phone r 1.83, wide 1.52)
 			var r := 1.83 if aspect < 0.8 else 1.52
