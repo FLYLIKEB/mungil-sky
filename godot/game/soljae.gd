@@ -98,6 +98,7 @@ var weather_view: WeatherView  # issue 5 (systems/seasons)
 var _left_from := -1  # issue 5: the island he took off from (-1 while on land)
 var _on_land := -1
 var rebuild: RebuildView  # issue 6: the 빈 다실's rebuild stages read without words (systems/rebuild)
+var decor: TearoomDecor  # issue 7: 다실 꾸미기, a scroll, a flower and my bowls in the hall (systems/decor)
 var _actor := Wildlife.Actor.new()  # --replay=<animals.cjs trace>: the original's player, frame by frame
 
 func _ready() -> void:
@@ -223,6 +224,7 @@ func _ready() -> void:
 	water = WaterDraw.attach(baked.get_parent(), Vector3(float(hall.x), float(hall.y), float(hall.z)))  # issue 2
 	vista = VistaTea.attach(baked.get_parent())  # issue 3
 	charcoal = CharcoalKiln.attach(baked.get_parent())  # issue 4
+	decor = TearoomDecor.attach(baked.get_parent())  # issue 7
 	player.solids.append(CharcoalKiln.solid())  # issue 4: he walks round the dome
 	weather_view = WeatherView.attach(baked.get_parent())  # issue 5: rain, mist, snow and the bush in its season
 	weather_view.dress(garden_stage.props.bush as Node3D, float(MakingStage.SURFACE.bush))
@@ -338,6 +340,8 @@ func _on_pressed(id: String) -> void:
 		_toggle_tour(false)  # main.js pointerdown on any button but #tour/#stopTrip
 	if guests and guests.pressed(id, journey):
 		return
+	if decor and decor.pressed(id, journey):
+		return  # issue 7: a place's picture (the next choice) or close
 	match id:
 		"openHall", "quietHall":  # issue 6: the #repairs buttons (touch, keys through TeaHud); the tour's _press already did this
 			_repair("open" if id == "openHall" else "quiet")
@@ -353,7 +357,7 @@ func _on_pressed(id: String) -> void:
 		"use":
 			if guests and tea and garden == null and str(journey.get("phase", "")) == "" and guests.near(player):
 				guests.open(false, journey)  # issue 1: the touch 차 내기 button, like E beside the guest
-			elif not (water and water.use(player, journey)) and not (vista and vista.use(player, journey)) and not (charcoal and charcoal.use(player, journey)):  # issue 2: at a spout, #use draws; issue 3: at a 찻자리, sits; issue 4: at the 숯가마, burns
+			elif not (water and water.use(player, journey)) and not (vista and vista.use(player, journey)) and not (charcoal and charcoal.use(player, journey)) and not (decor and decor.use(player, journey)):  # issue 2: at a spout, #use draws; issue 3: at a 찻자리, sits; issue 4: at the 숯가마, burns; issue 7: at the hall, 꾸미기
 				_interact()
 		"nextLine":
 			_advance()
@@ -571,7 +575,7 @@ func _serve_guest(id: String, _ware: String) -> void:
 
 ## issue 1 / issue 2: a guest is served or water is drawn: no HUD, no narration, the tour and the stick wait.
 func _held() -> bool:
-	return (guests != null and guests.busy()) or (water != null and water.busy()) or (vista != null and vista.busy()) or (charcoal != null and charcoal.busy())  # issue 3: the 찻자리 too; issue 4: the 숯가마
+	return (guests != null and guests.busy()) or (water != null and water.busy()) or (vista != null and vista.busy()) or (charcoal != null and charcoal.busy()) or (decor != null and decor.busy())  # issue 3: the 찻자리 too; issue 4: the 숯가마; issue 7: 꾸미기
 
 
 ## main.js interact() for the tour's "use": the making spots, the fire, the rest through _interact (talks, gathering).
@@ -582,6 +586,8 @@ func _use() -> void:
 		return  # issue 3: the tour's 찻자리
 	if charcoal and (charcoal.busy() or charcoal.use(player, journey)):
 		return  # issue 4: the tour's 숯 · 굽기
+	if decor and (decor.busy() or decor.use(player, journey, true)):
+		return  # issue 7: the tour's 꾸미기 · 다실
 	if _open_garden(true):
 		return
 	if Tour.near(player, journey) == "fire":
@@ -604,6 +610,7 @@ func _gather() -> void:
 	journey.harvest = 0.65
 	journey.leaves = int(journey.get("leaves", 0)) + (3 if g == 4 else 1)
 	journey.water = int(journey.get("water", 0)) + (4 if g == 5 else 1)
+	TearoomDecor.pick_flower(journey, g)  # issue 7: the island's wild flower comes home with its water
 	_announce("약초섬 · 세 묶음을 얻었다" if g == 4 else "돌샘 · 샘물 네 병을 채웠다" if g == 5 else "찻잎 한 묶음과 맑은 샘물을 얻었다")
 	Audio.cue("pick")
 
@@ -872,10 +879,13 @@ func _sea_hud() -> void:
 	var well := water != null and not water.busy() and str(journey.get("bucket", "")) == "" and str(journey.get("phase", "")) == "" and WaterDraw.near_source(player, journey) != ""
 	var seat := vista != null and not vista.busy() and not well and not host and VistaTea.near(player) != "" and VistaTea.can_sit(journey)  # issue 3
 	var kiln := charcoal != null and not charcoal.busy() and not well and not host and not seat and CharcoalKiln.near(player) and CharcoalKiln.can_burn(journey)  # issue 4
-	Hud.put("use", "hidden", not giver and not host and not well and not seat and not kiln)
+	var deco := decor != null and not decor.busy() and not well and not host and not seat and not kiln and TearoomDecor.near(player) and TearoomDecor.can_open(journey)  # issue 7
+	Hud.put("use", "hidden", not giver and not host and not well and not seat and not kiln and not deco)
 	if not journey.is_empty():
 		Lily.note = VistaTea.stamps(journey)  # issue 3: the lotus root shows the 찻자리 stamps
-	if kiln:  # issue 4: a kiln and its smoke, no words
+	if deco:  # issue 7: a hanging scroll, no words
+		Hud.put("use", "html", '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 1v2M6 3h12M6 21h12M7.5 3v18h9V3M9.5 15l2.5-5 2.5 5"/></svg>')
+	elif kiln:  # issue 4: a kiln and its smoke, no words
 		Hud.put("use", "html", '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 20Q3 7 12 7t9 13ZM10 20v-4h4v4M12 7V3m2 0q3-2 1-3"/></svg>')
 	elif seat:  # issue 3: a cup picture, no words
 		Hud.put("use", "html", '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 11h18q-1 8-9 8t-9-8Zm5 10h8M8 8c-3-3 2-3 0-6m5 6c-3-3 2-3 0-6m5 6c-3-3 2-3 0-6"/></svg>')
@@ -889,9 +899,9 @@ func _sea_hud() -> void:
 	if petting.label != "":
 		Hud.put("bond", "text", petting.label)
 	Hud.put("bondPlay", "hidden", petting.trust < 2 or petting.target_name() == "")
-	if giver or host or well or seat or kiln:  # issue 2: the web HUD draws only #act buttons with a slot (styles.css); #bond keeps "action"
-		var mark: String = "M7 12H25L22 27H10ZM7 12Q16 3 25 12M16 3V8" if well and not host else "M4 15H28Q27 25 16 25T4 15ZM11 29H21M11 11C7 7 14 7 11 3M17 11C13 7 20 7 17 3M23 11C19 7 26 7 23 3" if host or seat else "M4 26Q4 9 16 9T28 26ZM13 26V20H19V26M16 9V4M19 4Q23 2 21 0" if kiln else Lily.STROKES["eye"]
-		var verb := "긷기" if well and not host else "차 내기" if host else "찻자리" if seat else "숯" if kiln else "이야기"
+	if giver or host or well or seat or kiln or deco:  # issue 2: the web HUD draws only #act buttons with a slot (styles.css); #bond keeps "action"
+		var mark: String = "M7 12H25L22 27H10ZM7 12Q16 3 25 12M16 3V8" if well and not host else "M4 15H28Q27 25 16 25T4 15ZM11 29H21M11 11C7 7 14 7 11 3M17 11C13 7 20 7 17 3M23 11C19 7 26 7 23 3" if host or seat else "M4 26Q4 9 16 9T28 26ZM13 26V20H19V26M16 9V4M19 4Q23 2 21 0" if kiln else "M16 2V5M9 5H23M9 29H23M10 5V29H22V5M13 21L16 14L19 21" if deco else Lily.STROKES["eye"]
+		var verb := "긷기" if well and not host else "차 내기" if host else "찻자리" if seat else "숯" if kiln else "꾸미기" if deco else "이야기"
 		Hud.put("use", "attr:data-slot", "action" if petting.label == "" else "side")
 		Hud.put("use", "attr:data-key", "E")
 		Hud.put("use", "attr:data-short", verb)
@@ -969,8 +979,8 @@ func _process(dt: float) -> void:
 		if guests and tea and garden == null and use and not _garden_use and str(journey.get("phase", "")) == "" and guests.near(player):
 			guests.open(false, journey)  # issue 1: E / #use beside the guest opens the cup pictures
 		if water and garden == null and use and not _garden_use:
-			if not water.use(player, journey) and not (vista and vista.use(player, journey)) and charcoal:  # issue 2: E at a spout draws; issue 3: E at a 찻자리 sits
-				charcoal.use(player, journey)  # issue 4: E at the 숯가마 burns
+			if not water.use(player, journey) and not (vista and vista.use(player, journey)) and not (charcoal and charcoal.use(player, journey)) and decor:  # issue 2: E at a spout draws; issue 3: E at a 찻자리 sits; issue 4: E at the 숯가마 burns
+				decor.use(player, journey)  # issue 7: E beside the hall sets out the things
 		# B10: main.js interact() at the fire (2.6 m; ponytail: the spring's 2.35 m check comes with its port),
 		# then journey tick (tea timers, tea clock) and brew().
 		if tea and garden == null and use and not _garden_use and str(journey.get("phase", "")) == "" \
@@ -1046,6 +1056,8 @@ func _process(dt: float) -> void:
 			water.update(dt, player, journey, hero != null and hero.visible, not (guests and guests.busy()))
 		if vista and not journey.is_empty():
 			vista.update(dt, player, journey)  # issue 3
+		if decor and not journey.is_empty():
+			decor.update(dt, journey)  # issue 7
 		if charcoal and not journey.is_empty():
 			charcoal.update(dt, player, journey, _fire() + Vector3(0, 0.02, 0), brewing and bool(journey.get("coal", false)))  # issue 4: and the hearth's glowing pieces
 		if not journey.is_empty():
@@ -1073,6 +1085,8 @@ func _process(dt: float) -> void:
 			vista.camera(cam, aspect)  # issue 3: him, the fox and the teaware, then the view
 		elif charcoal and charcoal.busy():
 			charcoal.camera(cam, aspect)  # issue 4: the kiln, its fire and smoke, and him
+		elif decor and decor.busy():
+			decor.camera(cam, aspect)  # issue 7: the back wall, the vase and the shelf while choosing
 		elif guests and guests.framing():
 			guests.camera(cam, aspect)  # issue 1: the guest while choosing, brewing for them and reacting
 		elif rebuild and rebuild.framing():

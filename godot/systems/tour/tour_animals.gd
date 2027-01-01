@@ -343,6 +343,8 @@ func craft(j: Dictionary, home: int, label: String) -> Variant:
 		return CharcoalKiln.pine_spot(j, home, game.obstacles.pines) if game != null else null  # issue 4: one heavy stroke fells a pine for timber
 	if label == "숯 · 굽기":
 		return CharcoalKiln.spot(j, home) if game != null else null  # issue 4: one press at the kiln, the burn plays itself
+	if label == "꾸미기 · 다실":
+		return TearoomDecor.spot(j, home) if game != null else null  # issue 7: one press at the deck, the tour sets out the newest things
 	if label.begins_with("찻자리"):
 		return VistaTea.spot(j, home, label) if game != null else null  # issue 3: one press on the rim, the cup plays itself
 	var kind := "clay" if label == "흙 · 흰 흙" else "tea" if label in ["다원 · 따기", "다원 · 따기 · 재래종", "제다 · 이어 하기", "제다 · 녹차"] \

@@ -536,6 +536,20 @@ func _goto(place: String) -> void:
 		var isl := 5 if at.z < -60.0 and at.x < 0.0 else 0  # 돌샘 (the rower, the monk) or 솔재 and the 안개산 ridge
 		_goto("@%f,%f,%f,%f,%d" % [at.x + sin(a) * 1.4, at.y + 0.6, at.z + cos(a) * 1.4, a, isl])  # yaw a: the camera behind him looks at the person
 		return
+	if place == "decor":  # issue 7 captures: a finished hall, two scrolls, three flowers, four fired bowls; 문길 where #use shows 꾸미기
+		var j: Dictionary = game.journey
+		j.merge({"build": 3, "style": "open", "finished": true, "phase": "", "memories": {"1": true, "4": true, "5": true}}, true)
+		TearoomDecor.box(j).flowers = ["0", "3", "4"]
+		var sh := func(part: String) -> Dictionary:
+			var v: Array = PotteryMaking.AUTO_SHAPE[part]
+			return {"height": v[0], "wall": v[1], "flare": v[2], "warp": v[3]}
+		var pieces: Array = []
+		for k: int in 4:
+			pieces.append({"id": "tune%d" % k, "form": "chawan", "clay": "red", "glaze": ["ash", "clear", "none", "ash"][k], "dip": 1.2, "state": "on_shelf", "marks": [], "shape": sh.call("chawan")})
+		GardenState.fill(j).ware.pieces = pieces  # the rest of ware (clay, drying) as the game keeps it
+		var st := TearoomDecor._fire() + TearoomDecor.STAND
+		_goto("@%f,%f,%f,%f,3" % [st.x, st.y + 0.6, st.z + 0.4, 0.0])
+		return
 	if place.begins_with("build.") and game.get("rebuild"):  # issue 6 captures: the 빈 다실 at stage N (0-3, 4 = finished), r = the repair buttons (phase build, timber 3)
 		var k := place.substr(6)
 		if k == "r":

@@ -77,7 +77,7 @@ const ROWS := [
 	[30, 2, 4, ["흙 · 캐기", "흙 · 반죽", "물레 · 빚기", "물레 · 굽깎기", "흙 · 말리기"], 20.0, "stage", ""],
 	[31, 2, 4, [], 0.0, "", ""],
 	[32, 3, 5, [], 0.0, "", ""],
-	[33, 3, 5, ["교감 · 산토끼", "교감 · 산새"], 15.0, "again", ""],
+	[33, 3, 5, ["꾸미기 · 다실", "교감 · 산토끼", "교감 · 산새"], 15.0, "again", ""],  # 꾸미기: issue 7 (systems/decor)
 	[34, 3, 5, ["바다로", "벼랑 오르기 · 높은 벽"], 15.0, "cliff", ""],
 	[35, 3, 5, [], 0.0, "", ""],
 	[36, 2, 6, ["길 열기", "교감 · 반달가슴곰"], 90.0, "resident", ""],
@@ -114,6 +114,8 @@ static func timeout(r: Array, label: String) -> float:
 		return 9.0
 	if label == "바다 헤엄":
 		return 20.0
+	if label.begins_with("꾸미기"):
+		return 30.0  # issue 7: a walk to the deck and three taps
 	if label.begins_with("숯"):
 		return 30.0  # issue 4: a pine on the way, the 15 s burn
 	if label.begins_with("찻자리"):

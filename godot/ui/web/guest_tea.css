@@ -16,3 +16,13 @@
 /* the tour's pick lights up a moment before it is pressed */
 #gtCups button.hint{border-color:#ffe3a2;animation:gtHint 1.2s ease-in-out infinite}
 @keyframes gtHint{0%,100%{box-shadow:0 0 0 0 #ffe3a200,0 4px 14px #041316aa}50%{box-shadow:0 0 0 5px #ffe3a277,0 4px 14px #041316aa}}
+/* issue 7 다실 꾸미기: one picture per place (wall scroll, vase, shelf); a tap moves that place on. Bottom, thumb reach. */
+#decor{position:fixed;inset:auto 0 max(22px,env(safe-area-inset-bottom)) 0;width:auto;height:auto;z-index:6;display:flex;justify-content:center;color:#f4e2b4;pointer-events:none}
+#decor[hidden]{display:none}
+#dcRow{display:flex;align-items:center;gap:10px}
+#dcRow button{pointer-events:auto;position:relative;width:64px;height:64px;border-radius:14px;border:1px solid #e0c78a73;background:#11292ecf;color:inherit;display:grid;place-items:center;padding:0;box-shadow:0 4px 14px #041316aa}
+#dcRow button svg{width:40px;height:40px;fill:none;stroke:#e0c78a;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;color:#e0c78a}
+#dcRow button.none{opacity:.45}
+#dcClose{width:44px!important;height:44px!important;border-radius:50%!important}
+#dcClose svg{width:22px!important;height:22px!important;stroke-width:1.6!important}
+#dcRow button.hint{border-color:#ffe3a2;animation:gtHint 1.2s ease-in-out infinite}

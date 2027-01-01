@@ -243,12 +243,12 @@ func _build(hall: Dictionary) -> void:
 		var body := Node3D.new()
 		body.name = id
 		var scene := load("res://assets/cast/%s.glb" % id) as PackedScene
+		body.visible = false
+		add_child(body)  # in the tree first: Cast._dress adds the toon hull, which reads the global transform
 		if scene:
 			body.add_child(scene.instantiate())
 			if living:
 				Cast._dress(body, living)
-		body.visible = false
-		add_child(body)
 		_helpers.append(body)
 		_walk.append(0.0)
 
