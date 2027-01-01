@@ -113,6 +113,7 @@ var decor: TearoomDecor  # issue 7: 다실 꾸미기, a scroll, a flower and my 
 var night: NightPlay  # issue 8: 밤의 놀이, fireflies and the camps' lanterns after dark (systems/night)
 var paths: PathProps  # issue 10: 길과 풍경, the cairn he stacks and what stands along the ways (systems/path_props)
 var rest_spots: RestSpots  # issue 11: 쉬는 자리, the 평상 under a 처마 on 솔재 where he sits and looks out (systems/rest_spots)
+var ride: RidePlay  # ride-giant: 운룡, called from the 안개산 summit over the cloud sea (systems/ride)
 var _actor := Wildlife.Actor.new()  # --replay=<animals.cjs trace>: the original's player, frame by frame
 
 func _ready() -> void:
@@ -269,6 +270,8 @@ func _ready() -> void:
 		tour.ext = TourExt.new(tour_animals)
 		tour.ext.landings = int(Probe.value("landings", "0"))  # autoplay-story: --landings=4 puts the free swim on the first landing
 	tour.can_parry = Journey.can_parry
+	ride = RidePlay.attach(self)  # ride-giant
+	tour_animals.ride = ride  # ride-giant: the tour's 운룡 errand
 	if get_tree().root.get_meta(&"mg_tour", false):  # autoplay-story: the prologue was on ▷ 자동
 		get_tree().root.remove_meta(&"mg_tour")
 		_toggle_tour(true)
@@ -688,6 +691,8 @@ func _repair(style: String) -> void:
 func _interact(by_tour := false) -> void:
 	if not _talk.is_empty() or (tour.running and not by_tour):
 		return
+	if ride and ride.use(player):
+		return  # ride-giant: on the 안개산 summit, the call
 	var lines := _talk_lines()
 	if lines.is_empty() and cast and Tour.near(player, journey) != "pick":  # gd-cast: anyone else within reach (lines from lines.json)
 		var who := cast.near(player)
@@ -1037,10 +1042,13 @@ func _sea_hud() -> void:
 	var lamp := night != null and not well and not host and not seat and not kiln and not deco and night.can_use(player, journey)  # issue 8
 	var cairn := paths != null and not well and not host and not seat and not kiln and not deco and not lamp and paths.can_stack(player, journey)  # issue 10
 	var bench := rest_spots != null and not well and not host and not seat and not kiln and not deco and not lamp and not cairn and (rest_spots.sitting() or rest_spots.can_sit(player))  # issue 11
-	Hud.put("use", "hidden", not giver and not host and not well and not seat and not kiln and not deco and not lamp and not cairn and not bench)
+	var summon := ride != null and not giver and not well and not host and not seat and not kiln and not deco and not lamp and not cairn and not bench and ride.can_call(player)  # ride-giant: 운룡
+	Hud.put("use", "hidden", not giver and not host and not well and not seat and not kiln and not deco and not lamp and not cairn and not bench and not summon)
 	if not journey.is_empty():
 		Lily.note = VistaTea.stamps(journey)  # issue 3: the lotus root shows the 찻자리 stamps
-	if bench and rest_spots.sitting():  # issue 11: standing up, no words
+	if summon:  # ride-giant: a cloud with a dragon's curve through it, no words
+		Hud.put("use", "html", '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 17q3-3 6 0t6 0 6 0M4 12q4-8 9-4t7-2M17 4l3 2-3 1"/></svg>')
+	elif bench and rest_spots.sitting():  # issue 11: standing up, no words
 		Hud.put("use", "html", '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 21V9M7 13l5-5 5 5M4 4h16"/></svg>')
 	elif bench:  # issue 11: the 평상 under its roof, no words
 		Hud.put("use", "html", '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 10L12 4l10 6M5 9v12M19 9v12M7 16h10M8 16v3M16 16v3"/></svg>')
@@ -1064,9 +1072,9 @@ func _sea_hud() -> void:
 	if petting.label != "":
 		Hud.put("bond", "text", petting.label)
 	Hud.put("bondPlay", "hidden", petting.trust < 2 or petting.target_name() == "")
-	if giver or host or well or seat or kiln or deco or lamp or cairn or bench:  # issue 2: the web HUD draws only #act buttons with a slot (styles.css); #bond keeps "action"
-		var mark: String = "M7 12H25L22 27H10ZM7 12Q16 3 25 12M16 3V8" if well and not host else "M4 15H28Q27 25 16 25T4 15ZM11 29H21M11 11C7 7 14 7 11 3M17 11C13 7 20 7 17 3M23 11C19 7 26 7 23 3" if host or seat else "M4 26Q4 9 16 9T28 26ZM13 26V20H19V26M16 9V4M19 4Q23 2 21 0" if kiln else "M16 2V5M9 5H23M9 29H23M10 5V29H22V5M13 21L16 14L19 21" if deco else "M16 2V6M12 6H20M11 27H21M16 27V30M10 9Q8 16 10 23H22Q24 16 22 9ZM10 9H22M10 23H22" if lamp else "M5 28H27M7 28Q6 24 16 24T25 28M10 24Q9 20 16 20T22 24M12 20Q12 16 16 16T20 20M16 16V12M13 7L16 10L19 7" if cairn else ("M16 28V12M10 18L16 11L22 18M5 5H27" if rest_spots.sitting() else "M3 14L16 6L29 14M7 13V28M25 13V28M10 21H22M11 21V25M21 21V25") if bench else Lily.STROKES["eye"]  # issue 11: stand up / the 평상
-		var verb := "긷기" if well and not host else "차 내기" if host else "찻자리" if seat else "숯" if kiln else "꾸미기" if deco else "등롱" if lamp else "돌탑" if cairn else ("일어서기" if rest_spots.sitting() else "쉬기") if bench else "이야기"
+	if giver or host or well or seat or kiln or deco or lamp or cairn or bench or summon:  # issue 2: the web HUD draws only #act buttons with a slot (styles.css); #bond keeps "action"
+		var mark: String = "M7 12H25L22 27H10ZM7 12Q16 3 25 12M16 3V8" if well and not host else "M4 15H28Q27 25 16 25T4 15ZM11 29H21M11 11C7 7 14 7 11 3M17 11C13 7 20 7 17 3M23 11C19 7 26 7 23 3" if host or seat else "M4 26Q4 9 16 9T28 26ZM13 26V20H19V26M16 9V4M19 4Q23 2 21 0" if kiln else "M16 2V5M9 5H23M9 29H23M10 5V29H22V5M13 21L16 14L19 21" if deco else "M3 23Q7 19 11 23T19 23T27 23M5 16Q10 5 17 10T27 8M23 5L27 8L23 10" if summon else "M16 2V6M12 6H20M11 27H21M16 27V30M10 9Q8 16 10 23H22Q24 16 22 9ZM10 9H22M10 23H22" if lamp else "M5 28H27M7 28Q6 24 16 24T25 28M10 24Q9 20 16 20T22 24M12 20Q12 16 16 16T20 20M16 16V12M13 7L16 10L19 7" if cairn else ("M16 28V12M10 18L16 11L22 18M5 5H27" if rest_spots.sitting() else "M3 14L16 6L29 14M7 13V28M25 13V28M10 21H22M11 21V25M21 21V25") if bench else Lily.STROKES["eye"]  # issue 11: stand up / the 평상
+		var verb := "긷기" if well and not host else "차 내기" if host else "찻자리" if seat else "숯" if kiln else "꾸미기" if deco else "등롱" if lamp else "운룡" if summon else "돌탑" if cairn else ("일어서기" if rest_spots.sitting() else "쉬기") if bench else "이야기"
 		Hud.put("use", "attr:data-slot", "action" if petting.label == "" else "side")
 		Hud.put("use", "attr:data-key", "E")
 		Hud.put("use", "attr:data-short", verb)
@@ -1082,6 +1090,8 @@ func _jump() -> void:
 	if rest_spots and rest_spots.sitting():
 		rest_spots.stand()  # issue 11: Space / #jump stands him up (no jump from the cushion)
 		return
+	if ride and ride.jump(player):
+		return  # ride-giant: onto the passing back, or the leap off it
 	var was := player.ground
 	player.action()
 	if was >= 0 and player.ground < 0:

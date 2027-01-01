@@ -571,7 +571,7 @@ static func step(p: Player, dt: float, x: float, z: float) -> String:
 			if dist(p.x, p.z, a.x, a.z) <= 72.0:
 				far = false
 				break
-		if p.y <= -15.0 or far:
+		if p.y <= -15.0 or (far and not p.ride_glide):  # ride-giant: off the giant's back the glide carries on over the cloud sea
 			reset(p, p.stage, p.home)
 			return "rescue"
 	if p.stage < 3 and p.ground == p.stage + 1:

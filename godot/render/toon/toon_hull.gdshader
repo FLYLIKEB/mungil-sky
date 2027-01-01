@@ -22,12 +22,12 @@ void vertex() {
 	vec4 clip = PROJECTION_MATRIX * vec4(view.xyz + normalize(view.xyz) * 0.12, 1.0);
 	vec2 dir = (PROJECTION_MATRIX * vec4(n, 0.0)).xy;
 	float len = length(dir);
-	if (px <= 0.01 || len < 1e-5) {
-		POSITION = vec4(0.0, 0.0, 2.0, 1.0);  // off: outside the clip volume
-	} else {
+	// Off = zero width in place (already set back behind the body). Sending one vertex to a far
+	// point smeared its triangle across the view as a long black streak (ride-giant v3 report §7).
+	if (px > 0.01 && len > 1e-5) {
 		clip.xy += dir / len * px * 2.0 / VIEWPORT_SIZE * clip.w;
-		POSITION = clip;
 	}
+	POSITION = clip;
 	VERTEX = view.xyz;
 }
 

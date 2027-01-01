@@ -34,6 +34,8 @@ class Space:
 		return fox.waypoint(i, v(a), v(b))
 
 
+var ride: Object  # ride-giant: RidePlay (the 운룡 errand)
+
 func _init(w: Wildlife, pt: Petting) -> void:
 	wild = w
 	petting = pt
@@ -493,3 +495,13 @@ func craft(j: Dictionary, home: int, label: String) -> Variant:
 	if kind == "pot" and str(piece.get("state", "")) in ["drying", "cooling"] and day < int(piece.get("ready", 0)):
 		return null  # the piece waits for a later garden day
 	return s.merged({"open": false, "stage": ""})
+
+
+## ride-giant: TourExt "운룡" (RidePlay.tour_step): {x, z} to walk, {} while it plays, null when over.
+func ride_tour(p: Object, j: Dictionary, dt: float) -> Variant:
+	return ride.call(&"tour_step", p, j, dt) if ride else null
+
+
+## ride-giant: the 운룡 errand can run (the call is open, or its back is docked by the path).
+func ride_ready() -> bool:
+	return ride != null and bool(ride.call(&"tour_ready"))

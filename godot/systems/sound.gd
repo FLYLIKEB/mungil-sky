@@ -21,7 +21,8 @@ const MUSIC := "res://assets/audio/morning_tea_and_iron.wav"
 const MIX_BUS := "MgMix"
 const VOLUME_BUS := "MgVolume"
 const CUES: Array[String] = ["select", "seal", "end", "pair", "splash", "rescue", "chop", "build", "book",
-	"pick", "parry", "hit", "kill", "ripple", "dodge", "drink", "whisk", "lid", "ceramic", "pour"]
+	"pick", "parry", "hit", "kill", "ripple", "dodge", "drink", "whisk", "lid", "ceramic", "pour",
+	"ride_call", "ride_rise", "ride_mount", "ride_leap", "ride_wind"]  # ride-giant (no original)
 # Sounds sound.js update() makes from movement and the camp (same calls, named here).
 const INNER: Array[String] = ["jump", "jump_up", "land", "glide_open", "glide_close", "updraft", "slash",
 	"warn", "ready", "swing", "step_grass", "step_wood", "spark", "drip", "bird", "bell_quiet", "bell_open"]
@@ -495,6 +496,21 @@ func render(name: String) -> AudioStreamWAV:
 			_brush(830, 3700, 1.15, 0.135, 0, 0.24)
 			for i in 12:
 				_drop(i * 0.078, randf_range(0.012, 0.026))
+		# ride-giant (no original): the 운룡
+		"ride_call":  # a low bronze breath over the clouds
+			_bronze(196, 0.07, 0, 3.2)
+			_brush(300, 900, 1.6, 0.09, 0.05, 0.5)
+		"ride_rise":  # the clouds part: a long deep rush
+			_brush(120, 620, 2.2, 0.2, 0, 0.6)
+			_tone(70, 112, 1.8, 0.09, 0.1, "triangle", 0.5)
+		"ride_mount":  # onto the scales
+			_tone(150, 70, 0.3, 0.13, 0, "triangle")
+			_brush(700, 260, 0.45, 0.17)
+		"ride_leap":
+			_brush(460, 1670, 0.32, 0.12)
+			_brush(370, 3300, 0.6, 0.2, 0.12, 0.05)
+		"ride_wind":  # the air past him on the back (played every ~2 s)
+			_brush(520, 760, 2.6, 0.07, 0, 0.8)
 		# update() sounds
 		"jump":
 			_brush(460, 1670, 0.32, 0.12)

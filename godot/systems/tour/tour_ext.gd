@@ -23,7 +23,7 @@ extends RefCounted
 ##   caddy(j, tea) -> bool              that tea is in the caddy (§1 #9)
 
 const RESIDENT_WAIT := 10.0  # coordinator: at most 10 s at an empty den (the table's 20-90 s was idle time)
-const PREFIXES := ["교감", "바다로", "바다 헤엄", "바다 의뢰", "물고기 떼", "벼랑 오르기", "다원", "제다", "흙", "물레", "가마", "물 긷기", "찻자리", "숯", "꾸미기", "밤", "달맞이", "돌탑", "쉼"]  # 물 긷기: issue 2; 찻자리: issue 3; 숯: issue 4; 꾸미기: issue 7; 밤 · 달맞이: issue 8; 돌탑: issue 10; 쉼: issue 11
+const PREFIXES := ["교감", "바다로", "바다 헤엄", "바다 의뢰", "물고기 떼", "벼랑 오르기", "다원", "제다", "흙", "물레", "가마", "물 긷기", "찻자리", "숯", "꾸미기", "밤", "달맞이", "돌탑", "쉼", "운룡"]  # 물 긷기: issue 2; 찻자리: issue 3; 숯: issue 4; 꾸미기: issue 7; 밤 · 달맞이: issue 8; 돌탑: issue 10; 쉼: issue 11; 운룡: ride-giant
 
 var systems: Object
 var coop := false  # main.js coop.enabled: sea and cliff rows are left out
@@ -48,6 +48,7 @@ var _stage := ""
 var _wet := false
 var _missing := ""
 var landings := 0  # autoplay-story: plan() calls, for the free swim's turn
+var ride_lap := -1  # ride-giant: the lap the 운룡 errand was planned on
 var _swim_dir := Vector2.ZERO
 
 const FREE_SWIM := 5  # every 5th landing (5 and 6 islands share no factor: every island gets its turn)
@@ -99,7 +100,7 @@ func handles(label: String) -> bool:
 
 ## Sea legs may start past the island rim, so the "back to the village" walk stays off.
 func roams(label: String) -> bool:
-	return TourTable.sea(label) or label in ["만남 · 안개산", "물 긷기 · 안개산", "만남 · 숲의 다실", "만남 · 돌샘"]  # autoplay-story: the 다원 and its creek are past 솔재's rim
+	return TourTable.sea(label) or label in ["만남 · 안개산", "물 긷기 · 안개산", "만남 · 숲의 다실", "만남 · 돌샘", "운룡"]  # autoplay-story: the 다원 and its creek are past 솔재's rim  # ride-giant: the summit and the ride are past the rim
 
 
 func bonding(label: String) -> bool:
@@ -162,6 +163,10 @@ func plan(tour: Tour, p: Object, j: Dictionary) -> void:
 	var after: Variant = _ask("cast_due", [j, tour.home])  # autoplay-story: the potter, the monk, the merchant's own meetings after the quest
 	if after is String and after != "" and not tour.tasks.has(after) and not add.has(after):
 		add.push_front(after)
+	# ride-giant: once a lap at 솔재, last before leaving: up to the 안개산 summit, the ride, the leap home
+	if tour.home == 0 and ride_lap != tour.laps and int(Tour._n(p.get("ground"))) == 0 and Tour._t(_ask("ride_ready", [])):
+		ride_lap = tour.laps
+		add.append("운룡")
 	_missing = ""
 	var end := tour.tasks.find("출발")
 	for l: String in add:
@@ -281,6 +286,13 @@ func step(tour: Tour, p: Object, j: Dictionary, dt: float, _narrating: bool) -> 
 		return null
 	if l.begins_with("만남"):
 		return _meet(tour, p, dt)
+	if l == "운룡":  # ride-giant: RidePlay walks, calls, rides and leaps by itself
+		_sub = 1  # no errand clock: it ends itself
+		var r: Variant = _ask("ride_tour", [p, j, dt])
+		if r == null:
+			_finish(tour, "" if _missing == "" else "연결 전: " + _missing)
+			return null
+		return null if (r as Dictionary).is_empty() else r
 	if l.begins_with("벼랑 오르기"):
 		# On the ground again: the summit, or a rescue (§5: both end the errand).
 		if _wet:

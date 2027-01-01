@@ -46,6 +46,8 @@ var trick := ""
 var open_at := -1.0
 var clock := 0.0
 var diving := false  # main.js keys.has('Space') while swimming
+var riding := false  # ride-giant: on a giant's back, RideGiant places him; no flight step
+var ride_glide := false  # ride-giant: gliding after the leap off the giant; Flight's far-off rescue waits until he lands
 var solids: Array = []  # scenery.js oriented boxes (bake manifest.solids)
 var obstacles: Obstacles  # main.js boundaries(): residents, pines, the house (null: the house only)
 
@@ -76,6 +78,8 @@ func action() -> void:
 ## travel: main.js tour vector, already in world x/z (used as is, never turned by the camera or porch).
 func update(dt: float, move: Vector2, travel: Variant = null) -> String:
 	clock += dt
+	if riding:
+		return ""
 	if swim and diving and dive > 0.0:
 		dive = maxf(0.58, dive)
 	var ix := move.x

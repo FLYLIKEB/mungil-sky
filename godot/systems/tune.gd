@@ -161,6 +161,13 @@ func _init(g: Node) -> void:
 	_key("combat.duel", "영역 끝 대결 (1 = 영역 일을 마치면 그 영역 사람과 턴제로 겨룸, 이슬터 오리베·안개산 무진·약초섬 요괴 다인·솔재 센리큐; 0 = 끔. 동물은 늘 실시간)", 0, 1, 1.0)
 	_key("combat.duel_show", "대결 바로 보기 (켜면 이슬터 의뢰를 마친 상태로 오리베 앞에 서서 대련 시작)", 0, 1, 0.0)
 	_key("look.new", "새 모습 켜기 (0 = 원본, 1 = 새 모습)", 0, 1, 0.0)
+	_key("ride.on", "운룡 켜기 (1 = 안개산 구름바다와 운룡, 0 = 끔)", 0, 1, 1.0)  # ride-giant
+	_key("ride.speed", "운룡 나는 빠르기 (m/초)", 8, 40, 19.0)
+	_key("ride.reach", "올라탈 수 있는 거리 (m, 등이 지나갈 때 점프)", 3, 20, 9.0)
+	_key("ride.cam", "타고 있을 때 카메라 거리 (배수)", 0.5, 3, 1.25)
+	_key("ride.wave", "등 물결 높이 (m, 구름 위로 솟았다 잠기는 정도)", 0, 12, 5.0)
+	_key("ride.wave_len", "등 물결 간격 (m)", 15, 90, 40.0)
+	_key("ride.mane", "갈기 흔들림 (배수)", 0, 3, 1.0)
 	_key("goto", "문길 위치: 섬 이름 또는 섬.fire|spring|den|resident, 또는 @x,y,z[,yaw[,섬 번호]] (좌표, 섬 기본 0 솔재), guest·guest.menu (다실 손님 시험), duel (오리베 대련 바로 보기), duel.mujin · duel.yokai · duel.rikyu (그 대련 바로 보기), water (돌샘 물 긷는 자리)", 0, 0, "")
 	for n in baked.rig_nodes:
 		if n.name == "문길 꼬리":
@@ -295,6 +302,12 @@ func apply(data: Dictionary) -> void:
 	if groups.has("sea"):
 		_sea.configure(_num("sea.new") >= 0.5, _num("sea.shafts"), _num("sea.caustics"), _num("sea.depthfog"), _color("sea.color"), _color("sea.shallow"), _num("sea.plants"), _num("sea.sway"), _num("sea.fish"), _num("sea.motes"))
 		_sea.edges(_num("sea.cliff"), _num("sea.bedmatch"))
+	if groups.has("ride") and game.get("ride"):  # ride-giant
+		var rv := {}
+		for k: String in want:
+			if k.begins_with("ride."):
+				rv[k] = want[k]
+		(game.ride as RidePlay).configure(rv)
 	if groups.has("mountain") and game.get("mountains"):
 		(game.mountains as MountainRange).configure(_num("mountain.new") >= 0.5, _num("mountain.snow"), _num("mountain.haze"))
 	if groups.has("npc") and game.get("anhaesan"):
