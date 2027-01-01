@@ -242,7 +242,7 @@ function translate(id) {
   })
   const varyingDecl = [...varyings].map(([name, v]) => `varying ${v.flat ? 'flat ' : ''}${v.type} ${name}${v.arr};`)
   const fnText = fns.map((f) => {
-    const extra = extraParams(f.name).map((k) => { const t = SC[k], a = t.match(/^(\w+)(\[\d+\])$/); const q = outs.has(k) && varyings.has(k) ? 'out' : globals.has(k) || outs.has(k) ? 'inout' : 'in'; return a ? `${q} ${a[1]} ${k}${a[2]}` : `${q} ${t} ${k}` })
+    const extra = extraParams(f.name).map((k) => { const t = SC[k], a = t.match(/^(\w+)(\[\d+\])$/); const q = globals.has(k) || outs.has(k) ? 'inout' : 'in'; return a ? `${q} ${a[1]} ${k}${a[2]}` : `${q} ${t} ${k}` })
     // A written varying keeps its global name outside; inside, the inout param is t3o_<name>.
     const mine = extraParams(f.name).filter((k) => outs.has(k) && varyings.has(k))
     let body = f.body
@@ -257,6 +257,11 @@ function translate(id) {
   // three's "draw at the far plane" trick: Godot may use reversed Z.
   const farZ = /t3_pos\.z\s*=\s*t3_pos\.w\s*;/
   vbody = vbody.replace(farZ, 't3_pos.z = three_far_z(t3_pos.w);')
+  // Varyings a helper writes: vertex() works on locals t3v_<name> and copies them out at the end.
+  const vouts = [...outs].filter((k) => varyings.has(k))
+  for (const k of vouts) vbody = vbody.replace(new RegExp(`\\b${k}\\b`, 'g'), 't3v_' + k)
+  const voutDecl = vouts.map((k) => `\n\t${varyings.get(k).type} t3v_${k};`).join('')
+  const voutCopy = vouts.map((k) => `\n\t${k} = t3v_${k};`).join('')
   const transparent = mat.some((x) => x.transparent)
   const blending = m0.blending === 2 ? 'blend_add' : (m0.blending === 4 ? 'blend_mul' : 'blend_mix')
   const cull = { 0: 'cull_back', 1: 'cull_front', 2: 'cull_disabled' }[m0.side ?? 0]
@@ -295,10 +300,10 @@ void vertex() {
 			if (t3_c[t3_k].z > 0.0 && length(t3_wp.xz - t3_c[t3_k].xy) < t3_c[t3_k].z && t3_wp.y > t3_c[t3_k].w - 0.3) hiddenCrown = 1.0;
 	}` : ''}
 ${scenePrelude('vert', usedIn(vbody))}
-	vec4 t3_pos = vec4(0.0);${kind === 'points' ? '\n\tfloat t3_point_size = 1.0;' : ''}
+	vec4 t3_pos = vec4(0.0);${kind === 'points' ? '\n\tfloat t3_point_size = 1.0;' : ''}${voutDecl}
 	{
 ${vbody}
-	}
+	}${voutCopy}
 	VERTEX = (MODELVIEW_MATRIX * vec4(t3_in, 1.0)).xyz;
 	POSITION = t3_pos;${kind === 'points' ? '\n\tPOINT_SIZE = t3_point_size;' : ''}
 	}
