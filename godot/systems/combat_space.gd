@@ -9,6 +9,9 @@ extends RefCounted
 ## (fox-space.js createFoxSpace); see Combat.Field for the default.
 
 ## Radius, rear and forward spine endpoints, standing height.
+## Coordinator: the muzzle must not enter 문길. combat-space.js leaves heads outside the
+## support volume; the spine runs this much further forward for predators (hits still land: f.reach 2.6).
+const HEAD := 0.35
 const PROFILES := {
 	"player": [0.29, 0.0, 0.0, 1.65], "fox": [0.26, -0.31, 0.42, 0.84],
 	"표범": [0.43, -0.65, 0.96, 1.35], "호랑이": [0.49, -0.73, 1.06, 1.52],
@@ -52,7 +55,7 @@ static func shape(p: Variant, kind: Variant, yaw: float) -> Dictionary:
 	var prof: Array = PROFILES.get(kind, PROFILES["player"])
 	var r: float = prof[0]
 	var rear: float = prof[1]
-	var front: float = prof[2]
+	var front: float = prof[2] + (HEAD if kind != "player" and kind != "fox" else 0.0)
 	var count := ceili((front - rear) / 0.27)
 	var nodes := PackedFloat64Array()
 	for i in count + 1:
