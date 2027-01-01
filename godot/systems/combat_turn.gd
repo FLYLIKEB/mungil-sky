@@ -90,6 +90,8 @@ var _hw := 0.9     # s 문길 walks to his mark
 var _lean := 0.0
 var _swing := 0.0   # sword pitch (0 = level forward, - = up)
 var _step := 0.0    # m along the facing
+var _cut: Array = []  # [MeshInstance3D, its own mesh] while "hide" trims the model (무진's floor sword: one mesh, the file untouched)
+static var _trimmed := {}  # mesh -> the same mesh without the "hide" box
 
 
 func _init(walker: Player, journey: Dictionary, baked: Node) -> void:
@@ -156,6 +158,8 @@ func open(which: String) -> bool:
 		return false
 	if not q.is_empty():
 		q.still = true  # Cast.update keeps off the body while the duel moves it
+	if d.has("hide"):
+		_trim(_body, AABB(_v3(d.hide[0]), _v3(d.hide[1]) - _v3(d.hide[0])))
 	_rest = _body.global_transform
 	_foe_at = _xz(d.foe_at) if d.has("foe_at") else Vector2(_rest.origin.x, _rest.origin.z)  # none: where they sit
 	_hero_at = _xz(d.hero_at)
@@ -832,6 +836,10 @@ func _finish() -> void:
 	_tell = ""
 	if _body:
 		_body.global_transform = _rest
+	for c: Array in _cut:
+		(c[0] as MeshInstance3D).mesh = c[1]
+	_cut.clear()
+	_hud("hud", "class:duel", false)
 	var q := _person()
 	if not q.is_empty():
 		q.still = false
@@ -866,6 +874,7 @@ func camera(cam: Camera3D, dt: float) -> void:
 
 
 func _ui() -> void:
+	_hud("hud", "class:duel", true)  # combat_turn.css: no 자동 여행 / 길 표식 over the spar
 	_hud("tbFoeHp", "style:--v", "%d%%" % roundi(100.0 * foe_hp / foe_max))
 	_hud("tbMeHp", "style:--v", "%d%%" % roundi(100.0 * hp / maxf(1.0, hp_max)))
 	_hud("tbLv", "text", str(level))
@@ -890,6 +899,40 @@ func _ui() -> void:
 		_hud(b, "class:hint", winding and _answer == "" and _best() == a)  # the fitting answer breathes
 		_hud(b, "class:gold", a == "counter" and winding and _gold())
 		_hud(b, "class:on", _answer == a or (_answer == "early" and a == "counter"))
+
+
+static func _v3(a: Array) -> Vector3:
+	return Vector3(float(a[0]), float(a[1]), float(a[2]))
+
+
+## Every mesh under n (the toon hull too) swapped for a copy without the triangles inside box (mesh space).
+func _trim(n: Node, box: AABB) -> void:
+	var mi := n as MeshInstance3D
+	if mi and mi.mesh is ArrayMesh:
+		if not _trimmed.has(mi.mesh):
+			_trimmed[mi.mesh] = _without(mi.mesh as ArrayMesh, box)
+		_cut.append([mi, mi.mesh])
+		mi.mesh = _trimmed[mi.mesh]
+	for k: Node in n.get_children():
+		_trim(k, box)
+
+
+static func _without(m: ArrayMesh, box: AABB) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for s in m.get_surface_count():
+		var a := m.surface_get_arrays(s)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		if idx.is_empty():
+			idx = PackedInt32Array(range(v.size()))
+		var keep := PackedInt32Array()
+		for t in range(0, idx.size(), 3):
+			if not (box.has_point(v[idx[t]]) and box.has_point(v[idx[t + 1]]) and box.has_point(v[idx[t + 2]])):
+				keep.append_array([idx[t], idx[t + 1], idx[t + 2]])
+		a[Mesh.ARRAY_INDEX] = keep
+		out.add_surface_from_arrays(m.surface_get_primitive_type(s), a)
+		out.surface_set_material(s, m.surface_get_material(s))
+	return out
 
 
 static func _hud(hid: String, prop: String, value: Variant) -> void:

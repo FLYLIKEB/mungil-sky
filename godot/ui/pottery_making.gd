@@ -250,7 +250,7 @@ func _process(dt: float) -> void:
 	var part := making.part() if making.kind() == "throw" else ""
 	stage.show_piece(making.piece, making.shape, part, k)
 	stage.place(k, making.progress, making.pressing, dt)
-	stage.fire(making.glow, k == "kiln" and making.choice != "")
+	stage.fire(making.glow, k == "kiln" and making.choice != "", making.coal)  # issue 4: charcoal in the mouth
 	_camera(dt, k)
 	_hands(dt, k)
 

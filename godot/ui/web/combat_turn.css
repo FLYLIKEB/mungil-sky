@@ -34,3 +34,4 @@
 #tbBow svg{width:58px;height:58px;filter:drop-shadow(0 0 10px #f1d49280)}
 #tbUp{display:flex;align-items:center;gap:12px;color:#ffe076}
 #tbUp span{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;border:2px solid #ffe076;font:700 22px/1 system-ui;box-shadow:0 0 18px #ffe07680}
+#hud.duel :is(#tour,#goalMark,#mission,#marker){display:none}

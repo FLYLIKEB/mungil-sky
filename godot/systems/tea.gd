@@ -70,6 +70,10 @@ static func choose(j: Dictionary, tea: String) -> String:
 	j.strokes = 0
 	j.heat = 48.0
 	j.steep = 0.0
+	if CharcoalKiln.spend(j):
+		j.coal = true  # issue 4: this cup heats on a piece of charcoal
+	else:
+		j.erase("coal")
 	return ""
 
 
@@ -187,7 +191,7 @@ static func tick_phase(j: Dictionary, dt: float) -> void:
 		return
 	j.clock = float(j.clock) + dt
 	if j.phase == "heat":
-		j.heat = minf(100.0, 48.0 + float(j.clock) * 10.0)
+		j.heat = minf(100.0, 48.0 + float(j.clock) * (15.0 if j.get("coal", false) else 10.0))  # issue 4: charcoal heats faster
 
 
 # ---- service (main.js) ---------------------------------------------------
