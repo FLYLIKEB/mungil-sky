@@ -159,6 +159,7 @@ func _puffs(amount: int, life: float, size: float, ramp: Gradient) -> CPUParticl
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	sm.vertex_color_use_as_albedo = true
+	sm.albedo_texture = MakingStage._puff()  # a soft round puff, not the quad's square
 	q.material = sm
 	c.mesh = q
 	c.direction = Vector3.UP

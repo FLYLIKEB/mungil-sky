@@ -380,6 +380,17 @@ func _on_pressed(id: String) -> void:
 					get_tree().change_scene_to_file.call_deferred("res://game/prologue.tscn")
 				else:
 					_enter_play()
+		"introTour":  # autoplay-story: the title's ▷ in one tap: go on (or begin the first journey) with the tour on
+			if mode != "intro" or saved.is_empty():
+				return  # an unreadable save stays protected, as for 여정 시작
+			get_tree().root.set_meta(&"mg_tour", true)  # read by the prologue, or by _ready after a scene change
+			if saved.get("data") is Dictionary:
+				_on_pressed("resume")
+			else:
+				_start_fresh()
+			if mode == "play" and get_tree().root.get_meta(&"mg_tour", false):
+				get_tree().root.remove_meta(&"mg_tour")
+				_toggle_tour(true)
 		"start":  # main.js chooseStart
 			if mode != "intro":
 				return
@@ -424,6 +435,8 @@ func _enter_play() -> void:
 		if not data is Dictionary:
 			data = JSON.parse_string(FileAccess.get_file_as_string("res://data/fresh_save.json"))
 		_set_journey(data.j if data is Dictionary else {})
+		if data is Dictionary and not saved.is_empty() and data == saved.get("data"):
+			Flight.reset(player, int(data.get("stage", 0)), int(data.get("home", data.get("stage", 0))))  # main.js resume: reset(p, data.stage, data.home)
 		if data is Dictionary and not Probe.args.has("hour"):
 			Daylight.set_hour(float(data.get("hour", 12.0)))  # main.js load(): setTime(data.hour)
 	Hud.put("hour", "text", Daylight.label())
@@ -921,7 +934,6 @@ func _process(dt: float) -> void:
 		_replace_at = 0.0
 		Hud.put("replaceSave", "attr:disabled", null)
 	var aspect := float(view.viewport.size.x) / maxf(1.0, float(view.viewport.size.y))
-	if int(elapsed * 2.0) != int((elapsed - dt) * 2.0): print("DBGMODE ", elapsed, " ", mode)
 	if mode == "intro":
 		_intro_frame(aspect)
 	else:
