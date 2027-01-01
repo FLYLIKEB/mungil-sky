@@ -38,6 +38,8 @@ func _ready() -> void:
 		["s0-sunset", "0", "walk", SUNSET], ["s0-night", "0", "walk", NIGHT],
 		["s0-top-match0", "0", "top", {"grass.match": 0.0}], ["autumn-top-match0", "autumn", "top", {"grass.match": 0.0}],
 		["s3-top-match0", "3", "top", {"grass.match": 0.0}],
+		["start-walk", "start", "walk", {}], ["start-owner", "start", "walk", OWNER], ["start-owner-match0", "start", "walk", OWNER.merged({"grass.match": 0.0})],
+		["start-owner-density2", "start", "walk", OWNER.merged({"grass.density": 2.0})],
 		["s0-komorebi", "0", "walk", {"komorebi.strength": 1.0}], ["border-komorebi", "border", "walk", {"komorebi.strength": 1.0}],
 		["s0-top-komorebi", "0", "top", {"komorebi.strength": 1.0}],
 	]

@@ -13,7 +13,7 @@ var left := 0.0
 var target := ""
 var chapter := ""
 var built := 0
-var _shown := false
+var _shown := true  # the page snapshot shows #teaStory with its own old text: the first _hide() must hide it
 
 
 func _add(id: String) -> void:
