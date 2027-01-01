@@ -242,7 +242,7 @@ function translate(id) {
   })
   const varyingDecl = [...varyings].map(([name, v]) => `varying ${v.flat ? 'flat ' : ''}${v.type} ${name}${v.arr};`)
   const fnText = fns.map((f) => {
-    const extra = extraParams(f.name).map((k) => { const t = SC[k], a = t.match(/^(\w+)(\[\d+\])$/); const q = globals.has(k) || outs.has(k) ? 'inout' : 'in'; return a ? `${q} ${a[1]} ${k}${a[2]}` : `${q} ${t} ${k}` })
+    const extra = extraParams(f.name).map((k) => { const t = SC[k], a = t.match(/^(\w+)(\[\d+\])$/); const q = outs.has(k) && varyings.has(k) ? 'out' : globals.has(k) || outs.has(k) ? 'inout' : 'in'; return a ? `${q} ${a[1]} ${k}${a[2]}` : `${q} ${t} ${k}` })
     // A written varying keeps its global name outside; inside, the inout param is t3o_<name>.
     const mine = extraParams(f.name).filter((k) => outs.has(k) && varyings.has(k))
     let body = f.body
