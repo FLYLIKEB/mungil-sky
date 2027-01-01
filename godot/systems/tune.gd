@@ -76,6 +76,9 @@ func _init(g: Node) -> void:
 	_key("grade.saturation", "채도 (배수)", 0, 3, 1.0)
 	_key("grade.contrast", "대비 (배수)", 0, 3, 1.0)
 	_key("grade.brightness", "밝기 (배수)", 0, 3, 1.0)
+	for k: String in Toon.KEYS:  # render/toon: toon shading and the common ink line (0 = the current picture)
+		var d: Array = Toon.KEYS[k]
+		_key(k, d[0], d[1], d[2], d[3])
 	_key("grass.height", "풀 키 (배수)", 0, 4, 1.0)
 	_key("grass.sway", "풀 흔들림 (배수)", 0, 5, 1.0)
 	_key("grass.color", "풀 색 곱하기", 0, 0, "ffffff")
@@ -102,6 +105,7 @@ func _init(g: Node) -> void:
 		if n:
 			_scale_base[n] = n.scale
 	_sky_sun = _uniform("sunDir")
+	Toon.install(baked)  # before the first frame: later changes are uniforms only
 	for m in baked._all:
 		for d: Dictionary in m.shader.get_shader_uniform_list():
 			if d.name == "night" or d.name == "warmth":
@@ -177,6 +181,8 @@ func apply(data: Dictionary) -> void:
 		game.baked.set_uniform(&"tune_wind", Vector2(deg_to_rad(_num("wind.angle")), _num("wind.gust")))
 	if groups.has("leaf"):
 		game.baked.set_uniform(&"tune_leaf", _num("leaf.sway"))
+	if groups.has("toon") or groups.has("outline"):
+		Toon.set_values(_num("toon.strength"), _num("toon.steps"), _num("toon.soft"), _num("toon.world"), _color("toon.shadow"), _num("toon.rim"), _num("outline.width"), _num("outline.far"), _color("outline.color"))
 	if groups.has("sun"):
 		game.baked.set_uniform(&"tune_shaft", _num("sun.shafts"))
 	if groups.has("water"):
