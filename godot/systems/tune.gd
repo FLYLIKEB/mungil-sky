@@ -82,6 +82,9 @@ func _init(g: Node) -> void:
 	_key("grass.height", "풀 키 (배수)", 0, 4, 1.0)
 	_key("grass.sway", "풀 흔들림 (배수)", 0, 5, 1.0)
 	_key("grass.color", "풀 색 곱하기", 0, 0, "ffffff")
+	_key("grass.density", "풀 빽빽함 (배수, 0 = 원래 풀)", 0, 2, 1.0)
+	_key("grass.distance", "풀 보이는 거리 (m)", 10, 120, 40.0)
+	_key("grass.match", "풀 색이 땅색 따라가기 (0 = 원래 색, 1 = 땅색)", 0, 1, 0.85)
 	_key("camera.distance", "카메라 거리 (배수)", 0.2, 4, 1.0)
 	_key("camera.height", "카메라 높이 더하기 (m)", -3, 6, 0.0)
 	_key("camera.fov", "시야각 (도, 0 = 원래)", 0, 120, 0.0)
@@ -179,10 +182,14 @@ func apply(data: Dictionary) -> void:
 		game.baked.set_uniform(&"tune_grass", Vector3(_num("grass.height"), _num("grass.sway"), 1.0))
 		game.baked.set_uniform(&"tune_grass_tint", Vector3(gc.r, gc.g, gc.b))
 		game.baked.set_uniform(&"tune_wind", Vector2(deg_to_rad(_num("wind.angle")), _num("wind.gust")))
+		game.baked.set_uniform(&"grass_match", _num("grass.match"))
+		if game.grass:
+			(game.grass as GrassField).configure(_num("grass.density"), _num("grass.distance"))
 	if groups.has("leaf"):
 		game.baked.set_uniform(&"tune_leaf", _num("leaf.sway"))
 	if groups.has("toon") or groups.has("outline"):
 		Toon.set_values(_num("toon.strength"), _num("toon.steps"), _num("toon.soft"), _num("toon.world"), _color("toon.shadow"), _num("toon.rim"), _num("outline.width"), _num("outline.far"), _color("outline.color"))
+		Toon.set_face(_num("toon.face"), _color("toon.skin"))
 	if groups.has("sun"):
 		game.baked.set_uniform(&"tune_shaft", _num("sun.shafts"))
 	if groups.has("water"):

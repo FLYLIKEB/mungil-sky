@@ -31,6 +31,7 @@ var mode := "intro"  # main.js mode: intro | play
 var spin := 0.0       # main.js spin (intro turntable)
 var saved: Dictionary = {}  # SaveStore.read(): {raw, data} or {} when damaged
 var _replace_at := 0.0
+var grass: GrassField  # systems/grass: dense meadow grass; --grass=1 in probes (they keep the original picture)
 var sea := SeaQuests.new()  # design/sea.md S1·S3: sea errands, their things and floats (j.sea)
 var fish_ring := FishRing.new()  # design/sea.md S2
 var _talk: Array = []  # main.js lines: [[speaker, line], ...] while mode is 'talk'
@@ -69,6 +70,8 @@ func _ready() -> void:
 	sea.cue.connect(Audio.cue)
 	sea.announced.connect(_announce)
 	baked.apply_view(cam)
+	if Probe.value("grass", "0" if Probe.active else "1") == "1":
+		grass = GrassField.attach(baked)
 	cam.current = true
 	var f: Variant = baked.manifest.get("finish")
 	if f is Dictionary:

@@ -80,6 +80,9 @@ static func patch_code(code: String) -> String:
 		var block := "  vec2 t3_komorebi = komorebi_spots(t3_world, TIME);\n" + wrapped + "\n  directLight.color *= komorebi_block(t3_komorebi);"
 		out = out.substr(0, start) + block + out.substr(start + line.length())
 		from = start + block.length()
+	if ground and out.contains("meadowSteps") and out.contains("  vWorldPosition = worldPosition.xyz;"):
+		# meadow.js blades: the instance table moves each tuft, MODEL_MATRIX does not; pools follow the blade itself.
+		out = out.replace("  vWorldPosition = worldPosition.xyz;", "  vWorldPosition = worldPosition.xyz;\n  t3_world = vWorldPosition;")
 	var frag := "t3_frag = vec4( outgoingLight, diffuseColor.a );"
 	if crowns and out.contains(frag):
 		out = out.replace(frag, "outgoingLight += komorebi_glow(normal, vViewPosition, (VIEW_MATRIX * vec4(three_sun_dir, 0.0)).xyz, three_sun_color, diffuseColor.rgb);\n" + frag)

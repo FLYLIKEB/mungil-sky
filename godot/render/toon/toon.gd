@@ -13,8 +13,8 @@ const TYPES := ["MeshLambertMaterial", "MeshStandardMaterial", "MeshPhongMateria
 const LIVING := ["붉은여우", "산토끼", "山兎", "산새", "고양이", "강아지", "문길", "후루타 오리베", "요괴 다인", "떠돌이 차 상인", "황무지 다이묘"]
 # Tune keys: [description, min, max, default]. Defaults = the current picture.
 const KEYS := {
-	"outline.width": ["외곽선 굵기 (0 = 없음, 1 = 문길 얼굴선 정도)", 0.0, 4.0, 0.0],
-	"outline.color": ["외곽선 색 (빛에 곱함, 826659 = 문길 얼굴선의 먹색)", 0, 0, "826659"],
+	"outline.width": ["외곽선 굵기 (0 = 없음, 1 = 화면 높이 844 기준 약 2.5화소)", 0.0, 4.0, 0.0],
+	"outline.color": ["외곽선 색", 0, 0, "3a2419"],
 	"outline.far": ["외곽선이 가늘어지며 사라지는 거리 (m)", 2.0, 80.0, 24.0],
 	"toon.strength": ["툰 명암 세기 (0 = 지금, 1 = 완전 툰)", 0.0, 1.0, 0.0],
 	"toon.steps": ["명암 단 수", 1.0, 4.0, 2.0],
@@ -22,10 +22,18 @@ const KEYS := {
 	"toon.shadow": ["그늘 색 (곱하기, ffffff = 그대로)", 0, 0, "f0d4dc"],
 	"toon.rim": ["가장자리 빛 (0 = 없음)", 0.0, 2.0, 0.0],
 	"toon.world": ["풍경에 툰을 적용하는 정도 (0 = 인물·동물만, 1 = 풍경도 똑같이)", 0.0, 1.0, 0.0],
+	"toon.face": ["얼굴(피부)에 남기는 툰 그늘 (0 = 평평하게 밝게, 1 = 몸과 같이)", 0.0, 1.0, 0.15],
+	"toon.skin": ["피부 그늘 색 (곱하기)", 0, 0, "f6d0c4"],
 }
 
+const HULL_SHADER := preload("res://render/toon/toon_hull.gdshader")
+
 static var _globals := false
-static var stats := {"living": 0, "world": 0, "inked": 0}
+static var stats := {"living": 0, "world": 0, "inked": 0, "hulls": 0}
+static var _hull_mat: ShaderMaterial
+static var _hull_flip: ShaderMaterial
+static var _hull_cache := {}  # Mesh -> hull mesh with smoothed normals
+static var _hulls: Array[MeshInstance3D] = []
 
 
 static func install(baked: BakedScene) -> void:
@@ -33,7 +41,8 @@ static func install(baked: BakedScene) -> void:
 		&"toon": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(0.0, 2.0, 0.35, 0.0)],
 		&"toon_shade": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(1.0, 1.0, 1.0, 0.0)],
 		&"toon_line": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(0.0, 24.0, 0.0, 0.0)],
-		&"toon_ink": [RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3(0.22, 0.135, 0.10)],
+		&"toon_ink": [RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3(0.042, 0.018, 0.010)],
+		&"toon_face": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(0.15, 0.92, 0.63, 0.55)],
 	}
 	for k: StringName in values:
 		var e: Array = values[k]
@@ -52,6 +61,8 @@ static func install(baked: BakedScene) -> void:
 			is_living = is_living or who.begins_with(n)
 		for m: ShaderMaterial in _materials(node as GeometryInstance3D):
 			(living if is_living else world)[m] = true
+		if is_living and node is MeshInstance3D:
+			_add_hull(node as MeshInstance3D)
 	var variants := {}  # [source shader, living] -> patched shader
 	for m: ShaderMaterial in baked._all:
 		if m.shader == null:
@@ -70,6 +81,74 @@ static func install(baked: BakedScene) -> void:
 				m.shader.code = code
 				variants[key] = m.shader
 		m.shader = variants[key]
+
+
+## Back-face shell for the outline. Smoothed normals (averaged over vertices at
+## the same place) keep the line whole on faceted, low-poly parts.
+static func _add_hull(mi: MeshInstance3D) -> void:
+	if mi.mesh == null or mi.get_node_or_null("toon hull") != null:
+		return
+	if not _hull_cache.has(mi.mesh):
+		_hull_cache[mi.mesh] = _hull_mesh(mi.mesh)
+	var hull: ArrayMesh = _hull_cache[mi.mesh]
+	if hull == null:
+		return
+	if _hull_mat == null:
+		_hull_mat = ShaderMaterial.new()
+		_hull_mat.shader = HULL_SHADER
+		var flip := Shader.new()  # mirrored parts (ears, eyes, sleeves at scale -1) wind the other way
+		flip.code = HULL_SHADER.code.replace("cull_front", "cull_back")
+		_hull_flip = ShaderMaterial.new()
+		_hull_flip.shader = flip
+	var h := MeshInstance3D.new()
+	h.name = "toon hull"
+	h.mesh = hull
+	h.material_override = _hull_flip if mi.global_transform.basis.determinant() < 0.0 else _hull_mat
+	h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	h.layers = 1  # never in the shadow pass
+	h.extra_cull_margin = 0.2
+	mi.add_child(h)
+	_hulls.append(h)
+	stats.hulls += 1
+
+
+static func _hull_mesh(mesh: Mesh) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for s in mesh.get_surface_count():
+		if mesh.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+			continue
+		var a := mesh.surface_get_arrays(s)
+		var pos: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		if pos.is_empty():
+			continue
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		if idx.is_empty():
+			idx.resize(pos.size())
+			for i in pos.size():
+				idx[i] = i
+		var sums := {}  # quantised position -> summed face normal
+		var keys := PackedVector3Array()
+		keys.resize(pos.size())
+		for i in pos.size():
+			keys[i] = (pos[i] * 2000.0).round()
+		for t in range(0, idx.size() - 2, 3):
+			var p0 := pos[idx[t]]
+			var fn := (pos[idx[t + 1]] - p0).cross(pos[idx[t + 2]] - p0)  # area-weighted
+			for j in 3:
+				var k := keys[idx[t + j]]
+				sums[k] = sums.get(k, Vector3.ZERO) + fn
+		var nrm := PackedVector3Array()
+		nrm.resize(pos.size())
+		for i in pos.size():
+			var v: Vector3 = sums.get(keys[i], Vector3.UP)
+			nrm[i] = v.normalized() if v.length_squared() > 1e-20 else Vector3.UP
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = pos
+		arrays[Mesh.ARRAY_NORMAL] = nrm
+		arrays[Mesh.ARRAY_INDEX] = idx
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return out if out.get_surface_count() > 0 else null
 
 
 static func _shared(sh: Shader, living: Dictionary, world: Dictionary) -> bool:
@@ -106,11 +185,11 @@ static func patch_code(code: String, living: bool) -> String:
 		return code
 	var out := code
 	out = out.replace("float dotNL = clamp( dot( geometryNormal, directLight.direction ), 0.0, 1.0 );",
-		"float dotNL = toon_nl( dot( geometryNormal, directLight.direction ), TOON_K );")
+		"float dotNL = toon_nl( dot( geometryNormal, directLight.direction ), toon_k( TOON_K, material.diffuseColor ) );")
 	out = out.replace("vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;",
-		"vec3 outgoingLight = toon_light( reflectedLight.directDiffuse, reflectedLight.indirectDiffuse, totalEmissiveRadiance, diffuseColor.rgb, normal, vViewPosition, TOON_K );")
+		"vec3 outgoingLight = toon_light( reflectedLight.directDiffuse, reflectedLight.indirectDiffuse, totalEmissiveRadiance, diffuseColor.rgb, normal, vViewPosition, toon_k( TOON_K, diffuseColor.rgb ) );")
 	out = out.replace("vec3 totalDiffuse = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;",
-		"vec3 totalDiffuse = toon_light( reflectedLight.directDiffuse, reflectedLight.indirectDiffuse, vec3(0.0), diffuseColor.rgb, normal, vViewPosition, TOON_K );")
+		"vec3 totalDiffuse = toon_light( reflectedLight.directDiffuse, reflectedLight.indirectDiffuse, vec3(0.0), diffuseColor.rgb, normal, vViewPosition, toon_k( TOON_K, diffuseColor.rgb ) );")
 	var frag := "t3_frag = vec4( outgoingLight, diffuseColor.a );"
 	if not code.contains("widthInk"):  # contour.js materials (문길) keep their own line
 		out = out.replace(frag, "outgoingLight = toon_ink_line( outgoingLight, normal, vViewPosition, 1.0 );\n" + frag)
@@ -123,10 +202,19 @@ static func patch_code(code: String, living: bool) -> String:
 
 
 ## Live values from the studio (Tune): uniforms only.
+static func set_face(keep: float, skin: Color) -> void:
+	var c := skin.srgb_to_linear()
+	RenderingServer.global_shader_parameter_set(&"toon_face", Vector4(keep, c.r, c.g, c.b))
+
+
 static func set_values(strength: float, steps: float, soft: float, world: float, shade: Color, rim: float, width: float, far: float, ink: Color) -> void:
 	RenderingServer.global_shader_parameter_set(&"toon", Vector4(strength, steps, soft, world))
 	var s := shade.srgb_to_linear()
 	RenderingServer.global_shader_parameter_set(&"toon_shade", Vector4(s.r, s.g, s.b, rim))
 	RenderingServer.global_shader_parameter_set(&"toon_line", Vector4(width, far, 0.0, 0.0))
+	if _hull_mat:  # no line, no extra draws
+		for h: MeshInstance3D in _hulls:
+			if is_instance_valid(h):
+				h.visible = width > 0.0
 	var i := ink.srgb_to_linear()
 	RenderingServer.global_shader_parameter_set(&"toon_ink", Vector3(i.r, i.g, i.b))
