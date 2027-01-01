@@ -17,6 +17,7 @@ const ISLAND := 0
 const CAIRN := Vector2(0.5, 4.3)  # 솔재, in the open grass south of the path, between the fire and the rim
 const CAIRN_MAX := 7  # stones on the footing; the seventh is the cap
 const REACH := 1.5  # m from the cairn's centre
+const BARE := 1.2  # m round the cairn with no grass, so the footing and the stones show as he walks up
 const STREAM := [Vector2(1.8, -2.7), Vector2(10.0, -0.5)]  # 솔재's stream, spring to rim (its centre line)
 const STEPS_AT := 6.5  # x where the stones cross it
 const SOTDAE := [Vector3(-8.0, 0.0, 5.1), Vector3(-8.6, 0.6, 5.7), Vector3(-7.5, -0.45, 5.8)]  # x, height change, z: by the old ferry's offering box (옛 나루), south of the path out west
@@ -106,6 +107,8 @@ static func solids() -> Array[Dictionary]:
 
 
 func _build(baked: Node3D) -> void:
+	if baked.has_method("set_uniform"):
+		baked.call("set_uniform", &"grass_bare", Vector3(CAIRN.x, CAIRN.y, BARE))  # the meadow (GrassField) leaves a round bare patch at the cairn
 	# 돌탑: the footing, and the stones already stacked (the save)
 	_cairn = Node3D.new()
 	_cairn.position = ground(CAIRN.x, CAIRN.y)

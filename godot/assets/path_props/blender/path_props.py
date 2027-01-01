@@ -38,9 +38,9 @@ M = {  # the camp's palette (make_props.py, tea_tools.py), muted, no shine: wabi
     "moss": mat("moss", "5f7040"), "wood": mat("wood", "8c6139"),
     "wood_dark": mat("wood_dark", "5e4128"), "wood_grey": mat("wood_grey", "7d7263"), "rope": mat("rope", "b59a66"),
         "bronze": mat("bronze", "4f7a68", 0.5, 0.6), "bronze_dark": mat("bronze_dark", "35544a", 0.5, 0.6),
-    "bamboo": mat("bamboo", "7f9a4a"), "bamboo_old": mat("bamboo_old", "a3a45a"), "bamboo_node": mat("bamboo_node", "5d7236"),
+    "bamboo": mat("bamboo", "4f8a2a"), "bamboo_old": mat("bamboo_old", "6f9430"), "bamboo_node": mat("bamboo_node", "3a6a22"),
     "water": mat("water", "b8dbe4", 0.3), "foam": mat("foam", "e6eef0"),
-    "leaf": mat("leaf", "4d7a35"), "leaf_dark": mat("leaf_dark", "34592a"), "red": mat("red", "9a3b2c"),
+    "leaf": mat("leaf", "3c8a2c"), "leaf_dark": mat("leaf_dark", "276a22"), "red": mat("red", "9a3b2c"),
 }
 
 
@@ -348,6 +348,16 @@ def bamboo_leaves(bm):
             ang = n * 0.9 + c[4]
             dd = Vector((math.cos(ang), math.sin(ang), -0.2 - 0.3 * random.random())).normalized()
             blade(bm, p, dd, random.uniform(0.22, 0.28), 0.015, n % 2)
+    # fuller up top: two more rings of hanging sprays down the last fifth of each culm (own generator, so the
+    # other models' random shapes stay as they were)
+    rnd = random.Random(27)
+    for c in CULMS:
+        for t in (0.82, 0.9):
+            p = culm_at(c, t)
+            for n in range(9):
+                ang = n * 0.7 + c[4] + t * 3.0
+                dd = Vector((math.cos(ang), math.sin(ang), -0.25 - 0.3 * rnd.random())).normalized()
+                blade(bm, p + dd * 0.05, dd, rnd.uniform(0.22, 0.28), 0.015, n % 2)
 
 
 add("bamboo", [("bamboo_culms", bamboo_culms, [M["bamboo"], M["bamboo_old"], M["bamboo_node"]]),

@@ -220,6 +220,7 @@ uniform float grass_tip = 0.25;  // tune grass.tip: warm bright tips and the rim
 uniform vec3 tune_grass = vec3(1.0);
 uniform vec3 tune_grass_tint = vec3(1.0);
 uniform vec2 tune_wind = vec2(0.0, 1.0);
+uniform vec3 grass_bare = vec3(0.0);  // x, z, radius: no tufts here (issue 10: round the 돌탑, so its stones show as he walks up)
 varying vec3 grassGround;
 varying vec3 grassN;
 varying float grassAO;
@@ -262,6 +263,7 @@ float grass_place(int id, vec3 cam, out vec4 root, out vec4 shoot, out vec3 pigm
 	shoot = vec4(cos(a), sin(a), slope);
 	// thin out towards the mask edge: fewer tufts, and the ones left are shorter
 	float keep = step(r.z * .999, g.a) * smoothstep(0., .55, g.a);
+	if (grass_bare.z > 0.) keep *= smoothstep(grass_bare.z * .65, grass_bare.z, distance(xz, grass_bare.xy));
 	// knee-high (median ~0.37 m); always negative: no seed heads, they read as white shards in strong sun
 	root = vec4(xz.x, y, xz.y, -abs(src.w) * .85 * keep * mix(.82, 1.08, fract(r.x * 7.31)));
 	ground = sRGBTransferEOTF(vec4(g.rgb, 1.)).rgb * (1. + (1. - .7 * grass_pastel) * .14 * (fract(r.x * 13.7 + r.y * 7.1) - .5));  // a small tone step per tuft
