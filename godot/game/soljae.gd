@@ -84,6 +84,7 @@ func _ready() -> void:
 	if Probe.value("grass", "0" if Probe.active else "1") == "1":
 		grass = GrassField.attach(baked)
 	cam.current = true
+	LookLayer.apply(view, baked, cam)  # render/look: does nothing on the "original" profile
 	var f: Variant = baked.manifest.get("finish")
 	if f is Dictionary:
 		for k: String in ["motion", "tint", "focal", "hero", "strength"]:

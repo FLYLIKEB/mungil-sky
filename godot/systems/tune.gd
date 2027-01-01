@@ -101,6 +101,7 @@ func _init(g: Node) -> void:
 	_key("sound.volume", "전체 소리 (0~1)", 0, 1, 1.0)
 	_key("time.night", "밤 정도 0~1 (-1 = 원래)", -1, 1, -1.0)
 	_key("time.warmth", "노을 따뜻함 0~1 (-1 = 원래)", -1, 1, -1.0)
+	_key("look.new", "새 모습 켜기 (0 = 원본, 1 = 새 모습)", 0, 1, 0.0)
 	_key("goto", "문길 위치: 섬 이름 또는 섬.fire|spring|den|resident", 0, 0, "")
 	for n in baked.rig_nodes:
 		if n.name == "문길 꼬리":
@@ -204,6 +205,9 @@ func apply(data: Dictionary) -> void:
 		var css := "#mgUi{zoom:%s}#mgUi button{zoom:%s}#mgUi{font-size:%s%%}" % [_num("ui.scale"), _num("ui.button"), _num("ui.text") * 100.0]
 		JavaScriptBridge.eval("mgTune.style.textContent=%s" % JSON.stringify(css), true)
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(_num("sound.volume"), 0.0001)))
+	if changed.has("look.new"):  # render/look LookLayer follows profile_changed
+		var look: Node = game.get_tree().root.get_node("Look")
+		look.call("set_profile", 1 if _num("look.new") >= 0.5 else 0)
 	if changed.has("goto") and str(want.goto) != "":
 		_goto(str(want.goto).get_slice("#", 0))
 

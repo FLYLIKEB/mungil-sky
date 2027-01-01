@@ -13,6 +13,7 @@ func _ready() -> void:
 	view.viewport.add_child(cam)
 	baked.apply_view(cam)
 	cam.current = true
+	LookLayer.apply(view, baked, cam)  # render/look: does nothing on the "original" profile
 	var f: Variant = baked.manifest.get("finish")
 	if f is Dictionary:
 		for k: String in ["motion", "tint", "focal", "hero", "strength"]:
