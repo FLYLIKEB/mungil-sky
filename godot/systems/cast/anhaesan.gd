@@ -31,6 +31,15 @@ const ROOMS := [[-8.0, -3.0, -6.0, 4.5, 0.6], [-3.0, 8.0, -6.0, 4.5, 0.6],   # �
 const GALLERIES := [[-8.0, 8.0, 4.5, 6.0, 0.6], [-7.0, 8.2, 3.0, 5.0, 4.0], [-6.0, 8.2, 2.0, 4.0, 7.4],   # 툇마루·회랑 and their bridges
 	[-3.0, 8.2, -2.8, 3.0, 10.8]]   # the lookout and its bridge
 const TOWER := [8.2, 12.2, -3.3, 5.0]  # the stair tower, open on the north, east and south
+# night-gfx: what stands between the gallery camera and 문길 (dawon-inn make_dawon.py), by floor y * 10:
+# [x, z, clearance] for the outer posts at the room edges (1층: also the porch posts; 2·3층: the stair tower's
+# south-west post beside the bridges) and [z, first x, step, count] for the eave's string of small lanterns.
+const GALLERY_POSTS := {
+	6: [Vector3(-8.0, 5.9, 0.55), Vector3(-3.0, 5.9, 0.55), Vector3(2.5, 5.9, 0.55), Vector3(8.0, 5.9, 0.55), Vector3(-2.5, 8.25, 0.55), Vector3(2.5, 8.25, 0.55)],
+	40: [Vector3(-7.0, 4.5, 0.55), Vector3(-2.33, 4.5, 0.55), Vector3(2.33, 4.5, 0.55), Vector3(7.0, 4.5, 0.55), Vector3(8.2, 5.0, 0.55)],
+	74: [Vector3(-6.0, 3.5, 0.55), Vector3(-2.0, 3.5, 0.55), Vector3(2.0, 3.5, 0.55), Vector3(6.0, 3.5, 0.55), Vector3(8.2, 5.0, 0.55)],
+}
+const EAVE_STRING := {6: [7.17, -7.48, 1.64, 10], 40: [5.455, -6.5, 1.6, 9], 74: [4.315, -5.525, 1.55, 8]}  # 1층 skips |x| < 3.2 (the gate)
 # Tune keys: [description, min, max, default].
 const KEYS := {
 	"npc.mist": ["안개산 안개 (산허리에 걸린 안개의 짙기, 0 = 없음)", 0.0, 2.0, 1.0],
@@ -48,6 +57,8 @@ var floors: Array = []   # [x0, x1, z0, z1, y at z0, y at z1] in the 다원 fram
 var _frame_inv := Transform3D()
 var _level := -1e9
 var _room_side := 1.0  # clear_camera: the room corner in use (-1 west, 1 east)
+var _room_back := false  # clear_camera: 문길 at the door, the back corner in use (night-gfx)
+var _post_dx := 0.0  # clear_camera: the gallery camera's sideways step off a post or lantern (night-gfx)
 var _last_y := -1e9
 var nodes: Array[Node3D] = []
 var mist: Array[MeshInstance3D] = []
@@ -684,14 +695,18 @@ func clear_camera(cam: Camera3D, p: Variant) -> void:
 			# the front corner that keeps 문길 and the room's person (at the back, about the middle) apart on screen
 			var who := Vector2(cx, float(r[2]) + 1.2)
 			var best := -1.0
+			# night-gfx: at the door (the front 1.8 m) a front corner is right over him and he drops out of the
+			# picture (3층 방, 폭 5.5 m): then the back corner, as the comment above says
+			_room_back = me.z > float(r[3]) - (2.2 if _room_back else 1.8)
+			var cz := float(r[2]) + 0.3 if _room_back else float(r[3]) - 0.3
 			for side: float in [-1.0, 1.0]:
-				var c := Vector2(cx + side * ((float(r[1]) - float(r[0])) * 0.5 - 0.35), float(r[3]) - 0.3)
+				var c := Vector2(cx + side * ((float(r[1]) - float(r[0])) * 0.5 - 0.35), cz)
 				var apart := absf((Vector2(me.x, me.z) - c).angle_to(who - c)) + (0.14 if side == _room_side else 0.0)
 				if apart > best:
 					best = apart
 					eye = Vector3(c.x, float(r[4]) + 2.6, c.y)
 					_room_side = side
-			aim = Vector3(lerpf(who.x, me.x, 0.7), float(r[4]) + 0.85, lerpf(who.y, me.z, 0.7))
+			aim = Vector3(lerpf(who.x, me.x, 0.7), float(r[4]) + 0.85, lerpf(who.y, me.z, 0.7)) if not _room_back else Vector3(me.x, float(r[4]) + 0.9, me.z)
 			var vp := cam.get_viewport().get_visible_rect().size if cam.get_viewport() else Vector2(390, 844)
 			cam.fov = 68.0 if vp.x / maxf(1.0, vp.y) < 0.85 else 58.0
 			break
@@ -704,6 +719,7 @@ func clear_camera(cam: Camera3D, p: Variant) -> void:
 				eye = Vector3(ex, me.y + 1.2, TOWER[2] - 2.4)
 			else:
 				eye = Vector3(me.x, me.y + 1.2, minf(TOWER[3] + 2.4, me.z + 5.0))
+				eye.x = _by_posts(eye.x, eye.z, me, [Vector3(TOWER[0], TOWER[3], 0.55), Vector3(TOWER[1], TOWER[3], 0.55)])  # night-gfx: the south corner posts
 			aim = Vector3(me.x, me.y + 0.9, me.z)
 		else:
 			for g: Array in GALLERIES:
@@ -713,7 +729,46 @@ func clear_camera(cam: Camera3D, p: Variant) -> void:
 						cam.fov = 66.0
 					else:
 						eye = Vector3(me.x, me.y + 2.4, float(g[3]) + 2.8)
+						eye.x = _by_posts(eye.x, eye.z, me, _gallery_blocks(int(round(float(g[4]) * 10.0))))  # night-gfx: not through a post or a lantern
 					break
 	if eye == Vector3.INF:
 		return
 	cam.look_at_from_position(frame * eye, frame * aim, Vector3.UP)
+
+
+## night-gfx: the camera's x (it looks from ez toward -z at him) moved sideways, by the least 0.2 m step up to
+## 2.2 m, until the line to him passes every block ([x, z, clearance] in the 다원 frame) between them. A block
+## nearly on his own z is left alone: beside him, it cannot hide him. The last side is kept while it is clear,
+## and the move eases in (no jump as he walks past a post).
+func _by_posts(ex: float, ez: float, me: Vector3, blocks: Array) -> float:
+	var want := ex + _post_dx
+	if not _clear_line(want, ez, me, blocks):
+		want = ex
+		for step in range(1, 12):
+			if _clear_line(ex + 0.2 * step, ez, me, blocks):
+				want = ex + 0.2 * step
+				break
+			if _clear_line(ex - 0.2 * step, ez, me, blocks):
+				want = ex - 0.2 * step
+				break
+	_post_dx = lerpf(_post_dx, want - ex, 0.15)
+	return ex + _post_dx
+
+
+static func _clear_line(x: float, ez: float, me: Vector3, blocks: Array) -> bool:
+	for b: Vector3 in blocks:
+		if b.y < ez and b.y > me.z:
+			var k := (ez - b.y) / (ez - me.z)  # how far along eye -> him the block's z is
+			if k < 0.92 and absf(x + (me.x - x) * k - b.x) < b.z:
+				return false
+	return true
+
+
+static func _gallery_blocks(fl: int) -> Array:
+	var out: Array = (GALLERY_POSTS.get(fl, []) as Array).duplicate()
+	var e: Array = EAVE_STRING.get(fl, [])
+	for k in (int(e[3]) if not e.is_empty() else 0):
+		var x := float(e[1]) + float(e[2]) * k
+		if fl != 6 or absf(x) >= 3.2:
+			out.append(Vector3(x, float(e[0]), 0.4))
+	return out

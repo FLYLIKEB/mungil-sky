@@ -920,7 +920,8 @@ func update(t: float, dt: float, s: Dictionary) -> void:
 	_bed("lift", 0.077 if up else 0.0, 550 + maxf(0.0, vy) * 25)
 	_bed("brook", 0.07 + speed * 0.014 if swim else spring * 0.036 * focus)
 	_bed("fire", flame * 0.056)
-	_bed("steam", 0.016 if whisking else (0.042 if pouring else (heat * 0.00067 if boiling else 0.0)), 1300 + heat * 24)
+	var kettle: float = s.get("kettle", 0.0)  # char-future-girl v3: 하루's time machine boiling as it comes down
+	_bed("steam", maxf(kettle * 0.05, 0.016 if whisking else (0.042 if pouring else (heat * 0.00067 if boiling else 0.0))), 1300 + heat * 24 + kettle * 900)
 	var slash: int = s.get("slash", 0)
 	var foe_wind: bool = s.get("foe_wind", false)
 	var foe_swing: bool = s.get("foe_swing", false)
@@ -954,8 +955,8 @@ func update(t: float, dt: float, s: Dictionary) -> void:
 	if t > _next_spark and flame > 0.11:
 		_play("spark", flame)
 		_next_spark = t + randf_range(0.15, 0.82)
-	if t > _next_drop and (pouring or boiling or spring > 0.35):
-		_play("drip", 1.0 if pouring or boiling else 0.012 * spring / 0.023)
+	if t > _next_drop and (pouring or boiling or spring > 0.35 or kettle > 0.3):
+		_play("drip", 1.0 if pouring or boiling or kettle > 0.3 else 0.012 * spring / 0.023)
 		_next_drop = t + (randf_range(0.09, 0.34) if pouring or boiling else randf_range(0.7, 2.2))
 	if t > _next_bird and on_land and phase == "" and not s.get("foe_active", false):
 		_play("bird")

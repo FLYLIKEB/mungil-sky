@@ -114,6 +114,7 @@ var night: NightPlay  # issue 8: 밤의 놀이, fireflies and the camps' lantern
 var paths: PathProps  # issue 10: 길과 풍경, the cairn he stacks and what stands along the ways (systems/path_props)
 var rest_spots: RestSpots  # issue 11: 쉬는 자리, the 평상 under a 처마 on 솔재 where he sits and looks out (systems/rest_spots)
 var ride: RidePlay  # ride-giant: 운룡, called from the 안개산 summit over the cloud sea (systems/ride)
+var haru: HaruArrival  # char-future-girl v3 (시안): 하루 and her time machine come down after a caption (systems/haru)
 var _actor := Wildlife.Actor.new()  # --replay=<animals.cjs trace>: the original's player, frame by frame
 
 func _ready() -> void:
@@ -254,6 +255,8 @@ func _ready() -> void:
 	obstacles.far.append(CharcoalKiln.solid())  # issue 11: Obstacles resolves the bake's boxes only near the house; these stand away from it
 	obstacles.far.append_array(PathProps.solids())
 	obstacles.far.append_array(RestSpots.solids())
+	haru = HaruArrival.attach(baked)  # char-future-girl v3
+	haru.cast = cast
 	weather_view = WeatherView.attach(baked.get_parent())  # issue 5: rain, mist, snow and the bush in its season
 	weather_view.dress(garden_stage.props.bush as Node3D, float(MakingStage.SURFACE.bush))
 	rebuild = RebuildView.attach(baked, Vector3(float(hall.x), float(hall.y), float(hall.z)))  # issue 6
@@ -364,6 +367,8 @@ func _show_launch() -> void:
 
 
 func _on_pressed(id: String) -> void:
+	if haru and haru.busy():
+		haru.touched()  # char-future-girl: any press skips her arrival
 	if mode == "play" and lily.press(id):
 		return
 	if tour.running and mode != "intro" and not id in ["tour", "stopTrip"]:
@@ -624,7 +629,7 @@ func _serve_guest(id: String, _ware: String) -> void:
 
 ## issue 1 / issue 2: a guest is served or water is drawn: no HUD, no narration, the tour and the stick wait.
 func _held() -> bool:
-	return _sixth >= 0.0 or (guests != null and guests.busy()) or (water != null and water.busy()) or (vista != null and vista.busy()) or (charcoal != null and charcoal.busy()) or (decor != null and decor.busy()) or (night != null and night.busy()) or (rest_spots != null and rest_spots.busy())  # issue 11: the tour's 쉼 (a few breaths on the 평상); issue 8: the tour's 등롱; issue 3: the 찻자리 too; issue 4: the 숯가마; issue 7: 꾸미기
+	return _sixth >= 0.0 or (guests != null and guests.busy()) or (water != null and water.busy()) or (vista != null and vista.busy()) or (charcoal != null and charcoal.busy()) or (decor != null and decor.busy()) or (night != null and night.busy()) or (rest_spots != null and rest_spots.busy()) or (haru != null and haru.busy())  # char-future-girl: 하루's arrival; issue 11: the tour's 쉼 (a few breaths on the 평상); issue 8: the tour's 등롱; issue 3: the 찻자리 too; issue 4: the 숯가마; issue 7: 꾸미기
 
 
 ## main.js interact() for the tour's "use": the making spots, the fire, the rest through _interact (talks, gathering).
@@ -1233,6 +1238,17 @@ func _process(dt: float) -> void:
 		doors.update(dt, player)
 		if cast:
 			cast.update(dt, player)
+		if haru and not journey.is_empty():  # char-future-girl v3: after a caption in haru_arrival.json, once each
+			haru.update(dt, player, journey, narrative, mode != "play" or garden != null or brewing or turning or _held() or not _talk.is_empty() or (petting != null and petting.kind != "") or _sixth >= 0.0)
+			var said := haru.take_lines()
+			if not said.is_empty():  # only once the story layer has her lines (none yet: the slots are empty)
+				_talk = said
+				_line = 0
+				_talk_at = haru.spot()
+				_clear_keys()
+				Hud.put("talk", "hidden", false)
+				Hud.put("hud", "hidden", true)
+				_next_line()
 			cast.set_away("rikyu", not cast.cloud_gate(journey))  # autoplay-story: 구름문 (7장) only after 센리큐's name at the 빈 다실
 			cast.set_away("sixth", not cast.finished("rikyu") or cast.finished("sixth"))  # autoplay-story: 8장 only after 구름문, once
 			if not _mungil_lit and int(cast.progress.get("sixth", 0)) > 0 and anhaesan and anhaesan.inn:
@@ -1280,6 +1296,8 @@ func _process(dt: float) -> void:
 			_clear_tea_view(Vector3.ZERO, Vector3.ZERO)
 		if _sixth >= 0.0:
 			_sixth_camera()  # autoplay-story (8장): the 다원 from below in the evening mist, six lights
+		elif haru and haru.framing():
+			haru.camera(cam, aspect)  # char-future-girl v3: the sky, the machine coming down, her
 		elif garden:
 			garden.set("aspect", aspect)  # GardenMaking / GardenPottery move the camera between their stations
 		elif water and water.busy():
@@ -1384,7 +1402,8 @@ func _sound_state() -> Dictionary:
 	return {"mode": mode, "ground": i, "vx": player.vx, "vy": player.vy, "vz": player.vz, "swim": player.swim, "climb": player.climb, "glide": player.glide,
 		"fire_dist": minf(dist.call("fire"), charcoal.fire_dist(player) if charcoal else INF), "spring_dist": dist.call("spring"), "phase": str(journey.get("phase", "")), "heat": float(journey.get("heat", 0)),  # issue 4: fire_dist, the 숯가마's fire crackles too
 		"slash": int(journey.get("slash", 0)), "build": int(journey.get("build", 0)), "style": str(journey.get("style", "")),
-		"foe_active": foe.get("active", false), "foe_wind": float(foe.get("wind", 0)) > 0.0, "foe_swing": float(foe.get("swing", 0)) > 0.0, "ready": Journey.can_parry(player, journey, foe)}
+		"foe_active": foe.get("active", false), "foe_wind": float(foe.get("wind", 0)) > 0.0, "foe_swing": float(foe.get("swing", 0)) > 0.0, "ready": Journey.can_parry(player, journey, foe),
+		"kettle": haru.kettle if haru else 0.0}  # char-future-girl v3: the kettle boiling in the sky
 
 
 ## main.js tick, mode intro (not dressing): the hero turns on the island,
@@ -1432,6 +1451,8 @@ func _keys() -> void:
 ## autoplay-story: while a making is open the fox (the companion or a wild one near) sits a step behind and to the left of the camera, facing the
 ## work, so it never walks through the hands' shot. ponytail: the seat is not checked against rocks (out of shot).
 func _making_seat() -> Dictionary:
+	if haru and haru.busy():
+		return haru.fox_seat()  # char-future-girl: the fox waits at his side, out of the shot
 	if vista and vista.busy():
 		return vista.fox_seat()  # issue 3: at his left on the mat
 	if rest_spots and rest_spots.sitting():
@@ -1487,7 +1508,7 @@ func _update_animals(frame_dt: float) -> void:
 	wildlife.making_seat = _making_seat()
 	wildlife.update(at, p, null, j)
 	# design #1 (main.js bond gate): the tour lets bond run only during its 교감 errands.
-	petting.update(at, dt, p, j, cam, float(view.viewport.size.x) / maxf(1.0, float(view.viewport.size.y)), not tour.running or tour.bonding)
+	petting.update(at, dt, p, j, cam, float(view.viewport.size.x) / maxf(1.0, float(view.viewport.size.y)), (not tour.running or tour.bonding) and not (haru and haru.busy()))  # char-future-girl: no fox greeting over her arrival
 	fish.update(at, dt, p, petting.bond_state(), petting.hand_point(), hero.rotation.y if hero else 0.0)
 	if hero:
 		player.heading = hero.rotation.y  # petting/bond turn 문길 (hero.root.rotation.y)

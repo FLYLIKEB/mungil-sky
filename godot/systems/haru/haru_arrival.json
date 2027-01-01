@@ -1,0 +1,40 @@
+{
+ "_note": "하루의 등장(시안, char-future-girl/v3). 모델 경로는 여기 한곳: 새 판이 나오면 파일만 바꾸거나 경로를 고친다. after = 이 장면 자막이 끝난 뒤 한 번씩 내려온다(본 것은 저장 j.haruSeen). lines = 대사 자리(lines.json/story의 줄 id). 비어 있으면 말 없이 끝난다. 초안은 reference/story/future-girl-lines.md.",
+ "model": "res://assets/cast/haru_uniform_parts.glb",
+ "riding": "res://assets/cast/haru_uniform_riding_parts.glb",
+ "machine": "res://assets/cast/timemachine_parts.glb",
+ "after": ["map", "crossing", "war", "potter", "floor", "host"],
+ "lines": {
+  "map": {"talk": ["haru.map.1", "haru.map.2", "haru.map.3"], "look": "haru.map.look"},
+  "crossing": {"talk": ["haru.crossing.1", "haru.crossing.2", "haru.crossing.3"], "look": ""},
+  "war": {"talk": ["haru.war.1", "haru.war.2", "haru.war.3"], "look": ""},
+  "potter": {"talk": ["haru.potter.1", "haru.potter.2", "haru.potter.3"], "look": ""},
+  "floor": {"talk": ["haru.floor.1", "haru.floor.2", "haru.floor.3"], "look": "haru.floor.look"},
+  "host": {"talk": ["haru.host.1", "haru.host.2", "haru.host.3"], "look": "haru.host.look"}
+ },
+ "speaker": "하루",
+ "place": {
+  "_note": "내려앉는 자리: 문길에게서 near..far m 떨어진 섬 안 평평한 곳. 화로, 샘, 굴, 사람, 평상, 자동 여행 길(화로-샘-굴을 잇는 선과 문길-화로 선)에서 clear m 넘게.",
+  "near": 3.6,
+  "far": 6.5,
+  "clear": 2.6,
+  "path_clear": 1.8,
+  "edge": 2.5,
+  "slope": 0.35
+ },
+ "beats": {
+  "_note": "초. 전체 10.5초 안팎. 소리는 게임에 있는 것만(끓는 김, 물방울, 착지, 뚜껑).",
+  "boil": 1.4,
+  "fall": 3.6,
+  "settle": 1.0,
+  "hop": 0.8,
+  "brush": 1.5,
+  "turn": 1.0,
+  "look": 1.4,
+  "drop_height": 20.0,
+  "machine_size": 1.0
+ },
+ "machine_steam": {"spout": [0.9, 1.2, 0.58], "chimney": [0.42, 1.33, -0.72]},
+ "step_out": [-1.05, 0.0, 0.4],
+ "rim": [-0.35, 0.55, 0.1]
+}
