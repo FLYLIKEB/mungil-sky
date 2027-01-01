@@ -14,6 +14,13 @@ const SPOTS := [  # [id, island, facing (rad, +Z = (sin, cos)), metres in from t
 	["stone", 5, 6.11, 2.0],
 ]
 const LABELS := {"soljae": "찻자리 · 솔재 벼랑", "herb": "찻자리 · 약초섬 끝", "stone": "찻자리 · 돌샘 벼랑"}
+## issue 8: after dark the same mat is 달맞이 차: it turns on its spot to face the moon (the night sky's moon
+## stands to the north, behind all three rims) and the last shot looks over his shoulder at it. j.moons keeps
+## the spots seen so.
+const MOON_LABELS := {"soljae": "달맞이 · 솔재 벼랑", "herb": "달맞이 · 약초섬 끝", "stone": "달맞이 · 돌샘 벼랑"}
+const MOON_BACK := 4.0  # m behind him, straight away from the moon (the portrait frame is only ~23 deg wide)
+const MOON_UP := 0.6
+const MOON_SIDE := 1.2  # m to his right: past the 솔재 pine's crown (three rims seen clear at night, 390x844)
 const REACH := 1.6  # m from the mat's centre
 const SIT := Vector3(0, 0, -0.15)  # where he kneels, in the spot's frame (+Z looks out)
 const FOX := Vector3(-0.85, 0, -0.05)  # the fox's place, at his left
@@ -33,6 +40,7 @@ const VIEW_EYE := Vector3(2.0, 3.3, -7.2)
 const VIEW_LOOK := Vector3(-2.6, 0.2, 16.0)
 
 var stage := ""  # "" | sit
+var moon := false  # issue 8: this cup is 달맞이 차 (night when he sat)
 var id := ""
 var _age := 0.0
 var _at := Transform3D()
@@ -103,6 +111,29 @@ static func record(j: Dictionary, k: String) -> void:
 	WaterDraw.take(j)
 	j.water = int(j.get("water", 0)) - 1
 	visited(j)[k] = true
+	if NightPlay.is_night():
+		moons(j)[k] = true  # issue 8
+
+
+static func moons(j: Dictionary) -> Dictionary:
+	if not j.get("moons") is Dictionary:
+		j.moons = {}
+	return j.moons
+
+
+## issue 8: at night the mat turns on its spot to face the moon (he looks at it, the last shot over his shoulder).
+static func moon_frame(k: String) -> Transform3D:
+	var sky: Vector3 = NightPlay.day().sun_dir if NightPlay.day() else Vector3.FORWARD  # the night sky's crescent stands where the sun's direction points
+	return Transform3D(Basis(Vector3.UP, atan2(sky.x, sky.z)), frame(k).origin)
+
+
+## issue 8, the tour's stop for "달맞이 · …": at night, a spot on this island not yet seen under the moon.
+static func moon_spot(j: Dictionary, home: int, label: String) -> Variant:
+	for k: String in MOON_LABELS:
+		if MOON_LABELS[k] == label and island_of(k) == home and NightPlay.is_night() and not moons(j).has(k) and can_sit(j):
+			var at := moon_frame(k) * SIT
+			return {"x": at.x, "z": at.z, "act": "use", "kind": k}
+	return null
 
 
 ## The tour's stop for "찻자리 · …": an unvisited spot on this island, if a cup can be made.
@@ -120,8 +151,9 @@ static func stamps(j: Dictionary) -> String:
 	var out := '<span class="vistaStamps" aria-label="찻자리 %d / %d">' % [v.size(), SPOTS.size()]
 	for s: Array in SPOTS:
 		var on := v.has(str(s[0]))
+		var lit := moons(j).has(str(s[0]))  # issue 8: a crescent over the cup, seen under the moon
 		out += '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="%s" stroke="currentColor" stroke-width="1.4"><circle cx="12" cy="12" r="9" fill="none"/>%s</svg>' % [
-			"currentColor" if on else "none", '<path d="M6 15h12l-1.5-3h-9ZM9.5 11q2.5-4 5 0M12 5v3" fill="none"/>' if on else ""]
+			"currentColor" if on else "none", ('<path d="M6 15h12l-1.5-3h-9ZM9.5 11q2.5-4 5 0' + ('M13 4a2.6 2.6 0 1 0 3 3.4A2.1 2.1 0 0 1 13 4Z' if lit else 'M12 5v3') + '" fill="none"/>') if on else ""]
 	return out + "</span>"
 
 
@@ -270,8 +302,11 @@ func use(p: Object, j: Dictionary) -> bool:
 		return false
 	id = k
 	stage = "sit"
+	moon = NightPlay.is_night()
+	if _marks.has(k):
+		(_marks[k] as Node3D).visible = false  # issue 8: the day's rolled mat and cairn would stand in the turned mat's way
 	_age = 0.0
-	_at = frame(k)
+	_at = moon_frame(k) if moon else frame(k)
 	_scene.transform = _at
 	_scene.visible = true
 	_cup.get_node("tea").visible = false
@@ -322,6 +357,7 @@ func update(dt: float, p: Object, j: Dictionary) -> void:
 		_scene.visible = false
 		_steam.emitting = false
 		_mark(id)
+		(_marks[id] as Node3D).visible = true
 		id = ""
 
 
@@ -394,18 +430,28 @@ func camera(cam: Camera3D, aspect: float) -> void:
 	var eye := _at * (Vector3(-2.3, 2.05, 3.3) if portrait else Vector3(-2.2, 1.2, 2.5))  # portrait: far enough for the fox, him and the stove across the narrow width
 	var look := _at * Vector3(-0.15, 0.4, 0.25)
 	var d := clampf(minf(_age - (DRINK - 0.6), VIEW - _age) / 0.8, 0.0, 1.0)
+	if moon and portrait:
+		d = clampf(_age / 0.8, 0.0, 1.0)  # issue 8: turned inland, the wide shot's lens meets the 솔재 pine: close in from the start
 	d = d * d * (3.0 - 2.0 * d)
 	if portrait:  # the sip: in closer, from his front-left, eye level with his face
 		eye = eye.lerp(_at * Vector3(-1.45, 1.45, 2.45), d)
 		look = look.lerp(_at * Vector3(-0.2, 0.75, -0.15), d)
 	if _age > VIEW:
-		var k := clampf((_age - VIEW) / 1.6, 0.0, 1.0)
+		var k := 1.0 if moon else clampf((_age - VIEW) / 1.6, 0.0, 1.0)  # issue 8: a cut, a glide from his face round to his back would brush his head
 		k = k * k * (3.0 - 2.0 * k)
-		eye = eye.lerp(_at * (VIEW_EYE if portrait else VIEW_EYE * Vector3(1, 0.8, 0.8)), k)  # far behind and to his right: the two of them small at the foot of the frame
-		look = look.lerp(_at * VIEW_LOOK, k)  # out over the rim: the view fills the frame
+		if moon:  # issue 8: from behind him and the fox, up to the moon they face
+			var sky: Vector3 = NightPlay.day().sun_dir
+			var him := _at * Vector3(-0.3, MOON_UP, SIT.z)
+			var away := Vector3(sky.x, 0.0, sky.z).normalized()
+			var e := him - away * MOON_BACK - away.cross(Vector3.UP) * MOON_SIDE
+			eye = eye.lerp(e, k)
+			look = look.lerp(e + ((him - e).normalized() + sky).normalized() * 4.0, k)
+		else:
+			eye = eye.lerp(_at * (VIEW_EYE if portrait else VIEW_EYE * Vector3(1, 0.8, 0.8)), k)  # far behind and to his right: the two of them small at the foot of the frame
+			look = look.lerp(_at * VIEW_LOOK, k)  # out over the rim: the view fills the frame
 	cam.global_position = eye
 	cam.look_at(look, Vector3.UP)
 
 
 func state() -> Dictionary:
-	return {"stage": stage, "id": id, "age": snappedf(_age, 0.01)}
+	return {"stage": stage, "id": id, "age": snappedf(_age, 0.01), "moon": moon}

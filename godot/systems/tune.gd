@@ -536,6 +536,12 @@ func _goto(place: String) -> void:
 		var isl := 5 if at.z < -60.0 and at.x < 0.0 else 0  # 돌샘 (the rower, the monk) or 솔재 and the 안개산 ridge
 		_goto("@%f,%f,%f,%f,%d" % [at.x + sin(a) * 1.4, at.y + 0.6, at.z + cos(a) * 1.4, a, isl])  # yaw a: the camera behind him looks at the person
 		return
+	if place == "night" or place == "day":  # issue 8 captures: 저녁 (20.1, night) at 솔재's lantern post (the 등롱 button shows), or back to 낮
+		game.call("_hour_to", 20.1 if place == "night" else 13.0)
+		var nf := NightPlay.fire(0)
+		var ns := nf + NightPlay.STAND + Vector3(0, 0, 0.9)
+		_goto("@%f,%f,%f,%f,0" % [ns.x, ns.y + 0.6, ns.z, atan2(ns.x - (nf.x + NightPlay.POST.x), ns.z - (nf.z + NightPlay.POST.z))])
+		return
 	if place == "decor":  # issue 7 captures: a finished hall, two scrolls, three flowers, four fired bowls; 문길 where #use shows 꾸미기
 		var j: Dictionary = game.journey
 		j.merge({"build": 3, "style": "open", "finished": true, "phase": "", "memories": {"1": true, "4": true, "5": true}}, true)

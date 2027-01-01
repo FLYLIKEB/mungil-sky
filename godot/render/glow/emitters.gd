@@ -34,6 +34,7 @@ static func _data() -> Dictionary:
 
 
 static var _self: Emitters
+static var dim := {}  # GeometryInstance3D -> 0..1: a lamp put out (issue 8, systems/night)
 
 var _baked: BakedScene
 var _view: ThreeView  # its finish keeps lamp-lit ground soft (finish.gdshader keep_soft)
@@ -200,6 +201,10 @@ func _process(_dt: float) -> void:
 		var host: GeometryInstance3D = s[2]
 		if host and not host.is_visible_in_tree():
 			continue
+		if host and dim.has(host):
+			lvl *= float(dim[host])
+			if lvl < 0.01:
+				continue
 		var at: Vector3 = s[1]
 		if s[0] == "firefly" and _hero:
 			at = _hero.global_position + at

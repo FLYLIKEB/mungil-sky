@@ -345,6 +345,10 @@ func craft(j: Dictionary, home: int, label: String) -> Variant:
 		return CharcoalKiln.spot(j, home) if game != null else null  # issue 4: one press at the kiln, the burn plays itself
 	if label == "꾸미기 · 다실":
 		return TearoomDecor.spot(j, home) if game != null else null  # issue 7: one press at the deck, the tour sets out the newest things
+	if label == "밤 · 등롱":
+		return game.night.spot(home) if game != null and game.get("night") != null else null  # issue 8: at the post, the hour turns to 저녁 and the lanterns go out and back
+	if label.begins_with("달맞이"):
+		return VistaTea.moon_spot(j, home, label) if game != null else null  # issue 8: the same mat after dark, the cup under the moon
 	if label.begins_with("찻자리"):
 		return VistaTea.spot(j, home, label) if game != null else null  # issue 3: one press on the rim, the cup plays itself
 	var kind := "clay" if label == "흙 · 흰 흙" else "tea" if label in ["다원 · 따기", "다원 · 따기 · 재래종", "제다 · 이어 하기", "제다 · 녹차"] \
