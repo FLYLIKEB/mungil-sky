@@ -2,7 +2,7 @@
 extends Node
 ##   godot --path . res://systems/hero_parts/hero_yeoni_shots.tscn -- --bake=res://baked/soljae.scn --out=<dir>
 ##     [--who=now,new,yeoni] [--views=ref,front,q34,side,body] [--tag=x]
-## now = today's 문길 (hero.look 0), new = hero_look.gd (hero.look 1). Writes <out>/<tag><who>-<view>.png. Each person stands (연이 sits) at 문길's start spot in turn;
+## now = today's 문길 (hero.look 0), new or l1 = 1차 (hero.look 1), l2 = 2차 (hero.look 2). Writes <out>/<tag><who>-<view>.png. Each person stands (연이 sits) at 문길's start spot in turn;
 ## the camera is placed from that person's eye, so the two frames match. --views=pair puts 연이 beside 문길.
 
 const Parts := preload("res://systems/hero_parts/hero_parts.gd")
@@ -46,8 +46,9 @@ func _ready() -> void:
 	rig.express("", 0.0, 1.0)
 	rig.head.rotation = Vector3.ZERO
 	for who: String in Probe.value("who", "now,new,yeoni").split(","):
-		if who in ["now", "new"]:
-			parts.call(&"set_look", 1.0 if who == "new" else 0.0)
+		var levels := {"now": 0.0, "new": 1.0, "l1": 1.0, "l2": 2.0}
+		if levels.has(who):
+			parts.call(&"set_look", levels[who])
 		for k in 40:  # back to standing still (a motion view before leaves its pose)
 			t += 1.0 / 60.0
 			rig.update(t, 1.0 / 60.0, "idle", {"speed": 0.0})

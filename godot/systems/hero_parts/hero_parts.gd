@@ -19,7 +19,7 @@ const CHEEKBONE := 0.0  # tune.gd hero.cheekbone default (광대 폭): 0 = as be
 const NAPE_Y := -0.07  # head space: below it the back hair hangs (blender/hero_parts.py NAPE_Y)
 const SWAY_PIVOT := Vector3(0, 0.15, -0.08)
 const Outfit := preload("res://systems/hero_parts/hero_outfit.gd")  # blender/hero_tripo.glb (blender/tripo/)
-const LOOK := 0.0  # tune.gd hero.look default (연이 수준 마감, the owner picks before it is 1): 0 = today's eyes, crown and skin colour, 1 = hero_look.gd
+const LOOK := 0.0  # tune.gd hero.look default (연이 수준 마감, the owner picks before it is 1): 0 = today's eyes, crown and skin colour, 1 = hero_look.gd (1차), 2 = + hero_look2.gd (2차)
 const OUTFIT := 0.0  # tune.gd hero.outfit default: 0 = today's clothes and hair, 1 = the Tripo clothes, hair and tail
 
 var rig: HeroRig
@@ -73,6 +73,8 @@ func _init(hero_rig: HeroRig, baked: BakedScene) -> void:
 
 ## Pick each hand's pose from what HeroRig is doing (call after rig.update()).
 func update(state: String) -> void:
+	if look:
+		look.update()
 	if hair:  # the back hair breathes a little and trails when running; it only ever swings back, off the neck
 		var clock := Time.get_ticks_msec() / 1000.0
 		var want := 0.012 + 0.012 * sin(clock * 1.3) + (0.07 if state == "run" or state == "glide" else 0.0)
@@ -141,6 +143,10 @@ func _apply_cheeks() -> void:
 			+ hi * Vector3(Cheek.BONE[m], Cheek.BONE[m + 1], Cheek.BONE[m + 2])
 		nrm[i] = (nrm[i] + lo * Vector3(Cheek.MOVE[m + 3], Cheek.MOVE[m + 4], Cheek.MOVE[m + 5])
 			+ hi * Vector3(Cheek.BONE[m + 3], Cheek.BONE[m + 4], Cheek.BONE[m + 5])).normalized()
+	if look:  # hero_look2.gd: the 2차 jaw (no change below level 2)
+		var shaped: Array = look.look2.call(&"shape_face", pos, nrm) if look.look2 else [pos, nrm]
+		pos = shaped[0]
+		nrm = shaped[1]
 	_skin.rest = pos
 	var arrays: Array = _skin.arrays
 	arrays[Mesh.ARRAY_VERTEX] = pos

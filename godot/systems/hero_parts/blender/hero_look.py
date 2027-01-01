@@ -321,6 +321,111 @@ def cuff():
     return lining, hem
 
 
+# ------------------------------------------------------------------ soft hands (yeoni.js: plump touching fingers)
+def soft_hand(part, origin, W, L, Nrm, pose, wrist=True):
+    """hero_parts.py hand() with plump fingers set close together (a soft groove, not gaps),
+    a fuller palm and thumb, less taper: yeoni.js' fingers are thick strands side by side."""
+    curl, spread, tcurl = pose
+    blob = HP['blob']; tube_ = HP['tube']; finger_path = HP['finger_path']
+    KN, GR = HP['KNUCKLE'], HP['GRIP_R']
+    blob(part, origin - Nrm * 0.0035, (W, L, Nrm), (0.0335, 0.034, 0.0155), HSKIN, power=2.4)
+    if wrist:
+        tube_(part, [origin - L * 0.085, origin - L * 0.05, origin - L * 0.03], [0.024, 0.023, 0.022], HSKIN, sides=12)
+    fingers = [(0.0252, 0.9, 0.0086), (0.0086, 1.0, 0.0093), (-0.0083, 0.95, 0.009), (-0.0245, 0.78, 0.0079)]
+    for k, (w, scale, r) in enumerate(fingers):
+        sp = spread * (1.5 - k) * 0.35
+        Lk = (L + W * sp).normalized()
+        base = origin + L * (KN - 0.008) + W * w
+        lens = [l * scale * 0.9 * (1.12 if curl == 'wrap' else 1.0) for l in FINGER_SOFT]
+        angs = [l / GR for l in lens] if curl == 'wrap' else [curl[0] * (1 + 0.08 * k), curl[1], curl[2]]
+        pts = finger_path(base, Lk, V(Nrm), lens, angs)
+        tube_(part, pts, [r * (1 - 0.18 * i / (len(pts) - 1)) for i in range(len(pts))], HSKIN)
+    tb = origin + W * 0.029 - L * 0.016 + Nrm * 0.006
+    td = (W * 0.55 + L * 0.75 + Nrm * 0.35).normalized()
+    tn = (Nrm - td * Nrm.dot(td)).normalized()
+    pts = finger_path(tb, td, tn, [0.025, 0.02], [tcurl * 0.6, tcurl])
+    tube_(part, pts, [0.0128 - 0.002 * i / (len(pts) - 1) for i in range(len(pts))], HSKIN)
+
+
+HSKIN = lin(0xfccfb1)      # the new face skin (hero_look.gd fdd1b5), a touch deeper on the hands
+FINGER_SOFT = (0.03, 0.023, 0.018)
+
+
+def soft_solid(ob):
+    """hero_parts smooth_solid() with a finer, rounder fuse (no bony knuckles) in the hand colour."""
+    HP['SKIN'] = HSKIN
+    rm = ob.modifiers.new('fuse', 'REMESH'); rm.mode = 'VOXEL'; rm.voxel_size = 0.0019; rm.adaptivity = 0.0
+    sm_ = ob.modifiers.new('soft', 'SMOOTH'); sm_.factor = 0.7; sm_.iterations = 10
+    dec = ob.modifiers.new('light', 'DECIMATE'); dec.ratio = 0.22
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+    ob.modifiers.clear()
+    old = ob.data
+    ob.data = me
+    bpy.data.meshes.remove(old)
+    attr = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
+    for d in attr.data:
+        d.color = (*HSKIN, 1.0)
+    me.color_attributes.active_color = attr
+    for poly in me.polygons:
+        poly.use_smooth = True
+    me.materials.append(bpy.data.materials['HeroPartsMat'])
+
+
+def hands(mat):
+    HP['hand'] = soft_hand   # arm_hand() and open_palm() call hand() by name
+    for s, k in ((-1, 'N'), (1, 'P')):
+        for pose, name, grip in ((HP['RELAX'], 'relax', False), (HP['CUP'], 'cup', False), (HP['GRIP'], 'grip', True)):
+            HP['GRIP_R'] = 0.0445 if grip else 0.039   # plumper fingers and palm: a little more room round the grip
+            part = HP['arm_hand'](s, pose, grip=grip)
+            if grip:
+                print('SOFT GRIP', k, 'vertices inside the sword grip:', HP['check_grip'](part))
+            soft_solid(add_object('look_hand_%s_%s' % (name, k), part, mat))
+    soft_solid(add_object('look_hand_open', HP['open_palm'](), mat))
+
+
+# ------------------------------------------------------------------ obi and sword cord (2차)
+def ring(part, pt, n, r, col, k=72, sides=8):
+    """A closed tube through pt(u) (u 0..1 around)."""
+    rows = []
+    for j in range(k):
+        u = j / k
+        p = pt(u)
+        d = (pt((j + 1) / k) - pt((j - 1) / k)).normalized()
+        a = n(u).normalized()
+        b = d.cross(a).normalized()
+        rows.append([p + a * r[0] * cos(TAU * i / sides) + b * r[1] * sin(TAU * i / sides) for i in range(sides)])
+    rows.append(rows[0])
+    part.grid(rows, lambda j, i: col)
+
+
+def obi_edge():
+    """character.js obi (0.267 x 0.193, 0.155 .. 0.018 with a 0.012 tilt): a soft rolled fold at its
+    top and bottom edge in the obi's own colour (no piping), so it meets the coat and hakama cleanly."""
+    part = Part()
+    for y0, out in ((0.155, 0.004), (0.018, 0.005)):
+        def pt(u, y0=y0, out=out):
+            a = TAU * u
+            return V(((0.267 + out) * sin(a), y0 + 0.012 * sin(a), (0.193 + out) * cos(a)))
+        ring(part, pt, lambda u: V((sin(TAU * u) / 0.267, 0, cos(TAU * u) / 0.193)), (0.0075, 0.006), TRIM)
+    return part
+
+
+def sageo():
+    """Sheath space (character.js sheath group): a flat cord wound twice round the scabbard where
+    it passes the obi, instead of the lacquer tube simply going through the cloth."""
+    part = Part()
+    # the scabbard axis near the mouth: from (0, 0, 0.14) towards (0, -0.075, -0.29)
+    c0, axis = V((0, 0, 0.14)), V((0, -0.075, -0.43)).normalized()
+    u1 = axis.cross(V((1, 0, 0))).normalized()
+    u2 = axis.cross(u1).normalized()
+    for z in (0.045, 0.012):
+        c = c0 + axis * (0.14 - z + 0.02)
+        ring(part, lambda u, c=c: c + (u1 * cos(TAU * u) + u2 * sin(TAU * u)) * 0.0375,
+             lambda u: (u1 * cos(TAU * u) + u2 * sin(TAU * u)), (0.0035, 0.006), TRIM, k=40, sides=6)
+    return part
+
+
 def build():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     mat = bpy.data.materials.new('HeroPartsMat')
@@ -335,6 +440,9 @@ def build():
         j, e = collar(side)
         add_object('collar_juban_' + k, j, mat)
         add_object('collar_eri_' + k, e, mat)
+    hands(mat)
+    add_object('obi_edge', obi_edge(), mat)
+    add_object('sageo', sageo(), mat)
     li, he = cuff()
     add_object('cuff_lining', li, mat)
     add_object('cuff_hem', he, mat)

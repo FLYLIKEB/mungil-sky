@@ -38,6 +38,8 @@ func _ready() -> void:
 		Toon.set_rim(1.3, 0.2, 0.8, Color.WHITE, 0.6, 0.0)  # render/toon rim.* defaults
 		Toon.set_face(float(Probe.value("shade", "0.15")), Color("f6d0c4"))  # --shade: toon.face
 	var out := Probe.value("out")
+	if Probe.args.has("look"):
+		parts.call(&"set_look", float(Probe.value("look")))  # tune.gd hero.look
 	if Probe.args.has("dump"):
 		parts.call(&"set_outfit", float(Probe.value("outfit", "0")))
 		_dump(rig, Probe.value("dump"))

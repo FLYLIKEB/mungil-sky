@@ -29,6 +29,9 @@ var _colors: Array = []  # [face entry, today's colours, new colours]
 var _hair: Array = []   # [MeshInstance3D, today's override, lifted material]
 var _parts: RefCounted  # hero_parts.gd (rebuilds the skin with its cheeks)
 var _linear := false    # the baked vertex colours are linear
+var level := 0          # 0 today, 1 = 1차, 2 = 2차 (hero_look2.gd)
+var look2: RefCounted   # hero_look2.gd
+var _lifts: Array = []  # [1차 tint material, its baked source]: the tint follows the source program
 
 
 func _init(hero_rig: HeroRig, parts: RefCounted, mat: Material, load_glb: Callable) -> void:
@@ -66,6 +69,13 @@ func _init(hero_rig: HeroRig, parts: RefCounted, mat: Material, load_glb: Callab
 			_skin = f
 		elif n == LIPS_N:
 			_lips = f
+	look2 = load("res://systems/hero_parts/hero_look2.gd").new(self, got, mat)
+	for h: Array in _hair:
+		look2.call(&"add_lift", h[2], h[3], h[4])
+	for key: String in got:  # glb nodes only lent their mesh (hands, spare eyes): free them
+		var n := got[key] as Node
+		if n and n.get_parent() == null:
+			n.free()
 	if not _skin.is_empty():
 		_linear = _is_linear((_skin.arrays as Array)[Mesh.ARRAY_COLOR])
 		_colors.append([_skin, (_skin.arrays as Array)[Mesh.ARRAY_COLOR], _skin_colors(_rest(_skin))])
@@ -73,12 +83,24 @@ func _init(hero_rig: HeroRig, parts: RefCounted, mat: Material, load_glb: Callab
 		_colors.append([_lips, (_lips.arrays as Array)[Mesh.ARRAY_COLOR], _lip_colors()])
 
 
+## k: 0 = today, 1 = 1차, 2 = 2차 (tune.gd hero.look; 0.5 and 1.5 are the steps).
 func set_on(k: float) -> void:
-	var want := k >= 0.5
-	if want == on:
+	var lv := 2 if k >= 1.5 else (1 if k >= 0.5 else 0)
+	if lv == level:
 		return
-	on = want
+	level = lv
+	on = lv >= 1
+	if look2:
+		look2.set("level2", lv >= 2)
 	_apply()
+	if look2:
+		look2.call(&"set_level", lv >= 2)
+
+
+## Every frame (HeroParts.update).
+func update() -> void:
+	if look2 and on:
+		look2.call(&"update")
 
 
 ## hero_outfit's Tripo clothes on or off (HeroParts.set_outfit).
@@ -92,6 +114,9 @@ func _show() -> void:
 		_crown.visible = on and not dressed
 	for m in _cloth:
 		m.visible = on and not dressed
+	if look2:
+		for m: MeshInstance3D in look2.get("_extra"):
+			m.visible = level >= 2 and not dressed
 
 
 func _apply() -> void:
@@ -101,7 +126,7 @@ func _apply() -> void:
 		m.visible = on
 	_show()
 	for h: Array in _hair:
-		(h[0] as MeshInstance3D).material_override = h[2] if on else h[1]
+		(h[0] as MeshInstance3D).material_override = (look2.call(&"material", h[2]) if look2 else h[2]) if on else h[1]
 	for e: Array in _colors:
 		var f: Dictionary = e[0]
 		var arrays: Array = f.arrays
@@ -183,7 +208,8 @@ func _dress(got: Dictionary, mat: Material) -> void:
 				continue
 			if not dyes.has(sm):
 				dyes[sm] = _tinted(sm, Color(c.r * CLOTH_LIFT, c.g * CLOTH_LIFT, c.b * CLOTH_LIFT))
-			_hair.append([m, null, dyes[sm]])
+				_lifts.append([dyes[sm], sm])
+			_hair.append([m, null, dyes[sm], sm, false])
 
 
 static func _diffuse(n: Node3D, fallback: Color) -> Color:
@@ -245,7 +271,8 @@ func _find_hair(_parts_mat: Material) -> void:
 			var c := Color(base.r * HAIR_LIFT.x, base.g * HAIR_LIFT.y, base.b * HAIR_LIFT.z)
 			lifted.set_shader_parameter(&"diffuse", c if d is Color else Vector3(c.r, c.g, c.b))
 			made[sm] = lifted
-		_hair.append([m, m.material_override, made[sm]])
+			_lifts.append([lifted, sm])
+		_hair.append([m, m.material_override, made[sm], sm, true])
 
 
 ## The mean vertex colour (linear) of a mesh.
