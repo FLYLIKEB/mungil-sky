@@ -32,6 +32,7 @@ var _keys := {}  # key -> [desc, min, max, default]
 var _sky_sun: Variant  # the sky's own sunDir at bake time
 var _tail: Node3D
 var _restored := false
+var _time_base: Array = []  # [material, uniform, baked value]
 var _ground := -1
 
 
@@ -92,6 +93,10 @@ func _init(g: Node) -> void:
 		if n.name == "문길 꼬리":
 			_tail = n
 	_sky_sun = _uniform("sunDir")
+	for m in baked._all:
+		for d: Dictionary in m.shader.get_shader_uniform_list():
+			if d.name == "night" or d.name == "warmth":
+				_time_base.append([m, d.name, m.get_shader_parameter(d.name)])
 	_patch_shaders()
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval(POLL, true)
@@ -180,8 +185,11 @@ func apply(data: Dictionary) -> void:
 		JavaScriptBridge.eval("mgTune.style.textContent=%s" % JSON.stringify(css), true)
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(_num("sound.volume"), 0.0001)))
 	for u: String in ["night", "warmth"]:
-		if changed.has("time." + u) and _num("time." + u) >= 0.0:
-			game.baked.set_uniform(StringName(u), _num("time." + u))
+		if changed.has("time." + u):
+			var v := _num("time." + u)
+			for e: Array in _time_base:  # -1: each material's baked value
+				if e[1] == u:
+					(e[0] as ShaderMaterial).set_shader_parameter(u, v if v >= 0.0 else e[2])
 	if changed.has("goto") and str(want.goto) != "":
 		_goto(str(want.goto).get_slice("#", 0))
 
