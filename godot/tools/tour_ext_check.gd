@@ -315,10 +315,21 @@ func _run(save: Dictionary, fault: String) -> Dictionary:
 
 
 ## The table in data order, as one lap with everything there should run it.
+## autoplay-story: route r is plan() call r + 1, so the free swim ends every
+## TourExt.FREE_SWIM-th route that has no 바다로 of its own.
 func _expected() -> Array[String]:
 	var out: Array[String] = []
 	var bonded := {}
+	var sea_in := {}
 	for r: Array in TourTable.ROWS:
+		if (r[3] as Array).has("바다로"):
+			sea_in[r[2]] = true
+	var route := 0
+	for r: Array in TourTable.ROWS + [[0, 0, 99, [], 0.0, "", ""]]:
+		if r[2] != route:
+			if (route + 1) % TourExt.FREE_SWIM == 0 and not sea_in.has(route):
+				out.append_array(["바다로", "바다 헤엄", "벼랑 오르기"])
+			route = r[2]
 		for l: String in r[3]:
 			var sp := TourTable.species(l)
 			if l == "길 열기" or out.has(l) and not TourTable.sea(l) or bonded.has(sp):
@@ -337,7 +348,7 @@ func _lap_checks(lap: Dictionary) -> void:
 	if JSON.stringify(lap.labels) != JSON.stringify(want):
 		failures.append({"lap_order": {"want": want, "got": lap.labels}})
 	var st: Dictionary = lap.state
-	if (st.bonded as Array).size() != 12 or int(st.sea.picked) != 12 or int(st.climbs) != 4 or (st.skipped as Array).any(func(r: Dictionary) -> bool: return lap.tour.ext.handles(r.label)):
+	if (st.bonded as Array).size() != 12 or int(st.sea.picked) != 12 or int(st.climbs) != 4 + _free_swims() or (st.skipped as Array).any(func(r: Dictionary) -> bool: return lap.tour.ext.handles(r.label)):
 		failures.append({"lap_state": st})
 
 
@@ -364,7 +375,7 @@ func _fault(save: Dictionary, fault: String) -> Dictionary:
 		"deep":
 			ok = ok and _timed(mine, "바다 의뢰 · 찻짐", "다음 바퀴로 (3 남음)", row.call(19)[4]) and mine.any(func(e: Array) -> bool: return e[3] == "물건 건너뜀")
 		"wall0":
-			ok = ok and _timed(mine, "벼랑 오르기", "다른 벽으로", TourTable.timeout([], "벼랑 오르기")) and int(run.state.climbs) == 4
+			ok = ok and _timed(mine, "벼랑 오르기", "다른 벽으로", TourTable.timeout([], "벼랑 오르기")) and int(run.state.climbs) == 4 + _free_swims()
 		"ui":
 			ok = ok and mine.filter(func(e: Array) -> bool: return e[3] == "UI 안 뜸").size() >= 5
 		"stuck":
@@ -389,6 +400,11 @@ func _fault(save: Dictionary, fault: String) -> Dictionary:
 
 ## A skip with this reason when the errand's age (the original's clock: it
 ## stops during button waits and the walk back to the village) passes the table's time.
+## The free swims in one lap (each ends on a climb, so wall0 skips one 다른 벽으로 more).
+func _free_swims() -> int:
+	return _expected().count("바다 헤엄")
+
+
 func _timed(skips: Array, label: String, why: String, limit: float) -> bool:
 	for e: Array in skips:
 		if e[2] == label and e[3] == why:

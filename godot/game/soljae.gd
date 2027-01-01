@@ -42,6 +42,8 @@ var _line := 0
 var _reading: Dictionary = {}  # autoplay-story: the voiced talk line
 var _line_age := 0.0
 var _line_need := 0.0
+var _talk_at: Dictionary = {}  # the talk camera's speaker (main.js resident / guestSpot)
+var _witness := -1  # the island whose witness is talking (main.js resident.chapter)
 var _notice := 0.0  # main.js noticeUntil (#toast)
 var tour: Tour
 var lily := Lily.new()  # lily.js: the lotus dial, goal peek (ui/lily.gd)
@@ -448,17 +450,13 @@ func _press(id: String) -> void:
 				tea.pick(id)
 
 
-## main.js interact() for the tour's "use": gather at the spring, the fire, a sea talk.
-## ponytail: questTalk / witness memories / guest conversation are not ported (B7); those stops only pass.
+## main.js interact() for the tour's "use": the fire here, the rest through _interact (talks, gathering).
 func _use() -> void:
-	match Tour.near(player, journey):
-		"pick":
-			_gather()
-		"fire":
-			if tea:
-				tea.open_fire(player.ground, player.won)
-		_:
-			_interact(true)
+	if Tour.near(player, journey) == "fire":
+		if tea:
+			tea.open_fire(player.ground, player.won)
+	else:
+		_interact(true)
 
 
 ## journey.js gather() + main.js interact 'pick': announce, cue.
@@ -497,7 +495,7 @@ func _repair(style: String) -> void:
 func _interact(by_tour := false) -> void:
 	if not _talk.is_empty() or (tour.running and not by_tour):
 		return
-	var lines := sea.talk(sea.near(player), player)
+	var lines := _talk_lines()
 	if lines.is_empty():
 		return
 	_talk = lines
@@ -506,6 +504,59 @@ func _interact(by_tour := false) -> void:
 	Hud.put("talk", "hidden", false)
 	Hud.put("hud", "hidden", true)
 	_next_line()
+
+
+## main.js interact(): who is near decides the talk (questTalk, a witness's
+## memory, the guest's conversation); a sea errand's villager talks first.
+## E at the spring gathers (the fire opens from _process, as before).
+func _talk_lines() -> Array:
+	var g := player.ground
+	_witness = -1
+	_talk_at = _speaker_spot(Tour.near(player, journey), g)
+	match Tour.near(player, journey):
+		"pick":
+			_gather()
+			return []
+		"witness":
+			_witness = g
+			return QuestTalk.memory(g)
+		"villager":
+			var errand := sea.talk(sea.near(player), player)
+			return errand if not errand.is_empty() else QuestTalk.talk(g, journey, g)
+		"guest":
+			return QuestTalk.conversation(journey)
+	return sea.talk(sea.near(player), player)
+
+
+## villagers.js villagerSpot / witnesses.js witnessSpot / journey.js guestSpot:
+## where the talk camera looks ({x, z, face, angle}); {} = the follow camera.
+func _speaker_spot(kind: String, g: int) -> Dictionary:
+	if g < 0 or Tour.world.is_empty():
+		return {}
+	var home: Variant = (Tour.world.homes as Dictionary).get(g)
+	var spot: Variant = null
+	var eye := 0.0
+	match kind:
+		"villager":
+			spot = home.spot if home is Dictionary and home.role == "villager" else Tour.world.places[g].resident
+			eye = [1.59, 1.6, 1.64, 0.0, 1.15][g] if g < 5 else 1.6
+		"witness":
+			spot = home.spot if home is Dictionary and home.role == "witness" else Tour.world.places[g].witness
+			eye = {1: 1.73, 4: 1.57, 5: 1.58}.get(g, 1.6)
+		"guest":
+			var gs := Tour.guest_spot(journey)
+			return {"x": gs.x, "z": gs.z, "face": float(gs.y), "angle": 0.0}
+	if not spot is Dictionary:
+		return {}
+	return {"x": float(spot.x), "z": float(spot.z), "face": float(spot.y) + eye, "angle": float(spot.get("angle", PI))}
+
+
+## Screen text for a talk line: the story room's layer (lines.json "=화자　줄"),
+## and the owner's rule that the hero is 문길 on screen (2027-01-01).
+static func _shown(entry: Array) -> Array:
+	var full := StoryLive.swap(str(entry[0]) + "　" + str(entry[1])).replace("무차우", "문길")
+	var cut := full.find("　")
+	return [full.substr(0, cut), full.substr(cut + 1)] if cut >= 0 else [str(entry[0]), full]
 
 
 ## journey.js places[ground].fire (the camp fire when in the air).
@@ -520,24 +571,38 @@ func _fire() -> Vector3:
 func _next_line() -> void:
 	if _talk.is_empty():
 		return
+	if str(journey.get("truce", "")) == "drawn" and _line == 1:  # main.js: 칼 거두기
+		journey.truce = "waiting"
+		Audio.cue("ceramic")
+		journey.slash = 0
 	if _line >= _talk.size():
+		if _witness >= 0 and not Tour._flag(journey, "memories", _witness):
+			if not journey.get("memories") is Dictionary:
+				journey.memories = {}
+			journey.memories[str(_witness)] = true
+			_announce("B 기록 · " + QuestTalk.chapter(_witness))
 		return _bye()
-	var entry: Array = _talk[_line]
+	var entry := _shown(_talk[_line])
 	_line += 1
+	if Probe.value("tourlog") == "1":
+		print("TALK %.1f %s｜%s" % [elapsed, entry[0], entry[1]])
 	Hud.put("speaker", "text", str(entry[0]))
 	Hud.put("line", "text", str(entry[1]))
-	Hud.label("nextLine", "마치기" if _line == _talk.size() else "다음", " · E")
+	Hud.label("nextLine", "칼 거두기" if str(journey.get("truce", "")) == "drawn" else "마치기" if _line == _talk.size() else "다음", " · E")
 	Audio.cue("book")
 	# autoplay-story: every line is voiced (AI voice, live when no clip); a new line stops the old one.
 	Audio.pause(_reading)
 	_line_age = 0.0
-	_line_need = minf(7.0, maxf(2.4, 1.4 + str(entry[1]).length() * 0.085))  # reading time for the subtitle
+	_line_need = maxf(2.5, 1.0 + str(entry[1]).length() * 0.15)  # main.js readLeft
 	_reading = Sound.make_line(str(entry[0]), str(entry[1]), _line_need)
 	Audio.speak(_reading)
 
 
 ## main.js $('bye').onclick (the save itself is the lead's save path)
 func _bye() -> void:
+	if str(journey.get("truce", "")) == "waiting":
+		journey.harvest = 0.65
+		_announce("화로에서 차를 한 잔 더 내세요")
 	Audio.pause(_reading)
 	_reading = {}
 	_talk = []
@@ -552,6 +617,8 @@ func _clear_keys() -> void:  # main.js keys.clear()
 
 
 func _announce(text: String) -> void:  # main.js announce(): one noticeUntil, shared with combat's toasts
+	if Probe.value("tourlog") == "1":
+		print("NOTE %.1f %s" % [elapsed, text])
 	Hud.put("toast", "text", text)
 	if combat:
 		combat.notice_until = t + 2.0
@@ -685,8 +752,17 @@ func _process(dt: float) -> void:
 			var eye: Array[Vector3] = Tea.camera(_fire(), journey, aspect, tea.lesson)
 			cam.global_position = eye[0]
 			cam.look_at(eye[1], Vector3.UP)
+		elif not _talk.is_empty() and not _talk_at.is_empty():
+			# main.js mode 'talk': a portrait of the speaker's face from in front (phone r 1.83, wide 1.52)
+			var r := 1.83 if aspect < 0.8 else 1.52
+			var ang := float(_talk_at.angle)
+			var at := Vector3(float(_talk_at.x), float(_talk_at.face), float(_talk_at.z))
+			cam.global_position = Vector3(at.x + r * sin(ang), at.y + 0.09, at.z + r * cos(ang))
+			cam.look_at(Vector3(at.x, at.y - 0.24, at.z), Vector3.UP)
 		else:
 			player.place_camera(cam, aspect)
+		if hero:
+			hero.visible = _talk.is_empty() or _talk_at.is_empty()  # main.js: hero hidden while a portrait talks
 		if tea and ware_root >= 0:
 			Tea.Ware.pose(baked.rig_nodes, ware_root, ware.update(t, journey, brewing, tea.lesson))
 		if turn:
