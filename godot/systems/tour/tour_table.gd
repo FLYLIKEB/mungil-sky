@@ -53,7 +53,7 @@ const ROWS := [
 	[6, 0, 0, ["교감 · 늑대"], 20.0, "resident", ""],
 	[7, 0, 0, ["교감 · 물고기(개울)"], 15.0, "skip", ""],
 	[8, 0, 0, ["다원 · 가꾸기"], 20.0, "none", ""],
-	[9, 0, 0, ["다원 · 따기", "물 긷기 · 안개산", "찻자리 · 솔재 벼랑"], 20.0, "none", ""],  # 물 긷기: issue 2 (systems/water); 찻자리: issue 3 (systems/vista)
+	[9, 0, 0, ["다원 · 따기", "물 긷기 · 안개산", "찻자리 · 솔재 벼랑", "숯 · 나무", "숯 · 굽기"], 20.0, "none", ""],  # 물 긷기: issue 2 (systems/water); 찻자리: issue 3 (systems/vista); 숯: issue 4 (systems/charcoal)
 	[10, 0, 0, ["제다 · 이어 하기", "만남 · 안개산"], 20.0, "stage", ""],  # 만남: autoplay-story (2), up to four 안개산 talks (TourCast)
 	[11, 0, 0, [], 0.0, "", ""],
 	[12, 4, 1, [], 0.0, "", ""],
@@ -114,6 +114,8 @@ static func timeout(r: Array, label: String) -> float:
 		return 9.0
 	if label == "바다 헤엄":
 		return 20.0
+	if label.begins_with("숯"):
+		return 30.0  # issue 4: a pine on the way, the 15 s burn
 	if label.begins_with("찻자리"):
 		return 30.0  # issue 3: a walk to the rim and the 14 s scene
 	if label.begins_with("물 긷기"):

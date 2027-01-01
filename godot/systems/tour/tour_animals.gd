@@ -317,6 +317,10 @@ func meet_near(p: Object) -> String:
 func craft(j: Dictionary, home: int, label: String) -> Variant:
 	if label.begins_with("물 긷기"):
 		return WaterDraw.spot(j, home, label) if game != null else null  # issue 2: one press at the spout, the draw plays itself
+	if label == "숯 · 나무":
+		return CharcoalKiln.pine_spot(j, home, game.obstacles.pines) if game != null else null  # issue 4: one heavy stroke fells a pine for timber
+	if label == "숯 · 굽기":
+		return CharcoalKiln.spot(j, home) if game != null else null  # issue 4: one press at the kiln, the burn plays itself
 	if label.begins_with("찻자리"):
 		return VistaTea.spot(j, home, label) if game != null else null  # issue 3: one press on the rim, the cup plays itself
 	var kind := "clay" if label == "흙 · 흰 흙" else "tea" if label in ["다원 · 따기", "다원 · 따기 · 재래종", "제다 · 이어 하기", "제다 · 녹차"] \
