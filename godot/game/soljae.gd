@@ -940,6 +940,8 @@ func _process(dt: float) -> void:
 			hero.position = Vector3(player.x, player.y, player.z)
 			_clear_crowns()
 			hero.rotation.y = player.heading
+		if not brewing and not _tea_hidden.is_empty():
+			_clear_tea_view(Vector3.ZERO, Vector3.ZERO)
 		if garden:
 			garden.set("aspect", aspect)  # GardenMaking / GardenPottery move the camera between their stations
 		elif guests and guests.framing():
@@ -948,6 +950,7 @@ func _process(dt: float) -> void:
 			var eye: Array[Vector3] = Tea.camera(_fire(), journey, aspect, tea.lesson)
 			cam.global_position = eye[0]
 			cam.look_at(eye[1], Vector3.UP)
+			_clear_tea_view(eye[0], eye[1])
 		elif mode == "end" and player.ground == 3:  # main.js: the hall from outside while the ending shows
 			var a: Dictionary = Tour.world.places[3].fire
 			cam.global_position = Vector3(float(a.x) + 3.0, float(a.y) + 2.6, float(a.z) + (12.0 if aspect < 0.8 else 6.6))
@@ -1182,6 +1185,36 @@ var _pine_mesh := {}  # pine id -> baked mesh node (world.js trunks)
 var _hall := {}  # camp.js teaHouse stage role -> baked meshes named 'hall <role>' (tools/ref/bake.cjs)
 var _hall_key := ""
 var _elder: Node3D  # 센리큐 on the long bench (camp.js teaHouse guest)
+
+
+## autoplay-story: a small prop between the tea camera and the tea things hides while the tea is open
+## (camp.js hides the hall lamps with clearView the same way); eye == target puts them all back.
+var _tea_props: Array[GeometryInstance3D] = []
+var _tea_props_at := -2
+var _tea_hidden: Array[GeometryInstance3D] = []
+
+
+func _clear_tea_view(eye: Vector3, target: Vector3) -> void:
+	if eye == target:
+		for g in _tea_hidden:
+			g.visible = true
+		_tea_hidden.clear()
+		_hall_key = ""  # the hall's own stage roles decide again
+		return
+	if _tea_props_at != player.ground:
+		_tea_props_at = player.ground
+		_tea_props.clear()
+		for i: int in baked.mesh_nodes:
+			var g := baked.mesh_nodes[i] as GeometryInstance3D
+			if g:
+				var box := g.global_transform * g.get_aabb()
+				if box.size.length() < 1.5 and box.get_center().distance_to(target) < 5.0:
+					_tea_props.append(g)
+	var near := target.lerp(eye, 0.15)  # the kettle, bowl and brazier at the target stay
+	for g in _tea_props:
+		if g.visible and (g.global_transform * g.get_aabb()).grow(0.05).intersects_segment(eye, near) != null:
+			g.visible = false
+			_tea_hidden.append(g)
 
 
 ## camp.js teaHouse() update: the empty tearoom's stages by j.build / style / finished.

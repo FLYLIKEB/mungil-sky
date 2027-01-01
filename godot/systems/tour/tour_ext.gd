@@ -404,6 +404,12 @@ func water(tour: Tour, p: Object, j: Dictionary, dt: float) -> Variant:
 			_record(tour, l, "다른 벽으로")
 			tour.age = 0.0
 		var w: Variant = _ask("wall", [p, _wall]) if _wall > 0 else null
+		if w == null and int(Tour.water_target(p).index) != tour.home:
+			# autoplay-story: in a strait the nearest wall is the other island's; climb this row's island
+			# (the errand's giver waits there for 답례) instead of the original waterTarget's.
+			var a := Terrain.island(tour.home)
+			var d := Vector2(a.x - float(p.x), a.z - float(p.z)).normalized()
+			return {"x": d.x, "z": d.y}
 		return {"x": w.dx, "z": w.dz} if w != null else null
 	if tour.age > 9.0:  # 답례 in the water: nothing to do until the climb
 		_finish(tour, "물속")
