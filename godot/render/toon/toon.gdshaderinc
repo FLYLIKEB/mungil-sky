@@ -68,7 +68,7 @@ vec3 toon_rim_light(vec3 n_view, vec3 to_camera, mat3 view, float on) {
 	float sun_side = max(dot(n, sun_v), 0.0);
 	float sky_side = max(dot(n, up_v), 0.0);
 	float back = max(dot(-sun_v, v), 0.0);  // the sun behind what we look at
-	float side = 0.45 + 0.55 * sun_side + 0.35 * sky_side + 0.6 * back * back;
+	float side = 0.15 + 1.1 * sun_side + 0.25 * sky_side + 0.8 * back * back;  // mostly the edge facing the sun
 	float ls = dot(three_sun_color, vec3(0.2126, 0.7152, 0.0722));
 	float lk = dot(three_hemi_sky, vec3(0.2126, 0.7152, 0.0722));
 	vec3 sun_c = three_sun_color / max(ls, 1e-3);

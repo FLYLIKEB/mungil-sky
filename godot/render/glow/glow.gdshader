@@ -12,6 +12,8 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable
 global uniform vec4 glow;        // bleed strength, threshold (display brightness), size, gentle (soft contrast)
 global uniform vec4 glow_haze;   // rgb haze colour (display), haze strength
 global uniform vec2 glow_more;   // haze distance (m, half full), backlit edges
+global uniform vec4 glow_vignette;  // rgb dark colour (display), strength
+global uniform vec2 glow_vignette_shape;  // clear centre (0..1 of the way to a corner), edge softness
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 0.5, 1.0);
@@ -55,20 +57,20 @@ void fragment() {
 	if (glow.x > 0.0) {
 		vec3 sum = vec3(0.0);
 		float r = max(glow.z, 0.05) * 18.0 * scale;
-		for (int i = 0; i < 12; i++) {
+		for (int i = 0; i < 8; i++) {
 			float a = float(i) * 2.399963 + 0.7;
-			float k = sqrt((float(i) + 0.5) / 12.0);
+			float k = sqrt((float(i) + 0.5) / 8.0);
 			vec3 s = glow_display(texture(screen_tex, uv + vec2(cos(a), sin(a)) * r * k * px).rgb);
 			float y = dot(s, vec3(0.2126, 0.7152, 0.0722));
 			sum += s * smoothstep(glow.y, glow.y + 0.22, y) * (1.2 - 0.6 * k);
 		}
-		c += sum / 12.0 * glow.x;
+		c += sum / 8.0 * glow.x;
 	}
 
 	// 2. Warm air towards the sun: deeper with distance, strongest around the sun.
 	if (glow_haze.a > 0.0) {
 		float f = p.w > 0.5 ? 1.0 : 1.0 - exp(-0.693 * dist / max(glow_more.x, 1.0));
-		float side = 0.2 + 0.8 * pow(toward, 3.0);
+		float side = 0.06 + 0.94 * pow(toward, 2.0);  // light comes from the sun: the air glows on its side only
 		float amount = clamp(glow_haze.a * f * side * mix(1.0, 0.6, p.w), 0.0, 0.8) * (0.35 + 0.65 * day);
 		c = mix(c, haze_col * (0.85 + 0.3 * pow(toward, 8.0)), amount * 0.65);
 		c += haze_col * glow_haze.a * pow(toward, 20.0) * 0.45 * day * mix(0.4, 1.0, f);  // the sun's bloom in the air
@@ -93,7 +95,17 @@ void fragment() {
 	if (glow.w > 0.0) {
 		float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
 		c = vec3(0.5) + (c - vec3(0.5)) * (1.0 - 0.22 * glow.w);
-		c += glow.w * 0.05 * (1.0 - y) * mix(vec3(1.0), haze_col, 0.5);
+		float lit_side = smoothstep(-0.2, 0.9, dot(ray, sun)) * day;
+		c += glow.w * (1.0 - y) * mix(vec3(-0.015, -0.01, 0.0), haze_col * 0.09, lit_side);  // warm towards the sun, cooler away
+	}
+	// 5. Vignette: the 3D view darkens softly towards its edges (an ellipse of the screen's
+	// own shape, portrait or landscape), into a dim colour rather than black. The UI is drawn
+	// after the 3D view, so buttons and subtitles stay as they are.
+	if (glow_vignette.a > 0.0) {
+		float r = length((uv - 0.5) * 2.0) * 0.7071;  // 0 centre, 1 corner
+		float v = smoothstep(glow_vignette_shape.x, glow_vignette_shape.x + max(glow_vignette_shape.y, 0.02), r);
+		v *= mix(1.35, 0.35, smoothstep(-0.3, 0.8, dot(ray, sun)) * day);  // the light's side stays open
+		c = mix(c, glow_vignette.rgb * (0.6 + 0.4 * c), clamp(glow_vignette.a * v, 0.0, 1.0));
 	}
 	ALBEDO = three_output(c);
 }

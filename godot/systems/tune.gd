@@ -215,6 +215,8 @@ func apply(data: Dictionary) -> void:
 		Komorebi.set_values(_num("komorebi.strength"), _num("komorebi.size"), _num("komorebi.soft"), _num("komorebi.glow"))
 	if groups.has("glow") or groups.has("haze"):
 		Glow.set_values(_num("glow.strength"), _num("glow.threshold"), _num("glow.size"), _num("glow.soft"), _num("haze.strength"), _color("haze.color"), _num("haze.far"), _num("glow.back"))
+	if groups.has("vignette"):
+		Glow.set_vignette(_num("vignette.strength"), _num("vignette.size"), _num("vignette.soft"), _color("vignette.color"))
 	cam_distance = _num("camera.distance")
 	cam_height = _num("camera.height")
 	fov = _num("camera.fov")
