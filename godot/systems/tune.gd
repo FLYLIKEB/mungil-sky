@@ -82,7 +82,7 @@ func _init(g: Node) -> void:
 	_key("grass.height", "풀 키 (배수)", 0, 4, 1.0)
 	_key("grass.sway", "풀 흔들림 (배수)", 0, 5, 1.0)
 	_key("grass.color", "풀 색 곱하기", 0, 0, "ffffff")
-	_key("grass.density", "풀 빽빽함 (배수, 0 = 원래 풀)", 0, 2, 1.0)
+	_key("grass.density", "풀 빽빽함 (배수, 0 = 원래 풀)", 0, 2, 0.0)
 	_key("grass.distance", "풀 보이는 거리 (m)", 10, 120, 40.0)
 	_key("grass.match", "풀 색이 땅색 따라가기 (0 = 원래 색, 1 = 땅색)", 0, 1, 0.85)
 	_key("camera.distance", "카메라 거리 (배수)", 0.2, 4, 1.0)

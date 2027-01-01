@@ -13,7 +13,6 @@ const CAST: Dictionary = {
 	"문길": {"pitch": 0.85, "rate": 0.95, "voice": ["Reed", "Eddy", "Grandpa", "Reed", "Eddy", "Rocko"]},
 	"연이": {"pitch": 1.05, "rate": 1.0, "voice": FEMALE},
 	"센리큐": {"pitch": 0.7, "rate": 0.82, "voice": MALE},
-	"무차우": {"pitch": 0.9, "rate": 0.88, "voice": ["Grandma", "Yuna", "Sandy", "Shelley", "Flo"]},
 	"평상의 노인": {"pitch": 0.75, "rate": 0.85, "voice": MALE},
 	"요괴 다인": {"pitch": 0.6, "rate": 0.9, "voice": ["Rocko", "Grandpa", "Reed", "Eddy", "Rocko"]},
 	"다이묘": {"pitch": 0.7, "rate": 0.92, "voice": ["Eddy", "Grandpa", "Reed", "Eddy", "Rocko"]},
@@ -23,7 +22,7 @@ const CAST: Dictionary = {
 # JS \s (spaces incl. U+3000 used between sentences), written out: PCRE \s is ASCII only.
 const WS := "[\\t\\n\\x{0B}\\f\\r \\x{A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]+"
 
-static var _female := RegEx.create_from_string("^(연이|사발의 굽|무차우|설원 다실|찻길 수첩)")
+static var _female := RegEx.create_from_string("^(연이|사발의 굽|설원 다실|찻길 수첩)")
 static var _dots := RegEx.create_from_string("[…]+|\\.{2,}")
 static var _symbols := RegEx.create_from_string("[·・「」『』“”\"'()\\[\\]{}<>~*_#]")
 static var _han := RegEx.create_from_string("[\\x{3400}-\\x{9FFF}]")
@@ -33,6 +32,8 @@ static var _spaces := RegEx.create_from_string(WS)
 static func settings(speaker: String = "") -> Dictionary:
 	if CAST.has(speaker):
 		return CAST[speaker]
+	if speaker.begins_with("문길"):  # "문길 · 백국의 빈집", "문길의 찻길 수첩": 문길's own voice
+		return CAST["문길"]
 	if _female.search(speaker):
 		return {"pitch": 1.0, "rate": 1.0, "voice": FEMALE}
 	return {"pitch": 0.85, "rate": 0.95, "voice": MALE}

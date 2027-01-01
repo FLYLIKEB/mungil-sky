@@ -51,7 +51,7 @@ static func objective(p: Player, j: Dictionary) -> String:
 		for i: int in [0, 1, 2, 4]:
 			if not done.get(str(i), false):
 				return ["솔재 · 차 상인의 장부 살피기", "이슬터 · 오리베의 잔 찾기", "솔바람뜰 · 도공의 사연 듣기", "", "약초섬 · 찻물에 비친 잔영 찾기"][i]
-		return "기록에서 무차우의 마지막 한 잔 읽기"
+		return "기록에서 문길의 마지막 한 잔 읽기"
 	if p.stage >= 3:
 		return "다실 화로에서 첫 손님에게 차 내기" if int(j.get("build", 0)) == 3 else ["빈 다실 화로에서 마루 잇기", "빈 다실 화로에서 지붕 올리기", "화로에서 손님을 맞을 자리 고르기"][int(j.get("build", 0))]
 	if p.ground == 4 or p.ground == 5:

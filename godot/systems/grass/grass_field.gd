@@ -83,7 +83,7 @@ static func attach(b: BakedScene) -> GrassField:
 	mats[1].set_shader_parameter(&"grass_width", MID_WIDTH)
 	f.near = f._grid(tuft.multimesh.mesh, mats[0])
 	f.mid = f._grid(tuft.multimesh.mesh, mats[1])
-	f.configure(1.0, 40.0)
+	f.configure(0.0, 40.0)
 	b.add_child(f)
 	return f
 

@@ -16,6 +16,7 @@ const RATE := 22050
 const QUIET := 0.00001
 const VARIANTS := 3  # ponytail: up to 3 rendered takes per cue instead of a fresh render per play
 const VOICES := "res://assets/voices/"
+var _live_only := {}  # texts whose recording has another speaker's voice
 const MUSIC := "res://assets/audio/morning_tea_and_iron.wav"
 const MIX_BUS := "MgMix"
 const VOLUME_BUS := "MgVolume"
@@ -103,6 +104,13 @@ func _ready() -> void:
 	var f := FileAccess.open(VOICES + "index.json", FileAccess.READ)
 	if f:
 		_clips = JSON.parse_string(f.get_as_text())
+	# The scenes' 문길 lines were recorded when the speaker was 무차우 (a grandmother's voice):
+	# read them live in 문길's voice instead (owner: 주인공 이름은 문길, 목소리는 문길).
+	var scenes: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/scenes.json"))
+	if scenes is Dictionary:
+		for v: Variant in (scenes as Dictionary).values():
+			if v is Array and (v as Array).size() > 2 and str(v[1]).begins_with("문길"):
+				_live_only[str(v[2])] = true
 
 
 func _bus(bus_name: String, send: String) -> void:
@@ -260,7 +268,7 @@ func speak(line: Dictionary) -> void:
 	silence()
 	if not enabled or _hidden:
 		return
-	if not _ctx or not _clips.has(text):
+	if not _ctx or not _clips.has(text) or (_live_only.has(text) and String(line.get("speaker", "")).begins_with("문길")):
 		# No recording, or the text changed since it was recorded: read it live.
 		var finish := func() -> void:
 			if not is_same(_reading, line):
