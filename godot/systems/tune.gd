@@ -15,7 +15,7 @@ static var jump := 1.0
 
 const POLL := """
 window.mgTune = window.mgTune || (() => {
-  const s = { text: '', style: document.createElement('style') }
+  const s = { text: '', style: document.createElement('style'), framed: window.top !== window, spot: localStorage.getItem('mgDevSpot') || '' }
   document.head.append(s.style)
   setInterval(() => fetch('tune.json?' + Date.now(), { cache: 'no-store' })
     .then((r) => (r.ok ? r.text() : null)).then((t) => { if (t != null) s.text = t }).catch(() => {}), 500)
@@ -29,8 +29,10 @@ var _age := 0.0
 var _text := ""
 var _applied := {}
 var _keys := {}  # key -> [desc, min, max, default]
-var _grass: Array[ShaderMaterial] = []
+var _sky_sun: Variant  # the sky's own sunDir at bake time
 var _tail: Node3D
+var _restored := false
+var _ground := -1
 
 
 func _init(g: Node) -> void:
@@ -60,6 +62,11 @@ func _init(g: Node) -> void:
 		var v: Variant = _uniform(u)
 		if v is Vector3:
 			_key("sky." + u, "하늘 색 (%s)" % u, 0, 0, Color(v.x, v.y, v.z).to_html(false))
+	_key("sun.shafts", "햇살 줄기 세기 (배수)", 0, 5, 1.0)
+	_key("wind.angle", "바람 방향 회전 (도)", -180, 180, 0.0)
+	_key("wind.gust", "돌풍 세기 (배수)", 0, 5, 1.0)
+	_key("leaf.sway", "나뭇잎 빛 흔들림 (배수)", 0, 5, 1.0)
+	_key("water.waves", "물결 세기 (배수)", 0, 5, 1.0)
 	_key("grade.saturation", "채도 (배수)", 0, 3, 1.0)
 	_key("grade.contrast", "대비 (배수)", 0, 3, 1.0)
 	_key("grade.brightness", "밝기 (배수)", 0, 3, 1.0)
@@ -84,7 +91,8 @@ func _init(g: Node) -> void:
 	for n in baked.rig_nodes:
 		if n.name == "문길 꼬리":
 			_tail = n
-	_patch_grass()  # before the first frame: a later patch recompiles the meadow (~14 s hitch in WebKit)
+	_sky_sun = _uniform("sunDir")
+	_patch_shaders()
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval(POLL, true)
 	else:
@@ -112,6 +120,7 @@ func _process(dt: float) -> void:
 		text = str(JavaScriptBridge.eval("mgTune.text", true))
 	elif _path != "" and FileAccess.file_exists(_path):
 		text = FileAccess.get_file_as_string(_path)
+	_spot()
 	if text == _text or text.strip_edges() == "":
 		return
 	_text = text
@@ -143,12 +152,17 @@ func apply(data: Dictionary) -> void:
 				game.baked.set_uniform(StringName(u), Vector3(c.r, c.g, c.b))
 	if groups.has("grade"):
 		(game.view as ThreeView).set_finish(&"grade", Vector3(_num("grade.saturation"), _num("grade.contrast"), _num("grade.brightness")))
-	if groups.has("grass"):
-		_patch_grass()
+	if groups.has("grass") or groups.has("wind"):
 		var gc := _color("grass.color")
-		for m in _grass:
-			m.set_shader_parameter(&"tune_grass", Vector3(_num("grass.height"), _num("grass.sway"), 1.0))
-			m.set_shader_parameter(&"tune_grass_tint", Vector3(gc.r, gc.g, gc.b))
+		game.baked.set_uniform(&"tune_grass", Vector3(_num("grass.height"), _num("grass.sway"), 1.0))
+		game.baked.set_uniform(&"tune_grass_tint", Vector3(gc.r, gc.g, gc.b))
+		game.baked.set_uniform(&"tune_wind", Vector2(deg_to_rad(_num("wind.angle")), _num("wind.gust")))
+	if groups.has("leaf"):
+		game.baked.set_uniform(&"tune_leaf", _num("leaf.sway"))
+	if groups.has("sun"):
+		game.baked.set_uniform(&"tune_shaft", _num("sun.shafts"))
+	if groups.has("water"):
+		game.baked.set_uniform(&"tune_water", _num("water.waves"))
 	cam_distance = _num("camera.distance")
 	cam_height = _num("camera.height")
 	fov = _num("camera.fov")
@@ -196,6 +210,14 @@ func _lights() -> void:
 			var elev := clampf(atan2(dir.y, flat) + deg_to_rad(_num("sun.height")), -1.5, 1.5)
 			var az := atan2(dir.x, dir.z) + deg_to_rad(_num("sun.angle"))
 			dir = Vector3(sin(az) * cos(elev), sin(elev), cos(az) * cos(elev))
+			var sh: ShadowPass = game.baked.shadow
+			if sh:
+				sh.place(sh.light_target + dir * (Vector3(float(p[0]), float(p[1]), float(p[2])) - sh.light_target).length(), sh.light_target)
+			if _sky_sun is Vector3:
+				var sv: Vector3 = _sky_sun
+				var se := clampf(atan2(sv.y, Vector2(sv.x, sv.z).length()) + deg_to_rad(_num("sun.height")), -1.5, 1.5)
+				var sa := atan2(sv.x, sv.z) + deg_to_rad(_num("sun.angle"))
+				game.baked.set_uniform(&"sunDir", Vector3(sin(sa) * cos(se), sin(se), cos(sa) * cos(se)))
 			var c := _color("sun.color")
 			RenderingServer.global_shader_parameter_set(&"three_sun_color", Vector3(c.r, c.g, c.b) * float(l.intensity) * _num("sun.energy"))
 			RenderingServer.global_shader_parameter_set(&"three_sun_dir", dir)
@@ -207,25 +229,65 @@ func _lights() -> void:
 			RenderingServer.global_shader_parameter_set(&"three_hemi_ground", Vector3(g.r, g.g, g.b) * e)
 
 
-## The meadow program has no height/sway/tint inputs: add them the first time
-## a grass key is set (defaults 1 = the original blade).
-func _patch_grass() -> void:
-	if not _grass.is_empty():
-		return
+## Inputs the baked programs lack, added before the first frame (a later edit
+## recompiles: ~14 s hitch in WebKit). Defaults leave every picture as it was.
+## [marker, uniforms, [[find, replace], ...]]; "find" ending in "…;" keeps the statement.
+const PATCHES := [
+	["float tall=abs(root.w)*farFade", "uniform vec3 tune_grass = vec3(1.0);\nuniform vec3 tune_grass_tint = vec3(1.0);\nuniform vec2 tune_wind = vec2(0.0, 1.0);\n", [
+		["float tall=abs(root.w)*farFade;", "float tall=abs(root.w)*farFade*tune_grass.x;"],
+		["-meadowTime*1.6);", "-meadowTime*1.6); gust*=tune_wind.y;"],
+		["offset+=wind*h*h*", "wind=mat2(vec2(cos(tune_wind.x),sin(tune_wind.x)),vec2(-sin(tune_wind.x),cos(tune_wind.x)))*wind; offset+=wind*tune_grass.y*h*h*"],
+		["bladeTone=mix(pigment*", "bladeTone=tune_grass_tint*mix(pigment*"]]],
+	["float gustLeaf=", "uniform float tune_leaf = 1.0;\n", [
+		["-leafTime*1.6);", "-leafTime*1.6); gustLeaf*=tune_leaf; sway*=tune_leaf;"]]],
+	["float shaft=", "uniform float tune_shaft = 1.0;\n", [
+		["c+=glow*shaft*", "c+=tune_shaft*glow*shaft*"]]],
+	["float wave=sin(q.y*3.4", "uniform float tune_water = 1.0;\n", [
+		["float wave=sin(q.y*3.4", "float wave=tune_water*sin(q.y*3.4"]]],
+]
+
+
+func _patch_shaders() -> void:
 	var done := {}
 	for m in (game.baked as BakedScene)._all:
 		var sh := m.shader
-		if not sh.code.contains("float tall=abs(root.w)*farFade"):  # also matches once patched (shared shaders)
-			continue
-		_grass.append(m)
 		if done.has(sh):
 			continue
 		done[sh] = true
-		sh.code = sh.code.replace("uniform float meadowTime;", "uniform float meadowTime;\nuniform vec3 tune_grass = vec3(1.0);\nuniform vec3 tune_grass_tint = vec3(1.0);") \
-			.replace("float tall=abs(root.w)*farFade;", "float tall=abs(root.w)*farFade*tune_grass.x;") \
-			.replace("offset+=wind*h*h*", "offset+=wind*tune_grass.y*h*h*") \
-			.replace("bladeTone=mix(pigment*", "bladeTone=tune_grass_tint*mix(pigment*")
-	print("tune: grass materials %d, programs %d" % [_grass.size(), done.size()])
+		var code := sh.code
+		for pt: Array in PATCHES:
+			if not code.contains(pt[0]) or code.contains(str(pt[1]).get_slice(" =", 0)):
+				continue
+			var at := code.find("\nuniform ") + 1
+			if at <= 0:
+				continue
+			code = code.insert(at, pt[1])
+			for r: Array in pt[2]:
+				code = code.replace(r[0], r[1])
+		if code != sh.code:
+			sh.code = code
+
+
+## Studio only (the game inside studio.html's frame): a reload returns to the
+## spot and camera being watched, not the save's. localStorage mgDevSpot, never the save.
+func _spot() -> void:
+	if not OS.has_feature("web") or game.mode != "play" or not bool(JavaScriptBridge.eval("mgTune.framed", true)):
+		return
+	var p: Player = game.player
+	if not _restored:
+		_restored = true
+		var d: Variant = JSON.parse_string(str(JavaScriptBridge.eval("mgTune.spot", true)))
+		if d is Dictionary and Time.get_unix_time_from_system() - float(d.get("at", 0)) < 900.0:
+			if int(d.ground) >= 0:
+				Flight.reset(p, p.stage, int(d.ground))
+			for k: String in ["x", "y", "z", "yaw", "pitch", "zoom", "heading"]:
+				p.set(k, float(d[k]))
+			print("tune: back to the watched spot")
+		return
+	if p.ground >= 0:
+		_ground = p.ground
+	var spot := {"at": Time.get_unix_time_from_system(), "ground": _ground, "x": p.x, "y": p.y, "z": p.z, "yaw": p.yaw, "pitch": p.pitch, "zoom": p.zoom, "heading": p.heading}
+	JavaScriptBridge.eval("localStorage.setItem('mgDevSpot', %s)" % JSON.stringify(JSON.stringify(spot)), true)
 
 
 func _goto(place: String) -> void:
