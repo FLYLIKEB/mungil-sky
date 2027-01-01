@@ -22,7 +22,7 @@ const MOON_BACK := 4.0  # m behind him, straight away from the moon (the portrai
 const MOON_UP := 0.6
 const MOON_SIDE := 1.2  # m to his right: past the 솔재 pine's crown (three rims seen clear at night, 390x844)
 const MOON_SIDES := {"stone": -0.95}  # 돌샘: a crown stands at his left, the lens goes over his left shoulder
-const MOON_LIFT := {"herb": 1.0}  # m up: 약초섬 끝 has a rock right behind him, the lens looks over it
+const MOON_LIFT := {"herb": 0.7}  # m up: 약초섬 끝 has a rock right behind him, the lens looks over it
 const REACH := 1.6  # m from the mat's centre
 const SIT := Vector3(0, 0, -0.15)  # where he kneels, in the spot's frame (+Z looks out)
 const FOX := Vector3(-0.85, 0, -0.05)  # the fox's place, at his left
@@ -441,7 +441,7 @@ func camera(cam: Camera3D, aspect: float) -> void:
 			var away := Vector3(sky.x, 0.0, sky.z).normalized()
 			var e := him - away * MOON_BACK - away.cross(Vector3.UP) * float(MOON_SIDES.get(id, MOON_SIDE)) + Vector3.UP * float(MOON_LIFT.get(id, 0.0))
 			eye = eye.lerp(e, k)
-			look = look.lerp(e + ((him - e).normalized() + sky).normalized() * 4.0, k)
+			look = look.lerp(e + ((him - e).normalized() * (1.0 + 0.6 * float(MOON_LIFT.get(id, 0.0))) + sky).normalized() * 4.0, k)  # lifted: aim a little more at him, so he stays above the frame's foot
 		else:
 			eye = eye.lerp(_at * (VIEW_EYE if portrait else VIEW_EYE * Vector3(1, 0.8, 0.8)), k)  # far behind and to his right: the two of them small at the foot of the frame
 			look = look.lerp(_at * VIEW_LOOK, k)  # out over the rim: the view fills the frame
