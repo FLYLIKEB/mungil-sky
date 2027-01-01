@@ -28,7 +28,6 @@ var lid := MeshInstance3D.new()
 var saucer := MeshInstance3D.new()
 var lump := MeshInstance3D.new()
 var smoke := CPUParticles3D.new()
-var _coal: Node3D  # issue 4: charcoal in the fire mouth
 var hand_r: Node3D
 var hand_l: Node3D
 var tubs: Array[Node3D] = []  # one per glaze (not 'none'), in j.ware.glazes order
@@ -358,49 +357,12 @@ func place(step: String, progress: float, pressing: bool, dt: float) -> void:
 
 
 ## The kiln fire: glow 0..1 lights the mouth, smoke from the chimney while firing.
-## `coal` (issue 4): glowing charcoal in the fire mouth.
-func fire(glow: float, firing: bool, coal := false) -> void:
-	if coal and _coal == null:
-		_coal = Node3D.new()
-		add_child(_coal)
-		var m := ShaderMaterial.new()
-		m.shader = MakingStage.PROP_SHADER
-		m.set_shader_parameter("albedo", Color(0.1, 0.04, 0.03))
-		m.set_shader_parameter("emissive", Color(1.0, 0.42, 0.12) * 1.8)
-		for i in 7:
-			var b := BoxMesh.new()
-			b.size = Vector3(0.11, 0.06, 0.08)
-			var mi := MeshInstance3D.new()
-			mi.mesh = b
-			mi.material_override = m
-			mi.position = Vector3(cos(i * 0.9) * 0.12, 0.03 + (i % 2) * 0.03, sin(i * 0.9) * 0.08)
-			mi.rotation = Vector3(0, i, 0.3)
-			_coal.add_child(mi)
-	if _coal:
-		_coal.visible = coal and firing
-		var at := _soot_center()
-		var cam := get_viewport().get_camera_3d()
-		var out := (cam.global_position - at) * Vector3(1, 0, 1) if cam else Vector3.ZERO
-		_coal.global_position = at + out.normalized() * 0.12 + Vector3(0, -0.1, 0)  # at the glowing mouth's foot, toward the eye
+func fire(glow: float, firing: bool) -> void:
 	var flicker := 0.85 + 0.1 * sin(_t * 8.0) + 0.05 * sin(_t * 21.0)
 	for m: ShaderMaterial in _mouth:
 		m.set_shader_parameter("emissive", Look.TEA_PAN_FIRE * (glow * 1.6 * flicker if firing else 0.0))
 	smoke.emitting = firing
 	smoke.position = (props.kiln as Node3D).global_transform * Vector3(0, 1.5, 2.0)
-
-
-## The glowing fire mouth's centre (world): the centre of the kiln surface that is one of `_mouth` (material "soot").
-func _soot_center() -> Vector3:
-	for n: Node in (props.kiln as Node3D).find_children("*", "MeshInstance3D", true, false):
-		var mi := n as MeshInstance3D
-		for i: int in mi.mesh.get_surface_count():
-			if mi.get_surface_override_material(i) in _mouth:
-				var box := AABB()
-				var vs: PackedVector3Array = mi.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
-				for k: int in vs.size():
-					box = AABB(vs[k], Vector3.ZERO) if k == 0 else box.expand(vs[k])
-				return mi.global_transform * box.get_center()
-	return mouth_point()
 
 
 func flash() -> void:

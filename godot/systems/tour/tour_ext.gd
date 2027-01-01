@@ -23,7 +23,7 @@ extends RefCounted
 ##   caddy(j, tea) -> bool              that tea is in the caddy (§1 #9)
 
 const RESIDENT_WAIT := 10.0  # coordinator: at most 10 s at an empty den (the table's 20-90 s was idle time)
-const PREFIXES := ["교감", "바다로", "바다 헤엄", "바다 의뢰", "물고기 떼", "벼랑 오르기", "다원", "제다", "흙", "물레", "가마", "물 긷기", "찻자리", "숯"]  # 물 긷기: issue 2; 찻자리: issue 3; 숯: issue 4
+const PREFIXES := ["교감", "바다로", "바다 헤엄", "바다 의뢰", "물고기 떼", "벼랑 오르기", "다원", "제다", "흙", "물레", "가마", "물 긷기", "찻자리"]  # 물 긷기: issue 2; 찻자리: issue 3
 
 var systems: Object
 var coop := false  # main.js coop.enabled: sea and cliff rows are left out

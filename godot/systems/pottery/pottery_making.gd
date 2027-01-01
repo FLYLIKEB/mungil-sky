@@ -50,7 +50,6 @@ var shape := {"height": 0.0, "wall": 1.0, "flare": 0.0, "warp": 0.0}
 var pressing := false  # thumb on the clay / on the trim tool / bowl in the glaze
 var held := 0.0
 var glow := 0.6  # kiln: fire mouth brightness 0..1
-var coal := false  # issue 4: this firing burns a piece of charcoal: the glow fades half as fast
 var in_band := 0.0
 var choice := ""  # dry: shade|sun, glaze: glaze id, kiln: chamber id (the last thing tapped)
 var _pushes := 0
@@ -262,7 +261,7 @@ func step(dt: float) -> void:
 					choice = "middle"
 				return
 			var st: Dictionary = data().kiln.stoke.minigame
-			glow = maxf(0.0, glow - float(st.decay_per_second) * (0.5 if coal else 1.0) * dt)
+			glow = maxf(0.0, glow - float(st.decay_per_second) * dt)
 			if glow >= float(st.band[0]) and glow <= float(st.band[1]):
 				in_band += dt
 			if auto and glow < 0.6:
@@ -385,7 +384,6 @@ func _begin() -> void:
 	in_band = 0.0
 	glow = 0.6
 	choice = ""
-	coal = kind() == "kiln" and CharcoalKiln.spend(j)  # issue 4
 	if kind() == "throw":
 		shape = {"height": 0.0, "wall": 1.0, "flare": 0.0, "warp": 0.0}
 	if kind() == "glaze" and (j.ware.glazes as Array).size() <= 1:
