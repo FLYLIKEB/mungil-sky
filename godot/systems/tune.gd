@@ -499,6 +499,12 @@ func _goto(place: String) -> void:
 		var at := t * Vector3(0, 0, 0.75)
 		_goto("@%f,%f,%f,%f,5" % [at.x, at.y + 0.6, at.z, t.basis.get_euler().y + PI])
 		return
+	if place == "vista":  # issue 3 captures: 문길 on 솔재's 찻자리, a leaf and water in hand (the use button shows)
+		game.journey.merge({"leaves": 6, "water": 6, "phase": ""}, true)
+		var f := VistaTea.frame("soljae")
+		var at := f * Vector3(0, 0, -0.9)
+		_goto("@%f,%f,%f,%f,0" % [at.x, at.y + 0.6, at.z, f.basis.get_euler().y])
+		return
 	if place == "duel" and game.get("turn"):  # 대결 바로 보기: 이슬터's errand done, 문길 before 오리베, the duel opens
 		CombatTurn.on = true
 		var dt: CombatTurn = game.turn
