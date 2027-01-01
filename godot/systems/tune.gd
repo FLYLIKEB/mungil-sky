@@ -307,6 +307,7 @@ func apply(data: Dictionary) -> void:
 	if groups.has("toon") or groups.has("outline"):
 		Toon.set_values(_num("toon.strength"), _num("toon.steps"), _num("toon.soft"), _num("toon.world"), _color("toon.shadow"), 0.0, _num("outline.width"), _num("outline.far"), _color("outline.color"))
 		Toon.set_face(_num("toon.face"), _color("toon.skin"))
+		Toon.set_people(_num("toon.people"))
 	if groups.has("rim"):
 		Toon.set_rim(_num("rim.strength"), _num("rim.width"), _num("rim.sharp"), _color("rim.color"), _num("rim.glow"), _num("rim.world"))
 	if groups.has("building"):

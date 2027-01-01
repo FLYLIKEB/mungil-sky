@@ -4,7 +4,7 @@
 // give back exactly the current picture.
 global uniform vec4 toon;         // strength (0 = now, 1 = full toon), steps, edge softness 0..1, share on the world (scenery)
 global uniform vec4 toon_shade;   // rgb: shade colour (linear multiplier of the unlit side), a: rim light
-global uniform vec4 toon_line;    // width (0 = off), far (m: thins out and fades by here), unused, unused
+global uniform vec4 toon_line;    // width (0 = off), far (m: thins out and fades by here), z: people drop the ambient hue (toon.people), unused
 global uniform vec3 toon_ink;     // line colour (linear)
 global uniform vec4 toon_face;    // x: how much toon shade a face keeps (0 = flat bright), yzw: warm shade on skin (multiplier)
 global uniform vec4 toon_rim;     // rim light: strength, width (share of the grazing range), sharpness 0..1, glow (soft halo)
@@ -81,6 +81,9 @@ vec3 toon_rim_light(vec3 n_view, vec3 to_camera, mat3 view, float on) {
 // Shade colour on the unlit side, and the rim light.
 vec3 toon_light(vec3 direct, vec3 indirect, vec3 emissive, vec3 albedo, vec3 n_view, vec3 to_camera, float k, mat3 view) {
 	vec3 rim = toon_rim_light(n_view, to_camera, view, TOON_RIM_K);
+	// People and animals keep the ambient's brightness but drop most of its hue (toon_line.z, tune toon.people): a green sky light does not turn a face green.
+	float pk = clamp(TOON_RIM_K, 0.0, 1.0) * toon_line.z;
+	indirect = mix(indirect, vec3(dot(indirect, vec3(0.2126, 0.7152, 0.0722))), pk);
 	if (k <= 0.0)
 		return direct + indirect + emissive + rim;
 	float kk = clamp(k, 0.0, 1.0);
@@ -89,6 +92,7 @@ vec3 toon_light(vec3 direct, vec3 indirect, vec3 emissive, vec3 albedo, vec3 n_v
 	float skin = toon_skin(albedo);
 	// On skin the shade is warm and only where the light really does not reach (under the chin, the hair).
 	vec3 tint = mix(toon_shade.rgb, toon_face.yzw, skin);
+	tint = mix(tint, vec3(dot(tint, vec3(0.2126, 0.7152, 0.0722))), pk);
 	float dark = 1.0 - smoothstep(mix(0.15, 0.02, skin), mix(0.65, 0.2, skin), lit);
 	vec3 shade = mix(vec3(1.0), tint, kk * dark);
 	return direct + indirect * shade + emissive + rim;

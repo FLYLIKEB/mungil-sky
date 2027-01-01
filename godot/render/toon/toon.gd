@@ -23,6 +23,7 @@ const KEYS := {
 	"toon.world": ["풍경에 툰을 적용하는 정도 (0 = 인물·동물만, 1 = 풍경도 똑같이)", 0.0, 1.0, 0.0],
 	"toon.face": ["얼굴(피부)에 남기는 툰 그늘 (0 = 평평하게 밝게, 1 = 몸과 같이)", 0.0, 1.0, 0.15],
 	"toon.skin": ["피부 그늘 색 (곱하기)", 0, 0, "f6d0c4"],
+	"toon.people": ["인물 빛 색 덜 받기 (인물·동물의 피부와 옷이 주변광·그늘 색의 색조는 덜, 밝기만 받음, 0 = 그대로, 1 = 밝기만)", 0.0, 1.0, 0.7],
 	"rim.strength": ["가장자리 빛 선 세기 (인물·동물 실루엣 안쪽의 밝은 선, 0 = 없음)", 0.0, 3.0, 1.3],
 	"rim.width": ["빛 선 굵기 (0.02 = 아주 가늘게, 0.6 = 넓게)", 0.02, 0.6, 0.2],
 	"rim.sharp": ["빛 선 또렷함 (0 = 부드럽게 퍼짐, 1 = 칼같이)", 0.0, 1.0, 0.8],
@@ -45,7 +46,7 @@ static func install(baked: BakedScene) -> void:
 	var values := {
 		&"toon": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(0.0, 2.0, 0.35, 0.0)],
 		&"toon_shade": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(1.0, 1.0, 1.0, 0.0)],
-		&"toon_line": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(0.0, 24.0, 0.0, 0.0)],
+		&"toon_line": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(0.0, 24.0, _people, 0.0)],
 		&"toon_ink": [RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3(0.042, 0.018, 0.010)],
 		&"toon_face": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(0.15, 0.92, 0.63, 0.55)],
 		&"toon_rim": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(KEYS["rim.strength"][3], KEYS["rim.width"][3], KEYS["rim.sharp"][3], KEYS["rim.glow"][3])],
@@ -215,6 +216,15 @@ static func set_rim(strength: float, width: float, sharp: float, tint: Color, gl
 	RenderingServer.global_shader_parameter_set(&"toon_rim_tint", Vector4(c.r, c.g, c.b, world))
 
 
+static var _people := 0.7  # toon_line.z: how much of the ambient and shade hue people and animals drop (tune toon.people)
+
+
+static func set_people(k: float) -> void:
+	_people = k
+	var l: Vector4 = RenderingServer.global_shader_parameter_get(&"toon_line")
+	RenderingServer.global_shader_parameter_set(&"toon_line", Vector4(l.x, l.y, k, 0.0))
+
+
 static func set_face(keep: float, skin: Color) -> void:
 	var c := skin.srgb_to_linear()
 	RenderingServer.global_shader_parameter_set(&"toon_face", Vector4(keep, c.r, c.g, c.b))
@@ -224,7 +234,7 @@ static func set_values(strength: float, steps: float, soft: float, world: float,
 	RenderingServer.global_shader_parameter_set(&"toon", Vector4(strength, steps, soft, world))
 	var s := shade.srgb_to_linear()
 	RenderingServer.global_shader_parameter_set(&"toon_shade", Vector4(s.r, s.g, s.b, rim))
-	RenderingServer.global_shader_parameter_set(&"toon_line", Vector4(width, far, 0.0, 0.0))
+	RenderingServer.global_shader_parameter_set(&"toon_line", Vector4(width, far, _people, 0.0))
 	if _hull_mat:  # no line, no extra draws
 		for h: MeshInstance3D in _hulls:
 			if is_instance_valid(h):
