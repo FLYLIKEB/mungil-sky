@@ -26,6 +26,21 @@ const SHADOW_NORMAL_BIAS := 0.018
 const HOURS: Array[float] = [6.7, 12.0, 18.28, 20.1]
 # ponytail: per-hour sky/fog/light tables live in world.js and sky-light.js; B1 moves them here.
 
+# G2 tea making (tea-garden.md §5): the leaf colour through the steps, steam and the pan fire.
+# Order = TeaMaking.look().tone 0..4: fresh → wilted → pan-fixed → rolled → dry.
+const TEA_LEAF_TONES: Array[Color] = [Color("86b53f"), Color("8f9f4a"), Color("5b8a38"), Color("3f6630"), Color("48532e")]
+const TEA_STEAM := Color(0.97, 0.98, 0.95, 0.5)      # grassy white steam
+const TEA_STEAM_SWEET := Color(0.98, 0.86, 0.55, 0.6)  # sweet-scent steam turns faint gold
+const TEA_PAN_FIRE := Color("ff8c3a")
+const TEA_FLUSH_GLOW := Color("d9ef8a")               # the bush's new shoots shimmer while pickable
+# G2 pottery (tea_data.json glazes[].look): fired glaze colours over the clay, smoke, the kiln-opening glint.
+const POT_GLAZE := {"ash": Color("9c9a6a"), "green": Color("2f6b3f"), "iron": Color("3b2a22"), "clear": Color("eeeadf")}
+const POT_GLAZE_RAW := Color("d8d2c4")      # raw glaze slip before firing: chalky
+const POT_KILN_CHANGE := Color("6f7f8e")    # 요변: an unexpected blue-grey flush
+const POT_SMOKE := Color(0.62, 0.6, 0.58, 0.42)
+const POT_FLASH := Color("ffd9a0")          # light passing over the bowl as it comes out of the kiln
+const BREW_WATER := Color(0.82, 0.9, 0.95)  # hot water from the kettle (the tea colour is Tea.CUPS)
+
 # Look profile: "원본 그대로" (ORIGINAL, the default, always the values above) or
 # "새 모습" (NEW). Every new-look knob is read through style(); render/look/** owns
 # new_style and listens to profile_changed. ORIGINAL_STYLE means "feature off".

@@ -11,7 +11,8 @@ const KEYS := {
 	"heavy": [KEY_L], "cut": [KEY_J], "roll": [KEY_K], "hug": [KEY_H], "kiss": [KEY_V],
 	"earth": [KEY_Y], "team": [KEY_N], "lab": [KEY_O], "inventory": [KEY_I], "split": [KEY_Z],
 	"pet_partner": [KEY_U], "belly": [KEY_COMMA], "play_fox": [KEY_PERIOD],
-	"choice_1": [KEY_1], "choice_2": [KEY_2], "confirm": [KEY_ENTER, KEY_KP_ENTER], "cancel": [KEY_ESCAPE],
+	"choice_1": [KEY_1], "choice_2": [KEY_2], "choice_3": [KEY_3], "choice_4": [KEY_4],
+	"choice_5": [KEY_5], "choice_6": [KEY_6], "choice_7": [KEY_7], "tea_auto": [KEY_A], "confirm": [KEY_ENTER, KEY_KP_ENTER], "cancel": [KEY_ESCAPE],
 }
 
 var touch_move := Vector2.ZERO   # left stick from the touch HUD, -1..1

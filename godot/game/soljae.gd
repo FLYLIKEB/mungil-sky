@@ -57,7 +57,16 @@ var _animal_trace: Array = []
 var _now := -1.0  # --now0=<ms> --t0=<s>: replay main.js's clock (dt = (now - last) / 1000) for traces
 var _t_js := 0.0
 var _replay: Array = []
+const FIRE := Vector3(2, 30, 1.6)  # journey.js places[0].fire (Soljae camp), B10 tea
+var tea: Tea
+var tea_hud: TeaHud
+var ware := Tea.Ware.new()
+var ware_root := -1
 var tour_animals: TourAnimals
+var garden_stage := MakingStage.new()  # G2: the 약초섬 bush, tray, pan, mat and can (always in the world)
+var garden: Node                        # open while making tea (GardenMaking) or pottery (GardenPottery) by hand
+var pottery_stage := PotteryStage.new()  # G2: the 솔바람뜰 wheel, shelf, tubs and kiln, and the 돌샘 white clay
+var _garden_use := false                 # interact held last frame
 var _actor := Wildlife.Actor.new()  # --replay=<animals.cjs trace>: the original's player, frame by frame
 
 func _ready() -> void:
@@ -66,6 +75,8 @@ func _ready() -> void:
 	baked = BakedScene.open(Probe.value("bake", "res://baked/soljae.scn"))
 	view.viewport.add_child(baked)
 	view.viewport.add_child(cam)
+	view.viewport.add_child(garden_stage)
+	view.viewport.add_child(pottery_stage)
 	view.viewport.add_child(sea)
 	sea.cue.connect(Audio.cue)
 	sea.announced.connect(_announce)
@@ -104,6 +115,7 @@ func _ready() -> void:
 		player.pitch = look.pitch
 		player.zoom = look.zoom
 	player.solids = baked.manifest.get("solids", [])
+	ware_root = Tea.Ware.find_root(baked.rig_nodes, rigs, FIRE)  # only in bakes made with patches/bake-teaware.patch
 	obstacles = Obstacles.new(player.solids, (baked.manifest.get("obstacles", {}) as Dictionary).get("pines", []))
 	player.obstacles = obstacles
 	rig = HeroRig.new(baked)
@@ -181,6 +193,10 @@ func _ready() -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if garden:
+		return  # GardenMaking takes the touches
+	if tea and str(journey.get("phase", "")) != "":
+		return  # a tea is open: TeaHud takes the keys (main.js onkeydown returns early)
 	# main.js: P toggles the tour; any other letter, arrow, digit, Space, /,
 	# Enter or Escape stops it (not with Ctrl, Alt or Cmd held).
 	if e is InputEventKey and e.is_pressed() and not e.is_echo() and tour.running and not e.is_action("tour"):
@@ -313,6 +329,12 @@ func _enter_play() -> void:
 ## main.js load(): the journey and the pines it has felled (world.restoreTrees).
 func _set_journey(j: Dictionary) -> void:
 	journey = j
+	if tea_hud:
+		tea_hud.queue_free()
+	tea = Tea.new(journey)  # B10: the camp tea reads and writes the journey's tea fields
+	tea_hud = TeaHud.new(tea)  # #ritual through Hud; tea keys and the whisk drag
+	add_child(tea_hud)
+	# ponytail: tea.save_requested (main.js save() after each cup) waits for the journey save (B7).
 	obstacles.restore_trees(journey.get("felled", []))
 	sea.bind(journey)
 	if journey.get("foes") is Array:
@@ -448,7 +470,39 @@ func _process(dt: float) -> void:
 	if mode == "intro":
 		_intro_frame(aspect)
 	else:
-		player.diving = Input.is_action_pressed("jump")  # main.js keys.has('Space')
+		# G2: interact at the 약초섬 bush (1.8 m) makes tea by hand (TeaMaking checks there is a flush); at the
+		# 솔바람뜰 wheel it makes a bowl; at the 돌샘 white clay it digs a bowl's worth (once a garden day).
+		var use := Input.is_action_pressed("interact")
+		if garden == null and use and not _garden_use and not journey.is_empty() and str(journey.get("phase", "")) == "":
+			var at := Vector2(player.x, player.z)
+			var wheel := PotteryStage.ground("wheel")
+			var clay := PotteryStage.white_clay_spot()
+			if at.distance_to(MakingStage.AT.bush) < 1.8 and TeaMaking.can_pick(journey):
+				garden = GardenMaking.new(journey, cam, garden_stage)
+			elif at.distance_to(Vector2(wheel.x, wheel.z)) < 1.8:
+				garden = GardenPottery.new(journey, cam, pottery_stage)
+			elif at.distance_to(Vector2(clay.x, clay.z)) < 1.6:
+				Audio.cue("chop" if PotteryMaking.dig_white_once(journey) else "seal")
+			if garden:
+				garden.connect("closed", func(_entry: Dictionary) -> void:
+					garden.queue_free()
+					garden = null)  # ponytail: the save write after a can or a bowl waits for the journey save (B7)
+				add_child(garden)
+		# B10: main.js interact() at the fire (2.6 m; ponytail: the spring's 2.35 m check comes with its port),
+		# then journey tick (tea timers, tea clock) and brew().
+		if tea and garden == null and use and not _garden_use and str(journey.get("phase", "")) == "" \
+				and Vector2(player.x - FIRE.x, player.z - FIRE.z).length() < 2.6:
+			tea.open_fire(0, false)
+		_garden_use = use
+		var brewing: bool = tea != null and str(journey.get("phase", "")) != ""
+		if tea:
+			if combat == null:  # combat.tick runs Journey.tick, which already counts these down
+				Tea.tick_timers(journey, dt)
+				Tea.tick_phase(journey, dt)
+			if str(journey.get("phase", "")) != "":
+				tea.brew(0)
+			tea_hud.show()  # main.js showCamp() every frame (Hud.put drops unchanged values)
+		player.diving = Input.is_action_pressed("jump") and not brewing  # main.js keys.has('Space')
 		pressed.clear()
 		var active: bool = combat != null and str(journey.get("phase", "")) == ""
 		if combat:
@@ -463,7 +517,7 @@ func _process(dt: float) -> void:
 			# main.js: actionLabel($('tour'), 'Ⅱ ' + tour.label + ' · ', 'P ', '멈춤')
 			var full := "Ⅱ " + tour.label + " · P 멈춤"
 			Hud.put("tour", "html", '<span class="actionLabel" data-full="%s"><span>Ⅱ %s · <span>P </span>멈춤</span></span>' % [full, tour.label])
-		player.update(dt, Vector2.ZERO if travel != null or not _talk.is_empty() else GameInput.move_vector(), travel)  # main.js: travel?.x ?? stick
+		player.update(dt, Vector2.ZERO if garden or brewing or travel != null or not _talk.is_empty() else GameInput.move_vector(), travel)  # main.js: travel?.x ?? stick
 		if combat:
 			combat.status()
 			if t > combat.notice_until and combat.notice_until > -INF:  # main.js: t > noticeUntil
@@ -478,7 +532,16 @@ func _process(dt: float) -> void:
 			hero.position = Vector3(player.x, player.y, player.z)
 			_clear_crowns()
 			hero.rotation.y = player.heading
-		player.place_camera(cam, aspect)
+		if garden:
+			garden.set("aspect", aspect)  # GardenMaking / GardenPottery move the camera between their stations
+		elif brewing:
+			var eye: Array[Vector3] = Tea.camera(FIRE, journey, aspect, tea.lesson)
+			cam.global_position = eye[0]
+			cam.look_at(eye[1], Vector3.UP)
+		else:
+			player.place_camera(cam, aspect)
+		if tea and ware_root >= 0:
+			Tea.Ware.pose(baked.rig_nodes, ware_root, ware.update(t, journey, brewing, tea.lesson))
 		if combat:
 			combat.camera(cam, dt, t, active)
 			combat.dress(t)
@@ -486,7 +549,7 @@ func _process(dt: float) -> void:
 		_sea_hud()
 		if not journey.is_empty():
 			narrative.update(dt, player, journey, mode, tour.running)
-		Audio.update(t, dt, _sound_state())
+		Audio.update(t, dt, garden.call("sound_state") if garden else _sound_state())
 	rig.update(t, dt, _hero_state(), HeroRig.body(player, _hero_j()))  # b4 HeroRig: character.js update()
 	hero_parts.update(_hero_state())
 	tail.update(t, dt, player)
