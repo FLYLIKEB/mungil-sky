@@ -62,7 +62,7 @@ class Fake:
 		if TourTable.RESIDENTS.has(sp):
 			var f: Dictionary = j.foes[home]
 			return {"x": f.x, "z": f.z, "alarm": 0, "trust": 1}
-		return {"x": a.x + o.x, "z": a.z + o.y, "alarm": 1 if fault == "alarm:" + sp else 0, "trust": 0}
+		return {"x": a.x + o.x, "z": a.z + o.y, "alarm": 1 if fault == "alarm:" + sp else 0, "trust": 2 if fault == "trusted" else 0}
 
 	func farewell(_sp: String) -> bool:
 		return false
@@ -159,7 +159,7 @@ func _init() -> void:
 	report.lap = lap.summary
 	_lap_checks(lap)
 	report.faults = {}
-	for f: String in ["flee:고양이", "alarm:산토끼", "absent:늑대", "absent:반달가슴곰", "rail", "deep", "wall0", "ui", "stuck", "nosys", "coop"]:
+	for f: String in ["flee:고양이", "alarm:산토끼", "absent:늑대", "absent:반달가슴곰", "rail", "deep", "wall0", "ui", "stuck", "nosys", "coop", "trusted"]:
 		report.faults[f] = _fault(save, f)
 	report.ok = failures.is_empty()
 	if not failures.is_empty():
@@ -371,6 +371,10 @@ func _fault(save: Dictionary, fault: String) -> Dictionary:
 			ok = ok and mine.any(func(e: Array) -> bool: return str(e[3]).begins_with("단계 고름"))
 		"nosys":
 			ok = ok and not mine.is_empty() and mine.all(func(e: Array) -> bool: return str(e[3]).begins_with("연결 전"))
+		"trusted":  # bonded before: one stroke and leave, no play (A2 §2.2)
+			var plays: Array = run.log.filter(func(e: Array) -> bool: return e[1] == "press" and e[2] == "bondPlay" and not str(e[3]).begins_with("교감 · 물고기") and TourTable.RESIDENTS.find(TourTable.species(str(e[3]))) < 0 and e[3] != "물고기 떼")
+			ok = ok and plays.is_empty() and (run.state.greeted as Array).size() >= 8
+			out.greeted = run.state.greeted
 		"coop":
 			ok = ok and not run.labels.any(func(l: String) -> bool: return TourTable.sea(l))
 	if not ok:

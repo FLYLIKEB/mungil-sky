@@ -27,6 +27,7 @@ var systems: Object
 var coop := false  # main.js coop.enabled: sea and cliff rows are left out
 var plunging := false
 var bonded := {}  # species → lap it was bonded on
+var greeted := {}  # species → lap it only got a hello (already trusted)
 var sea := {"stage": "", "picked": 0}
 var climbs := 0
 var garden: Array[String] = []
@@ -53,6 +54,7 @@ func _init(game: Object = null) -> void:
 func reset() -> void:
 	plunging = false
 	bonded = {}
+	greeted = {}
 	sea = {"stage": "", "picked": 0}
 	climbs = 0
 	garden = []
@@ -274,17 +276,30 @@ func _bond(tour: Tour, p: Object, j: Dictionary) -> Variant:
 		0:
 			if Tour._t(a.get("alarm")):
 				return _fail(tour, "놀라 달아남")
-			var d := Tour.distance(p, a)
-			if d > float(spec[0]) + 0.15:
-				var v := Tour.walk(p, a)
-				if d < 5.0:
+			# Walk to the animal's stand point when the game gives one (a spot with a hand pose).
+			var goal: Variant = a.get("stand", a)
+			var d := Tour.distance(p, goal)
+			if d > (0.2 if a.has("stand") else float(spec[0]) - 0.1):  # bond.js picks a bird only within 2.6
+				var v := Tour.walk(p, goal)
+				if Tour.distance(p, a) < 5.0:
 					var k := minf(1.0, float(spec[1]) / maxf(1e-9, Vector2(v.x, v.z).length()))
 					v = {"x": v.x * k, "z": v.z * k}
 				return v
 			_sub = 1
 			return null
 		1:
-			if Vector2(Tour._n(p.get("vx")), Tour._n(p.get("vz"))).length() > TourTable.CAN_BOND:
+			if Tour._t(a.get("alarm")):
+				return _fail(tour, "놀라 달아남")
+			if a.has("stand") and Tour.distance(p, a.stand) > 0.8:
+				_sub = 0  # it wandered off: walk again
+				return null
+			if Vector2(Tour._n(p.get("vx")), Tour._n(p.get("vz"))).length() > TourTable.CAN_BOND or not Tour._t(a.get("ready", true)):
+				return null  # bond.js has to have picked this animal
+			if int(Tour._n(a.get("trust"))) >= 2:  # bonded before: a short hello only (§2.2, ~3 s)
+				bonded[sp] = tour.laps
+				greeted[sp] = tour.laps
+				_sub = 3
+				tour._act("bond", TourTable.BOND_HELLO)
 				return null
 			_left = maxi(1, 2 - int(Tour._n(a.get("trust")))) - 1
 			_sub = 2
@@ -460,4 +475,8 @@ func state() -> Dictionary:
 	for sp: String in bonded:
 		if bonded[sp] == _lap:
 			now.append(sp)
-	return {"bonded": now, "sea": sea.duplicate(), "climbs": climbs, "garden": garden.duplicate(), "skipped": skipped.duplicate(true), "plunging": plunging}
+	var hello: Array[String] = []
+	for sp: String in greeted:
+		if greeted[sp] == _lap:
+			hello.append(sp)
+	return {"bonded": now, "greeted": hello, "sea": sea.duplicate(), "climbs": climbs, "garden": garden.duplicate(), "skipped": skipped.duplicate(true), "plunging": plunging}

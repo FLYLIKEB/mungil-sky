@@ -51,6 +51,7 @@ var _animal_trace: Array = []
 var _now := -1.0  # --now0=<ms> --t0=<s>: replay main.js's clock (dt = (now - last) / 1000) for traces
 var _t_js := 0.0
 var _replay: Array = []
+var tour_animals: TourAnimals
 var _actor := Wildlife.Actor.new()  # --replay=<animals.cjs trace>: the original's player, frame by frame
 
 func _ready() -> void:
@@ -140,8 +141,11 @@ func _ready() -> void:
 	var ext_on := not Probe.active or Probe.value("ext") == "1"  # --ext=1: a probe run with the live tour rows
 	tour = Tour.new(_press, obstacles.pines, wildlife) if ext_on else Tour.new(_press)  # probes keep the B11 golden setup
 	RenderingServer.global_shader_parameter_set(&"three_canopy_fade", float(Probe.value("canopy", "0" if Probe.active else "1")))  # tour-bond: probes keep the original picture
+	tour_animals = TourAnimals.new(wildlife, petting)  # A2: the tour bonds with B5's animals species by species
+	tour_animals.player = player
 	if ext_on:
-		tour.ext = TourExt.new(TourSystems.new(player, _jj, wildlife, petting))  # tour-bond: bonding via B5; other rows skip with a record
+		tour.wildlife = tour_animals
+		tour.ext = TourExt.new(tour_animals)
 	tour.can_parry = Journey.can_parry
 	if Probe.args.has("tour"):
 		var start: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Probe.value("tour")))
@@ -303,8 +307,13 @@ func _toggle_tour(on: bool) -> void:
 ## not ported yet; they are recorded for the trace only.
 func _press(id: String) -> void:
 	pressed.append(id)
-	if tour and tour.ext and tour.ext.systems is TourSystems and (tour.ext.systems as TourSystems).press(id):
-		return  # tour-bond: bond / bondPlay / bondExit
+	match id:  # A2: main.js #bond / #bondPlay / #bondExit and pet() for the fox
+		"bond", "bondPlay":
+			petting.act(player, _jj(), id == "bondPlay")
+		"bondExit":
+			petting.stop_bond(true)
+		"pet", "belly", "playFox":
+			petting.pet(player, _jj(), "back" if id == "pet" else "belly" if id == "belly" else "play", true)
 	if id == "earth":
 		obstacles.act(player, journey)  # main.js extra('earth')
 	if id == "guide" or id == "jump":
@@ -499,7 +508,8 @@ func _update_animals(frame_dt: float) -> void:
 	space.calls = 0
 	petting.update_call(at, p, j, true)
 	wildlife.update(at, p, null, j)
-	petting.update(at, dt, p, j, cam, float(view.viewport.size.x) / maxf(1.0, float(view.viewport.size.y)))
+	# design #1 (main.js bond gate): the tour lets bond run only during its 교감 errands.
+	petting.update(at, dt, p, j, cam, float(view.viewport.size.x) / maxf(1.0, float(view.viewport.size.y)), not tour.running or tour.bonding)
 	fish.update(at, dt, p, petting.bond_state(), petting.hand_point(), hero.rotation.y if hero else 0.0)
 	if hero:
 		player.heading = hero.rotation.y  # petting/bond turn 문길 (hero.root.rotation.y)
