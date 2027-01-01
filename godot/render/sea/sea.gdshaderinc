@@ -20,8 +20,8 @@ float sea_floor_y(vec2 p) {
 // Water seen along a ray: dark blue below, teal towards the surface, a glow where the sun comes in.
 vec3 sea_backdrop(vec3 d) {
 	float up = smoothstep(-0.7, 0.8, d.y);
-	vec3 c = mix(sea_deep * 0.42, mix(sea_deep, sea_shallow, 0.62), smoothstep(0.0, 0.62, up));
-	c = mix(c, sea_shallow * 1.15, smoothstep(0.62, 1.0, up));
+	vec3 c = mix(sea_deep * 0.5, mix(sea_deep, sea_shallow, 0.45), smoothstep(0.0, 0.62, up));
+	c = mix(c, sea_shallow * 1.3, smoothstep(0.62, 1.0, up));
 	vec3 sun = normalize(vec3(three_sun_dir.x * 0.45, 1.0, three_sun_dir.z * 0.45));  // refracted: steeper under water
 	c += vec3(0.55, 0.62, 0.45) * pow(max(dot(d, sun), 0.0), 6.0) * 0.55;
 	return c * (1.0 - 0.6 * sea_look.w);
@@ -34,10 +34,11 @@ vec3 sea_fog(vec3 srgb, vec3 world, vec3 eye) {
 	float dist = length(ray);
 	float vis = max(sea_look.z, 1.0);
 	float deep = smoothstep(SEA_Y, -21.0, world.y);
-	float absorb = 1.0 - exp(-(dist + 2.5 * deep) / (0.8 * vis));
-	vec3 water = normalize(mix(sea_deep, sea_shallow, 0.6) + 0.02) * 1.5;
-	srgb *= mix(vec3(1.0), clamp(water, vec3(0.35), vec3(1.0)), 0.6 * absorb);
-	float f = smoothstep(0.0, vis, dist);
+	float absorb = 1.0 - exp(-max(dist - 2.5 + 2.0 * deep, 0.0) / (0.75 * vis));  // the first metres stay clear: coral keeps its colour
+	vec3 water = normalize(mix(sea_deep, sea_shallow, 0.4) + 0.02) * 1.5;
+	srgb *= mix(vec3(1.0), clamp(water, vec3(0.3), vec3(1.0)), 0.7 * absorb);
+	float f = smoothstep(0.12 * vis, vis, dist);
+	f *= f * (3.0 - 2.0 * f);
 	return mix(srgb, sea_backdrop(ray / max(dist, 1e-3)), f);
 }
 
@@ -45,19 +46,19 @@ vec3 sea_fog(vec3 srgb, vec3 world, vec3 eye) {
 float sea_lace(vec2 q, float t) {
 	q += 0.27 * vec2(sin(q.y * 2.1 + t), sin(q.x * 1.94 - t * 0.77));
 	float band = abs(sin(q.x * 2.4 + t * 0.81) + cos(q.y * 2.7 - t * 0.52) + 0.47 * sin(dot(q, vec2(1.3, 1.1)) - t * 0.65));
-	return 1.0 - smoothstep(0.03, 0.2, band);
+	return 1.0 - smoothstep(0.02, 0.15, band);
 }
 float sea_caustic(vec3 world, float t) {  // two layers: the open seabed
 	vec2 q = world.xz * 0.9 + world.y * vec2(0.38, 0.27);
 	float a = sea_lace(q, t);
 	float b = sea_lace(q * 1.37 + vec2(3.1, 1.7), t * 1.13 + 2.0);
 	float depth = smoothstep(-23.0, -15.5, world.y);
-	return (0.65 * a + 0.55 * b + 0.8 * a * b) * (0.35 + 0.65 * depth) * sea_look.x;
+	return (0.8 * a + 0.65 * b + 1.2 * a * b) * (0.45 + 0.55 * depth) * sea_look.x;
 }
 float sea_caustic_lite(vec3 world, float t) {  // one layer: small things and the beach overlay
 	vec2 q = world.xz * 0.9 + world.y * vec2(0.38, 0.27);
 	float depth = smoothstep(-23.0, -15.5, world.y);
-	return 1.1 * sea_lace(q, t) * (0.35 + 0.65 * depth) * sea_look.x;
+	return 1.3 * sea_lace(q, t) * (0.45 + 0.55 * depth) * sea_look.x;
 }
 
 // Light under water: soft sun from above cut into the toon bands, a cool fill, caustics (given) on what faces up.
@@ -69,8 +70,8 @@ vec3 sea_light(vec3 albedo, vec3 n, vec3 world, float t, float caustic) {
 	float cel = floor(nl * steps + 0.5 + 0.0001) / steps;
 	nl = mix(nl, mix(nl, cel, 0.85), k);
 	float up = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
-	vec3 fill = mix(vec3(0.36, 0.5, 0.62), vec3(0.72, 0.84, 0.86), up);
-	vec3 light = fill * 0.5 + vec3(1.0, 0.95, 0.82) * nl * 0.85;
-	light += vec3(1.0, 0.97, 0.78) * caustic * smoothstep(-0.1, 0.8, n.y) * 1.05;
+	vec3 fill = mix(vec3(0.4, 0.52, 0.7), vec3(0.78, 0.88, 0.92), up);
+	vec3 light = fill * 0.58 + vec3(1.0, 0.96, 0.84) * nl * 0.95;
+	light += vec3(1.0, 0.97, 0.8) * caustic * smoothstep(-0.1, 0.8, n.y) * 1.5;
 	return albedo * light * (1.0 - 0.55 * sea_look.w);
 }

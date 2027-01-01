@@ -16,8 +16,8 @@ const KEYS := {
 	"sea.shafts": ["물속 빛줄기 세기 (배수)", 0.0, 3.0, 1.0],
 	"sea.caustics": ["바닥 물빛 무늬 세기 (배수)", 0.0, 3.0, 1.0],
 	"sea.depthfog": ["물속 시야 (m, 작을수록 뿌옇게)", 6.0, 80.0, 30.0],
-	"sea.color": ["깊은 물 색", 0, 0, "0b3560"],
-	"sea.shallow": ["수면 가까운 물 색", 0, 0, "38b3aa"],
+	"sea.color": ["깊은 물 색", 0, 0, "0a2d6b"],
+	"sea.shallow": ["수면 가까운 물 색", 0, 0, "3cc3dc"],
 	"sea.plants": ["해초·산호·바위 빽빽함 (배수, 0 = 없음)", 0.0, 3.0, 1.0],
 	"sea.sway": ["해초 흔들림 (배수)", 0.0, 3.0, 1.0],
 	"sea.fish": ["물고기 떼 (배수, 0 = 없음)", 0.0, 3.0, 1.0],
@@ -33,18 +33,25 @@ const FRESH := 100     # new cells worked out per frame at most (~35 µs each on
 const KINDS := {
 	"seagrass": [0, 1.0, false], "kelp": [0, 1.25, false], "softcoral": [2, 0.35, true], "seafan": [0, 0.25, true],
 	"rock_a": [0, 0.0, true], "rock_b": [0, 0.0, true], "urchin": [0, 0.0, true], "starfish": [0, 0.0, true],
-	"turban": [0, 0.0, true], "scallop": [0, 0.0, true],
+	"turban": [0, 0.0, true], "scallop": [0, 0.0, true], "hardcoral": [3, 0.0, true], "anemone": [2, 0.6, true],
 	"fish_jack": [1, 0.0, true], "fish_perch": [1, 0.0, true], "fish_damsel": [1, 0.0, true],
+	"fish_blue": [1, 0.0, true], "fish_butterfly": [1, 0.0, true],
 }
+const SMALL := {"anemone": true, "urchin": true, "starfish": true, "turban": true, "scallop": true}  # left out beyond NEAR
+const NEAR := 11.0
 # schools: kind, fish, speed (m/s), spread (m), hover above the floor (m, -1 = mid water)
-const SCHOOLS := [["fish_jack", 40, 1.1, 1.5, -1.0], ["fish_jack", 26, 0.9, 1.2, -1.0], ["fish_perch", 5, 0.6, 0.9, 0.9],
-	["fish_damsel", 12, 0.25, 0.9, 0.6], ["fish_damsel", 9, 0.25, 0.7, 0.5]]
+# mid-water schools cross in front of the camera; the reef fish hover over the coral round it
+const SCHOOLS := [["fish_jack", 60, 1.2, 1.7, -1.0], ["fish_jack", 40, 1.0, 1.4, -1.0], ["fish_jack", 28, 1.3, 1.1, -1.0],
+	["fish_perch", 6, 0.6, 0.9, 0.9], ["fish_perch", 5, 0.5, 0.8, 0.8],
+	["fish_damsel", 14, 0.3, 0.9, 0.6], ["fish_damsel", 10, 0.3, 0.7, 0.5],
+	["fish_blue", 22, 0.35, 0.9, 0.55], ["fish_blue", 16, 0.3, 0.7, 0.45], ["fish_blue", 12, 0.35, 0.6, 0.6],
+	["fish_butterfly", 2, 0.4, 0.3, 0.6], ["fish_butterfly", 2, 0.35, 0.3, 0.7], ["fish_butterfly", 3, 0.4, 0.4, 0.5]]
 
 static var _globals := false
 
 var game: Node
 var on := true
-var values := {"shafts": 1.0, "caustics": 1.0, "depthfog": 30.0, "deep": Color("0b3560"), "shallow": Color("38b3aa"), "plants": 1.0, "sway": 1.0, "fish": 1.0, "motes": 1.0}
+var values := {"shafts": 1.0, "caustics": 1.0, "depthfog": 30.0, "deep": Color("0a2d6b"), "shallow": Color("3cc3dc"), "plants": 1.0, "sway": 1.0, "fish": 1.0, "motes": 1.0}
 var under := false
 var stats := {"instances": 0, "cells": 0, "fresh": 0, "fish": 0, "rebuild_ms": 0.0}
 var _meshes := {}      # kind -> Mesh
@@ -129,7 +136,7 @@ func _ready() -> void:
 	_shelf.mesh = _shelf_mesh()
 	_shelf.material_override = _mat(preload("res://render/sea/sea_shelf.gdshader"))
 	var quad := QuadMesh.new()
-	_shafts.multimesh = _quads(quad, 14)
+	_shafts.multimesh = _quads(quad, 22)
 	_shafts.material_override = _mat(preload("res://render/sea/sea_shafts.gdshader"))
 	_motes.multimesh = _quads(quad, 1200)
 	_motes.material_override = _mat(preload("res://render/sea/sea_motes.gdshader"))
@@ -144,7 +151,8 @@ func _ready() -> void:
 	_clear_spots()
 	for s: Array in SCHOOLS:
 		_schools.append({"kind": s[0], "n": int(s[1]), "speed": float(s[2]), "spread": float(s[3]), "hover": float(s[4]), "c": Vector3.INF, "v": Vector3.ZERO,
-			"goal": Vector3.ZERO, "fish": [], "vel": [], "off": [], "phase": []})
+			"goal": Vector3.ZERO, "fish": [], "vel": [], "off": [], "phase": [], "side": 1.0,
+			"size": {"fish_blue": 1.6, "fish_butterfly": 1.3}.get(s[0], 1.0)})
 	RenderingServer.frame_pre_draw.connect(_fog)
 	visible = false
 
@@ -205,7 +213,8 @@ func _process(dt: float) -> void:
 	elif _pending:
 		_scatter(eye)
 	var p: Player = game.get("player")
-	_update_schools(dt, eye, Vector3(p.x, p.y + 0.35, p.z))
+	var fwd := -cam.global_basis.z
+	_update_schools(dt, eye, Vector3(fwd.x, 0.0, fwd.z).normalized(), Vector3(p.x, p.y + 0.35, p.z))
 	_update_breath(dt, p)
 
 
@@ -233,8 +242,8 @@ func _fog() -> void:
 	var d: Color = values.deep
 	var s: Color = values.shallow
 	var up := smoothstep(0.0, 0.62, smoothstep(-0.7, 0.8, 0.05))  # sea_backdrop() looking level
-	var low := Vector3(d.r, d.g, d.b) * 0.42
-	var high := Vector3(d.r, d.g, d.b).lerp(Vector3(s.r, s.g, s.b), 0.62)
+	var low := Vector3(d.r, d.g, d.b) * 0.5
+	var high := Vector3(d.r, d.g, d.b).lerp(Vector3(s.r, s.g, s.b), 0.45)
 	var fog := low.lerp(high, up) * (1.0 - 0.6 * clampf(_day.night, 0.0, 1.0))
 	RenderingServer.global_shader_parameter_set(&"three_fog_color", fog)
 	RenderingServer.global_shader_parameter_set(&"three_fog_range", Vector2(0.0, float(values.depthfog)))
@@ -271,6 +280,10 @@ func _clear_spots() -> void:
 			_clear.append(Vector2(p.x, p.z))
 
 
+## One cell's things: [kind, Transform3D, seen far]. The seabed is laid out in patches some
+## 20-30 m across (low-frequency noise): 잘피 meadows, 감태 (kelp) forest, coral garden
+## (soft and stony coral of many colours, sea fans, anemones, rocks) and shell sand.
+## Solid things only where the swimmer cannot reach (floor below -18.9): nothing passes through the body.
 func _cell_life(ix: int, iz: int) -> Array:
 	var out: Array = []
 	var dense := float(values.plants)
@@ -285,48 +298,82 @@ func _cell_life(ix: int, iz: int) -> Array:
 		if c.distance_to(Vector2(x, z)) < 1.3:
 			return out
 	var w := Flight.water_target(x, z)
+	var isle := int(w.index)
 	var cliff := 1.0 - smoothstep(1.0, 7.0, float(w.distance))
-	var meadow := sin(x * 0.21 + sin(z * 0.17) * 1.7) * cos(z * 0.23 - x * 0.07) + 0.35 * sin(x * 0.6 + z * 0.5)
-	var deep := y < -18.9  # out of the swimmer's reach: solid things only here (no body passes through them)
+	var roomy := float(w.distance) > 2.0  # room for a cluster round the cell's point
+	var deep := y < -18.9
 	var r := func(k: int) -> float: return _h(ix, iz, k)
-	var yaw: float = r.call(3) * TAU
-	var pick := func(kind: String, scale: float, sink: float, tilt := 0.0) -> void:
-		var b := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale)
+	# patches: a = coral (+) or kelp (-), b = seagrass (+) or shell sand (-); dithered edges
+	var a := sin(x * 0.085 + sin(z * 0.07) * 2.0) * cos(z * 0.075 - x * 0.03) + 0.3 * (float(r.call(20)) - 0.5)
+	var b := sin(x * 0.05 - z * 0.11 + 1.3) + 0.6 * sin(z * 0.13 + x * 0.04) + 0.4 * (float(r.call(21)) - 0.5)
+	var put := func(kind: String, scale: float, sink: float, k: int, spread: float, far: bool, tilt := 0.0) -> void:
+		var px := x + (float(r.call(k)) - 0.5) * spread
+		var pz := z + (float(r.call(k + 1)) - 0.5) * spread
+		var py := y
+		if spread > 0.0:
+			var bf := Flight.beach_floor(isle, px, pz)
+			var sf := seabed(px, pz)
+			py = maxf(bf, sf) if bf > -19.95 else sf
+			if (deep and py > -18.9) or py > -15.45:
+				return
+		var yaw := float(r.call(k + 2)) * TAU
+		var bs := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale)
 		if tilt != 0.0:
-			b = Basis(Vector3(cos(yaw), 0.0, sin(yaw)), tilt) * b
-		out.append([kind, Transform3D(b, Vector3(x, y - sink, z))])
-	var roll: float = r.call(4)
-	if meadow > 0.05 - 0.25 * (dense - 1.0) and y > -20.5:  # seagrass meadows, thick in the shallows
-		pick.call("seagrass", 0.9 + 0.7 * float(r.call(5)), 0.02)
-		if r.call(6) < 0.6 * dense:
-			var x2 := x + (float(r.call(7)) - 0.5) * CELL
-			var z2 := z + (float(r.call(8)) - 0.5) * CELL
-			var y2 := floor_at(x2, z2)
-			if not is_nan(y2) and y2 < -15.45:
-				out.append(["seagrass", Transform3D(Basis(Vector3.UP, yaw + 2.0).scaled(Vector3.ONE * (0.7 + 0.5 * float(r.call(13)))), Vector3(x2, y2 - 0.02, z2))])
+			bs = Basis(Vector3(cos(yaw), 0.0, sin(yaw)), tilt) * bs
+		out.append([kind, Transform3D(bs, Vector3(px, py - sink, pz)), far])
+	var spread := CELL * 0.9 if roomy else 0.0
+	var more := func(k: int, p: float) -> bool: return float(r.call(k)) < p * dense
+	if not deep:  # the shallow shelves: soft things only
+		if b > -0.2 or a > 0.0:
+			put.call("seagrass", 0.9 + 0.7 * float(r.call(5)), 0.02, 30, 0.0, true)
+			for k: int in [33, 36, 39]:
+				if more.call(k + 60, 0.75):
+					put.call("seagrass", 0.6 + 0.6 * float(r.call(k + 61)), 0.02, k, spread, false)
+		elif a < -0.3 and y < -17.0:
+			put.call("kelp", 1.0 + 0.6 * float(r.call(5)), 0.02, 30, 0.0, true)
+		if more.call(50, 0.25):
+			put.call(["anemone", "starfish", "turban", "scallop"][int(float(r.call(51)) * 3.999)], 0.9 + 0.5 * float(r.call(52)), 0.0, 53, spread, false)
 		return out
-	if deep and roll < (0.1 + 0.3 * cliff) * dense:
-		pick.call("rock_a" if r.call(5) < 0.5 else "rock_b", 0.8 + 1.5 * float(r.call(6)) + 0.8 * cliff, 0.18, (float(r.call(7)) - 0.5) * 0.5)
-		if r.call(8) < 0.55:
-			var k := "kelp" if r.call(13) < 0.6 else "urchin"
-			out.append([k, Transform3D(Basis(Vector3.UP, yaw + 1.3).scaled(Vector3.ONE * (1.0 + 0.5 * float(r.call(14)))), Vector3(x + 0.55, y + 0.1, z + 0.35))])
+	if cliff > 0.35 and more.call(49, 0.35 * cliff):  # boulders at the foot of the cliffs
+		put.call("rock_a" if r.call(5) < 0.5 else "rock_b", 1.0 + 1.6 * float(r.call(6)) + 0.8 * cliff, 0.18, 40, 0.0, true, (float(r.call(7)) - 0.5) * 0.5)
+	if a > 0.2:  # coral garden: something on every cell, several things on most
+		var base: float = r.call(5)
+		if base < 0.38:
+			put.call("hardcoral", 1.0 + 1.4 * float(r.call(6)), 0.05, 30, 0.0, true)
+		elif base < 0.74:
+			put.call("softcoral", 0.9 + 0.9 * float(r.call(6)), 0.03, 30, 0.0, true)
+		elif base < 0.88:
+			put.call("seafan", 0.9 + 0.8 * float(r.call(6)), 0.02, 30, 0.0, true)
+		else:
+			put.call("rock_a" if r.call(8) < 0.5 else "rock_b", 0.7 + 0.8 * float(r.call(6)), 0.2, 30, 0.0, true, 0.3)
+		var extra := ["softcoral", "hardcoral", "anemone", "anemone", "seafan", "softcoral", "hardcoral", "urchin"]
+		for k: int in [60, 64, 68]:
+			if more.call(k + 3, 0.7 if k < 68 else 0.45):
+				var kind: String = extra[int(float(r.call(k + 2)) * 7.999)]
+				put.call(kind, (0.6 if kind == "hardcoral" or kind == "softcoral" else 0.9) + 0.7 * float(r.call(k + 4)), 0.03, k, spread, not SMALL.has(kind))
 		return out
-	roll -= (0.1 + 0.3 * cliff) * dense
-	if deep and roll < (0.09 + 0.2 * cliff) * dense:
-		pick.call("softcoral", 0.9 + 1.0 * float(r.call(5)), 0.03)
+	if a < -0.3:  # kelp forest, with urchins and rocks in its shade
+		put.call("kelp", 1.1 + 0.7 * float(r.call(5)), 0.02, 30, 0.0, true)
+		if more.call(63, 0.8):
+			put.call("kelp", 0.9 + 0.6 * float(r.call(64)), 0.02, 60, spread, true)
+		if more.call(67, 0.3):
+			put.call("urchin" if r.call(68) < 0.6 else "rock_a", 0.9 + 0.4 * float(r.call(69)), 0.1, 70, spread, false)
 		return out
-	roll -= (0.09 + 0.2 * cliff) * dense
-	if deep and roll < (0.05 + 0.1 * cliff) * dense:
-		pick.call("seafan", 0.9 + 0.8 * float(r.call(5)), 0.02)
+	if b > 0.0:  # 잘피 meadow
+		put.call("seagrass", 0.9 + 0.7 * float(r.call(5)), 0.02, 30, 0.0, true)
+		for k: int in [33, 36, 39]:
+			if more.call(k + 60, 0.8):
+				put.call("seagrass", 0.7 + 0.6 * float(r.call(k + 61)), 0.02, k, spread, false)
+		if more.call(50, 0.12):
+			put.call("starfish", 1.0, 0.0, 53, spread, false)
 		return out
-	roll -= (0.05 + 0.1 * cliff) * dense
-	if roll < (0.12 + 0.2 * cliff) * dense and y < -17.0:
-		pick.call("kelp", 1.0 + 0.8 * float(r.call(5)), 0.02)
-		return out
-	roll -= (0.12 + 0.2 * cliff) * dense
-	if roll < 0.14 * dense:
-		var shells := ["starfish", "turban", "scallop", "urchin"]
-		pick.call(shells[int(r.call(5) * 3.999)] if deep else shells[int(r.call(5) * 2.999)], 0.9 + 0.5 * float(r.call(6)), -0.005)
+	# shell sand, with a few lone coral heads and stones
+	var shells := ["starfish", "turban", "scallop", "urchin", "anemone"]
+	for k: int in [60, 64]:
+		if more.call(k + 3, 0.55):
+			put.call(shells[int(float(r.call(k + 2)) * 4.999)], 0.9 + 0.5 * float(r.call(k + 4)), -0.005, k, spread, false)
+	if more.call(50, 0.12):
+		put.call("hardcoral" if r.call(51) < 0.6 else "rock_b", 0.7 + 0.6 * float(r.call(52)), 0.1, 30, 0.0, true)
 	return out
 
 
@@ -354,7 +401,7 @@ func _scatter(eye: Vector3) -> void:
 				continue
 			_cells[key] = _packed(_cell_life(key.x, key.y))
 			fresh += 1
-		var cell: Dictionary = _cells[key]
+		var cell: Dictionary = _cells[key]["far" if o.length_squared() * CELL * CELL > NEAR * NEAR else "all"]
 		for k: String in cell:
 			(chunks[k] as Array).append(cell[k])
 	var n := 0
@@ -372,18 +419,20 @@ func _scatter(eye: Vector3) -> void:
 	stats.rebuild_ms = (Time.get_ticks_usec() - us) / 1000.0
 
 
-## One cell's things as ready MultiMesh rows per kind.
+## One cell's things as ready MultiMesh rows per kind: "all" near the camera, "far" the big ones only.
 func _packed(life: Array) -> Dictionary:
-	var out := {}
+	var out := {"all": {}, "far": {}}
 	for e: Array in life:
 		if not _mm.has(e[0]):
 			continue
 		var t: Transform3D = e[1]
 		var b := t.basis
 		var row := PackedFloat32Array([b.x.x, b.y.x, b.z.x, t.origin.x, b.x.y, b.y.y, b.z.y, t.origin.y, b.x.z, b.y.z, b.z.z, t.origin.z])
-		var prev: PackedFloat32Array = out.get(e[0], PackedFloat32Array())
-		prev.append_array(row)
-		out[e[0]] = prev
+		for bag: String in (["all", "far"] if e[2] else ["all"]):
+			var d: Dictionary = out[bag]
+			var prev: PackedFloat32Array = d.get(e[0], PackedFloat32Array())
+			prev.append_array(row)
+			d[e[0]] = prev
 	return out
 
 
@@ -398,9 +447,9 @@ func _fill(kind: String, buf: PackedFloat32Array) -> void:
 
 # --- fish -------------------------------------------------------------------
 
-func _update_schools(dt: float, eye: Vector3, swimmer: Vector3) -> void:
+func _update_schools(dt: float, eye: Vector3, fwd: Vector3, swimmer: Vector3) -> void:
 	dt = minf(dt, 0.1)
-	var lists := {"fish_jack": [], "fish_perch": [], "fish_damsel": []}
+	var lists := {"fish_jack": [], "fish_perch": [], "fish_damsel": [], "fish_blue": [], "fish_butterfly": []}
 	var many := clampf(float(values.fish), 0.0, 3.0)
 	var count := 0
 	for s: Dictionary in _schools:
@@ -409,8 +458,14 @@ func _update_schools(dt: float, eye: Vector3, swimmer: Vector3) -> void:
 			continue
 		var c: Vector3 = s.c
 		if c == Vector3.INF or Vector2(c.x - eye.x, c.z - eye.z).length() > 27.0 or (s.fish as Array).size() != n:
-			c = _spawn_point(eye, 5.0 if c == Vector3.INF else 17.0, float(s.hover))
-			s.goal = c
+			var mid := float(s.hover) < 0.0
+			if mid:  # off to one side ahead, heading across the view to the other side
+				s.side = -1.0 if _rng.randf() < 0.5 else 1.0
+				c = _cross_point(eye, fwd, float(s.side), 3.0 if c == Vector3.INF else 11.0)
+				s.goal = _cross_point(eye, fwd, -float(s.side), 10.0)
+			else:
+				c = _spawn_point(eye + fwd * 6.0, 3.0, float(s.hover))
+				s.goal = c
 			s.v = Vector3.ZERO
 			var fish: Array = []
 			var vel: Array = []
@@ -428,7 +483,11 @@ func _update_schools(dt: float, eye: Vector3, swimmer: Vector3) -> void:
 			s.phase = ph
 		var goal: Vector3 = s.goal
 		if c.distance_to(goal) < 1.2 or Vector2(goal.x - eye.x, goal.z - eye.z).length() > 22.0:
-			goal = _spawn_point(c if float(s.hover) >= 0.0 else eye, 3.0 if float(s.hover) >= 0.0 else 6.5, float(s.hover))
+			if float(s.hover) >= 0.0:
+				goal = _spawn_point(c, 3.0, float(s.hover))
+			else:  # cross back the other way
+				s.side = -float(s.side)
+				goal = _cross_point(eye, fwd, -float(s.side), 10.0)
 			s.goal = goal
 		var v: Vector3 = s.v
 		v = v.lerp((goal - c).normalized() * float(s.speed), minf(1.0, dt * 0.8))
@@ -460,13 +519,26 @@ func _update_schools(dt: float, eye: Vector3, swimmer: Vector3) -> void:
 			var yaw := atan2(-fv.z, fv.x)
 			var pitch := clampf(atan2(fv.y, Vector2(fv.x, fv.z).length()), -0.5, 0.5)
 			var b := Basis(Vector3.UP, yaw) * Basis(Vector3(0, 0, 1), pitch)
-			b = b.scaled(Vector3.ONE * (0.85 + 0.3 * ph))
+			b = b.scaled(Vector3.ONE * (0.85 + 0.3 * ph) * float(s.size))
 			(lists[s.kind] as Array).append_array([b.x.x, b.y.x, b.z.x, p.x, b.x.y, b.y.y, b.z.y, p.y, b.x.z, b.y.z, b.z.z, p.z])
 			count += 1
 	for k: String in lists:
 		if _mm.has(k):
 			_fill(k, PackedFloat32Array(lists[k]))
 	stats.fish = count
+
+
+## A mid-water point ahead of the camera, `side` of the view (1 = right), `out` m further to that side.
+func _cross_point(eye: Vector3, fwd: Vector3, side: float, out: float) -> Vector3:
+	var right := Vector3(-fwd.z, 0.0, fwd.x)
+	for i in 10:  # nearer and less far out each try (a cliff ahead leaves only a narrow strip of water)
+		var k := 1.0 - 0.09 * i
+		var p := eye + fwd * _rng.randf_range(3.0, 8.0) * k + right * side * _rng.randf_range(out, out + 4.0) * k
+		var fl := floor_at(p.x, p.z)
+		if is_nan(fl) or fl > -16.2:
+			continue
+		return Vector3(p.x, clampf(eye.y + _rng.randf_range(-1.2, 1.0), maxf(fl + 0.9, -18.6), -15.9), p.z)
+	return _spawn_point(eye, 6.5, -1.0)
 
 
 func _spawn_point(around: Vector3, dist: float, hover: float) -> Vector3:

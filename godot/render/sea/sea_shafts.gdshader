@@ -13,14 +13,14 @@ float h(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
 
 void vertex() {
 	float id = float(INSTANCE_ID);
-	vec4 c = vec4(h(id + 0.3), h(id + 7.7), 0.9 + 1.5 * h(id + 3.1), h(id + 11.9));  // x, z in the tile (0..1), width, phase
+	vec4 c = vec4(h(id + 0.3), h(id + 7.7), 0.8 + 1.8 * h(id + 3.1), h(id + 11.9));  // x, z in the tile (0..1), width, phase
 	vec3 eye = CAMERA_POSITION_WORLD;
 	vec2 tile = c.xy * 28.0;
 	vec2 base = eye.xz + mod(tile - eye.xz + 14.0, 28.0) - 14.0;
 	base += vec2(sin(TIME * 0.07 + c.w * 6.0), cos(TIME * 0.05 + c.w * 4.0)) * 0.8;
 	vec3 axis = normalize(vec3(-three_sun_dir.x * 0.42, -1.0, -three_sun_dir.z * 0.42));
 	vec3 top = vec3(base.x, SEA_Y, base.y);
-	float len = 9.0;
+	float len = 10.0;
 	along = UV.y;
 	across = UV.x * 2.0 - 1.0;
 	vec3 mid = top + axis * len * along;
@@ -36,7 +36,7 @@ void vertex() {
 void fragment() {
 	float edge = smoothstep(0.0, 1.0, 1.0 - abs(across));
 	edge *= edge;
-	float fall = pow(1.0 - along, 1.3) * smoothstep(0.0, 0.06, along);
-	float k = edge * fall * glow * sea_look.y * 0.22 * (1.0 - 0.8 * sea_look.w);
+	float fall = pow(1.0 - along, 1.1) * smoothstep(0.0, 0.06, along);
+	float k = edge * fall * glow * sea_look.y * 0.34 * (1.0 - 0.8 * sea_look.w);
 	ALBEDO = three_output(vec3(0.92, 0.98, 0.78) * k);
 }

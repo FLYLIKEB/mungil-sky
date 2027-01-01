@@ -24,7 +24,12 @@ void fragment() {
 	vec3 sun = normalize(vec3(three_sun_dir.x * 0.45, 1.0, three_sun_dir.z * 0.45));
 	sky += vec3(1.0, 0.95, 0.7) * pow(max(dot(d, sun), 0.0), 24.0) * 0.8;
 	vec3 mirror = mix(sea_deep, sea_shallow, 0.66) * (0.96 + 0.2 * smoothstep(0.0, 0.5, d.y));
-	vec3 c = mix(mirror, sky, window) + vec3(0.45, 0.55, 0.42) * lines * (0.1 + 0.35 * window);
+	vec3 c = mix(mirror, sky, window) + vec3(0.5, 0.6, 0.48) * lines * (0.15 + 0.5 * window);
+	vec2 g = world.xz * 5.0 + vec2(TIME * 0.6, -TIME * 0.45);  // sun glints: sparks that come and go on the ripples
+	float spark = fract(sin(dot(floor(g), vec2(12.9898, 78.233))) * 43758.5453);
+	float blink = 0.5 + 0.5 * sin(TIME * (3.0 + 4.0 * spark) + spark * 40.0);
+	float dot_ = 1.0 - smoothstep(0.04, 0.16, length(fract(g) - 0.5));
+	c += vec3(1.0, 0.98, 0.86) * dot_ * step(0.82, spark) * blink * blink * (0.3 + 1.2 * window) * (0.4 + 0.6 * lines);
 	float dist = length(world - eye);
 	c = mix(c, sea_backdrop(d), smoothstep(0.3 * sea_look.z, 1.2 * sea_look.z, dist));
 	ALBEDO = three_output(c * (1.0 - 0.6 * sea_look.w));

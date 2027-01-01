@@ -116,19 +116,18 @@ def ribbon(part, root, height, width, lean, twist, c0, c1, segs=7, phase=0.0, ru
 		if prev:
 			pl, pr, pc, pu = prev
 			part.quad(pl, pr, r, l, pc, pc, c, c, pu ** 1.5, pu ** 1.5, u ** 1.5, u ** 1.5)
-			part.quad(pr, pl, l, r, pc * 0.82, pc * 0.82, c * 0.82, c * 0.82, pu ** 1.5, pu ** 1.5, u ** 1.5, u ** 1.5)
 		prev = (l, r, c, u)
 
 
 def seagrass():
 	p = Part("seagrass")
-	for i in range(11):
+	for i in range(16):
 		a = random.uniform(0, TAU)
 		r = random.uniform(0.0, 0.12)
 		root = Vector((math.cos(a) * r, math.sin(a) * r, 0))
 		h = random.uniform(0.55, 1.05)
 		lean = (math.cos(a) * h * 0.35 + random.uniform(-0.1, 0.1), math.sin(a) * h * 0.35 + random.uniform(-0.1, 0.1))
-		ribbon(p, root, h, 0.018, lean, random.uniform(-0.6, 0.6), lin("3f6b2c"), lin(random.choice(["8fae4a", "7fa446", "a3b85a"])), segs=7, phase=a)
+		ribbon(p, root, h, 0.02, lean, random.uniform(-0.6, 0.6), lin("3f6b2c"), lin(random.choice(["8fae4a", "7fa446", "a3b85a"])), segs=7, phase=a)
 	return p.done()
 
 
@@ -368,6 +367,55 @@ def damsel_col(x, up):
 	return c
 
 
+def hardcoral():
+	"""빛단풍돌산호/거품돌산호 같은 둥근 돌산호 덩이: lumpy mound of small knobs (white: tinted per instance)."""
+	p = Part("hardcoral")
+	base = lin("f4efe4")
+	p.blob(Vector((0, 0, 0.08)), 0.2, base, 0.0, sub=2, squash=(1.0, 0.9, 0.55), jitter=0.2, seed=2)
+	for k in range(26):
+		a = k * 2.399963
+		z = 1 - (k + 0.5) / 26 * 1.2
+		r = math.sqrt(max(0, 1 - z * z))
+		d = Vector((math.cos(a) * r, math.sin(a) * r, max(z, 0.05)))
+		c = Vector((0, 0, 0.08)) + Vector((d.x * 0.2, d.y * 0.18, d.z * 0.11))
+		p.blob(c, 0.045, base, 0.0, sub=1, squash=(1, 1, 0.8), jitter=0.15, seed=k)
+	return p.done()
+
+
+def anemone():
+	"""담홍말미잘: a short column and a ring of soft tentacles that wave (white tips: tinted per instance)."""
+	p = Part("anemone")
+	col, tent = lin("e9d8cc"), lin("ffffff")
+	p.tube([Vector((0, 0, 0)), Vector((0, 0, 0.06)), Vector((0, 0, 0.1))], lambda u: 0.06 + 0.015 * u, lambda u: col, lambda u: 0.0, sides=8, cap=True)
+	for k in range(22):
+		a = TAU * k / 22 + random.uniform(-0.1, 0.1)
+		ring = 0.045 if k % 2 else 0.065
+		root = Vector((math.cos(a) * ring, math.sin(a) * ring, 0.1))
+		out = Vector((math.cos(a), math.sin(a), 0))
+		L = random.uniform(0.09, 0.14)
+		pts = [root + out * L * u * 0.8 + Vector((0, 0, L * (0.9 * u - 0.35 * u * u))) for u in [i / 4 for i in range(5)]]
+		p.tube(pts, lambda u: 0.009 * (1 - 0.6 * u), lambda u: col.lerp(tent, u), lambda u: u ** 1.2, sides=4, cap=True)
+	return p.done()
+
+
+def blue_col(x, up):
+	"""파랑돔: bright blue body, yellow belly and tail."""
+	body, yellow = lin("2f6fd6"), lin("f2c331")
+	if x < 0.08 or up < -0.55:
+		return yellow
+	return body.lerp(lin("5fa0f0"), max(0.0, up) * 0.4)
+
+
+def butterfly_col(x, up):
+	"""나비고기 (Chaetodon auripes): golden yellow, a dark band through the eye, fine dark lines."""
+	gold, band, line = lin("f0c238"), lin("2c2a26"), lin("c69420")
+	if 0.74 < x < 0.84:
+		return band
+	if int(up * 9) % 2 == 0 and x < 0.7:
+		return gold.lerp(line, 0.5)
+	return gold
+
+
 bpy.ops.object.select_all(action="SELECT")
 bpy.ops.object.delete()
 objs = [
@@ -376,6 +424,9 @@ objs = [
 	urchin(), starfish(), turban(), scallop(),
 	fish("fish_jack", 0.26, [(0.0, 0.035, 0.018), (0.1, 0.06, 0.03), (0.3, 0.1, 0.05), (0.55, 0.12, 0.058), (0.75, 0.11, 0.054), (0.9, 0.075, 0.042), (1.0, 0.015, 0.01)], jack_col, lin("7fa2a6"), tail_fork=0.7, dorsal=0.4),
 	fish("fish_perch", 0.3, [(0.0, 0.05, 0.02), (0.1, 0.1, 0.035), (0.3, 0.2, 0.06), (0.55, 0.24, 0.068), (0.75, 0.21, 0.062), (0.9, 0.13, 0.05), (1.0, 0.02, 0.012)], perch_col, lin("3a3a3e"), tail_fork=0.15, dorsal=0.8),
+	hardcoral(), anemone(),
+	fish("fish_blue", 0.09, [(0.0, 0.05, 0.02), (0.1, 0.11, 0.04), (0.3, 0.21, 0.07), (0.55, 0.24, 0.075), (0.75, 0.2, 0.07), (0.9, 0.12, 0.05), (1.0, 0.02, 0.012)], blue_col, lin("f2c331"), tail_fork=0.5, dorsal=0.6),
+	fish("fish_butterfly", 0.15, [(0.0, 0.06, 0.02), (0.1, 0.16, 0.03), (0.3, 0.33, 0.045), (0.55, 0.38, 0.05), (0.75, 0.3, 0.045), (0.9, 0.15, 0.035), (1.0, 0.03, 0.01)], butterfly_col, lin("e8b22a"), tail_fork=0.05, dorsal=0.9),
 	fish("fish_damsel", 0.11, [(0.0, 0.05, 0.02), (0.1, 0.11, 0.04), (0.3, 0.2, 0.07), (0.55, 0.23, 0.075), (0.75, 0.2, 0.07), (0.9, 0.12, 0.05), (1.0, 0.02, 0.012)], damsel_col, lin("3c3a30"), tail_fork=0.6, dorsal=0.7),
 ]
 for i, o in enumerate(objs):  # lay them out in a row for the .blend preview

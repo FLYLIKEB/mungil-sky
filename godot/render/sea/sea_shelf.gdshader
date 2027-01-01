@@ -17,5 +17,5 @@ void fragment() {
 	float c = sea_caustic_lite(world, TIME) * under * flat_;
 	float dist = length(world - CAMERA_POSITION_WORLD);
 	c *= 1.0 - smoothstep(0.5 * sea_look.z, sea_look.z, dist);
-	ALBEDO = three_output(vec3(0.95, 0.92, 0.70) * c * 0.42 * (1.0 - 0.7 * sea_look.w));
+	ALBEDO = three_output(vec3(0.95, 0.92, 0.70) * c * 0.6 * (1.0 - 0.7 * sea_look.w));
 }

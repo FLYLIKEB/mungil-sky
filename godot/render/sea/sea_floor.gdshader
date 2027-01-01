@@ -22,9 +22,14 @@ void fragment() {
 	float r = ridge(p);
 	vec3 n = normalize(cross(dFdx(world + vec3(0.0, 0.05 * r, 0.0)), dFdy(world + vec3(0.0, 0.05 * r, 0.0))));  // ripple relief from screen derivatives
 	n *= sign(n.y);
-	vec3 sand = mix(vec3(0.36, 0.27, 0.15), vec3(0.64, 0.51, 0.31), 0.5 + 0.42 * r);
+	vec3 sand = mix(vec3(0.5, 0.41, 0.26), vec3(0.8, 0.69, 0.47), 0.5 + 0.42 * r);
 	float patch = sin(p.x * 0.23 + sin(p.y * 0.31) * 2.0) * cos(p.y * 0.19 - p.x * 0.05);
-	sand = mix(sand, vec3(0.36, 0.38, 0.26), smoothstep(0.55, 0.9, patch) * 0.55);  // algae film
+	sand = mix(sand, vec3(0.42, 0.46, 0.28), smoothstep(0.55, 0.9, patch) * 0.5);  // algae film
+	vec2 cellp = floor(p * 3.0);  // broken shell bits and pebbles in the sand
+	float bit = fract(sin(dot(cellp, vec2(41.3, 289.1))) * 43758.5453);
+	vec2 at = fract(p * 3.0) - 0.5 - 0.3 * (vec2(bit, fract(bit * 7.3)) - 0.5);
+	float shell = (1.0 - smoothstep(0.05, 0.09, length(at * vec2(1.0, 1.6)))) * step(0.78, bit);
+	sand = mix(sand, mix(vec3(0.97, 0.9, 0.82), vec3(0.85, 0.55, 0.45), step(0.93, bit)), shell);
 	float grit = fract(sin(dot(floor(p * 9.0), vec2(12.9898, 78.233))) * 43758.5453);
 	sand *= 0.93 + 0.12 * grit;
 	vec3 lit = sea_light(sand, n, world, TIME, sea_caustic(world, TIME));

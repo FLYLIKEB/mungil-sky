@@ -15,7 +15,7 @@ float h(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
 void vertex() {
 	float id = float(INSTANCE_ID);
 	vec3 seed = vec3(h(id), h(id + 17.1), h(id + 41.7));
-	bead = step(0.88, h(id + 73.3));
+	bead = step(0.8, h(id + 73.3));
 	float speed = bead > 0.5 ? 0.35 + 0.4 * h(id + 5.0) : 0.03 + 0.06 * h(id + 5.0);
 	vec3 eye = CAMERA_POSITION_WORLD;
 	vec3 p = seed * 16.0;
@@ -25,8 +25,8 @@ void vertex() {
 	vec3 local = mod(p - eye + 8.0, 16.0) - 8.0;
 	vec3 site = eye + local;
 	float dist = length(local);
-	alpha = smoothstep(0.35, 1.2, dist) * (1.0 - smoothstep(4.0, 8.0, dist)) * step(site.y, SEA_Y - 0.05) * step(sea_floor_y(site.xz), site.y) * sea_more.y;
-	float size = (bead > 0.5 ? 0.028 + 0.03 * h(id + 9.0) : 0.012 + 0.012 * h(id + 9.0));
+	alpha = smoothstep(0.35, 1.2, dist) * (1.0 - smoothstep(5.0, 8.0, dist)) * step(site.y, SEA_Y - 0.05) * step(sea_floor_y(site.xz), site.y) * sea_more.y;
+	float size = (bead > 0.5 ? 0.035 + 0.04 * h(id + 9.0) : 0.016 + 0.016 * h(id + 9.0));
 	if (placed) {
 		site = MODEL_MATRIX[3].xyz;
 		size = length(MODEL_MATRIX[0].xyz);
@@ -47,5 +47,5 @@ void fragment() {
 	float shine = 1.0 - smoothstep(0.03, 0.14, length(uv - vec2(0.36, 0.34)));
 	vec3 c = mix(vec3(0.95, 0.93, 0.75), vec3(0.8, 1.0, 1.0), bead);
 	ALBEDO = three_output(c * (1.0 - 0.5 * sea_look.w));
-	ALPHA = alpha * mix(0.45 * dust, 0.55 * ring + 0.9 * shine, bead);
+	ALPHA = alpha * mix(0.65 * dust, 0.75 * ring + 1.0 * shine, bead);
 }

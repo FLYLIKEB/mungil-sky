@@ -21,11 +21,14 @@ void vertex() {
 void fragment() {
 	vec3 n = normalize(FRONT_FACING ? nrm : -nrm);
 	vec3 albedo = COLOR.rgb;
-	if (mode == 2) {  // soft coral: white model, coloured per instance (orange, coral red, muted violet)
-		vec3 a = vec3(0.86, 0.36, 0.16);
-		vec3 b = vec3(0.62, 0.12, 0.10);
-		vec3 c = vec3(0.42, 0.22, 0.46);
-		vec3 hue = tint.x < 0.5 ? mix(a, b, tint.x * 2.0) : mix(b, c, tint.x * 2.0 - 1.0);
+	if (mode >= 2) {  // white model, coloured per instance. 2: soft coral, anemones; 3: stony coral (paler)
+		int i = int(tint.x * 5.999);
+		vec3 hue = i == 0 ? vec3(0.95, 0.42, 0.12) : i == 1 ? vec3(0.96, 0.76, 0.16) : i == 2 ? vec3(0.86, 0.36, 0.46)
+			: i == 3 ? vec3(0.52, 0.26, 0.7) : i == 4 ? vec3(0.8, 0.16, 0.12) : vec3(0.98, 0.56, 0.3);  // orange, yellow, coral pink, purple, red, peach
+		if (mode == 3) {
+			hue = i == 0 ? vec3(0.86, 0.7, 0.42) : i == 1 ? vec3(0.62, 0.78, 0.34) : i == 2 ? vec3(0.72, 0.56, 0.82)
+				: i == 3 ? vec3(0.95, 0.82, 0.36) : i == 4 ? vec3(0.42, 0.72, 0.74) : vec3(0.92, 0.6, 0.48);  // tan, lime, lavender, yellow, teal, salmon
+		}
 		albedo *= mix(vec3(1.0), hue, smoothstep(0.35, 0.9, albedo.g));
 	}
 	albedo *= 0.8 + 0.4 * tint.y;
