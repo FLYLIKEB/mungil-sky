@@ -79,6 +79,9 @@ func _init(g: Node) -> void:
 	_key("wind.gust", "돌풍 세기 (배수)", 0, 5, 1.0)
 	_key("leaf.sway", "나뭇잎 빛 흔들림 (배수)", 0, 5, 1.0)
 	_key("water.waves", "물결 세기 (배수)", 0, 5, 1.0)
+	for k: String in WaterLook.KEYS:  # render/water: owner-water-ref.jpg's teal and light net (caustic 0, clear 0 = the current picture)
+		var d: Array = WaterLook.KEYS[k]
+		_key(k, d[0], d[1], d[2], d[3])
 	for k: String in WaterReflect.KEYS:  # render/water: the landscape mirrored in the streams and the sea
 		var d: Array = WaterReflect.KEYS[k]
 		_key(k, d[0], d[1], d[2], d[3])
@@ -167,6 +170,7 @@ func _init(g: Node) -> void:
 	Komorebi.install(baked)  # before the first frame: later changes are uniforms only
 	Glow.install(baked)  # one screen pass, hidden when every value is 0
 	Emitters.install(baked, g.hero, g.view)  # lights of the world, into the glow pass each frame
+	WaterLook.install(baked)  # before WaterReflect: the mirror lies over the light net
 	WaterReflect.install(baked)  # before the first frame: later changes are uniforms only
 	_sea = SeaLook.install(g)  # after Toon: its shaders read the toon globals
 	_patch_shaders()
@@ -292,6 +296,7 @@ func apply(data: Dictionary) -> void:
 		game.baked.set_uniform(&"tune_shaft", _num("sun.shafts"))
 	if groups.has("water"):
 		game.baked.set_uniform(&"tune_water", _num("water.waves"))
+		WaterLook.set_values(_num("water.caustic"), _num("water.caustic.size"), _num("water.caustic.speed"), _color("water.teal"), _num("water.clear"))
 		WaterReflect.set_values(_num("water.reflect"), _num("water.ripple"), _num("water.fresnel"), _num("water.sky"), _num("water.res"), _num("water.rate"))
 	if groups.has("komorebi"):
 		Komorebi.set_values(_num("komorebi.strength"), _num("komorebi.size"), _num("komorebi.soft"), _num("komorebi.glow"))
