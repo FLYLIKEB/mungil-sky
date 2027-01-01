@@ -344,8 +344,10 @@ static func wave_site(space: Object, i: int, site: Dictionary, type: String, peo
 
 ## battleView(camera, p, f, space, dt): lift the camera over the duel until
 ## both fighters are clear. `state` is this camera's memory ({} = none).
-static func battle_view(cam: Camera3D, state: Dictionary, p: Object, f: Variant, space: Object, dt: float) -> void:
-	if not f is Dictionary or not Tour._t(f.get("hp")) or not Tour._t(f.get("active")) or Tour._t(p.get("auto")) or distance(p, f) > 6.0:
+## keep (stage17, the sword melted): the soothing is framed in the tour too, from the approach to the walk-out.
+static func battle_view(cam: Camera3D, state: Dictionary, p: Object, f: Variant, space: Object, dt: float, keep := false) -> void:
+	var on: bool = f is Dictionary and (Tour._t(f.get("hp")) or (keep and Tour._t(f.get("exit")))) and (keep or (Tour._t(f.get("active")) and not Tour._t(p.get("auto"))))
+	if not on or distance(p, f) > (9.0 if keep else 6.0):
 		state.clear()
 		return
 	var g := int(p.ground)
@@ -356,6 +358,46 @@ static func battle_view(cam: Camera3D, state: Dictionary, p: Object, f: Variant,
 	var z := (a.z + b.z) / 2.0
 	var y := (a.y + b.y) / 2.0
 	var clear := func(e: Vector3) -> bool: return space.view(g, a, b, e)
+	if keep:  # a steady side-on shot of both, clear to their feet (else the other side, else raised); eased, not cut
+		var line := atan2(b.x - a.x, b.z - a.z)
+		var feet := func(e: Vector3) -> bool: return clear.call(e) and space.view(g, a - Vector3(0.0, 0.55, 0.0), b - Vector3(0.0, 0.5, 0.0), e)
+		var r := maxf(4.6, Vector2(b.x - a.x, b.z - a.z).length() * 1.3 + 2.8)
+		if not state.has("yaw"):
+			var now := atan2(eye.x - x, eye.z - z)
+			var left := line + PI / 2.0 + 0.35  # swung a little behind 문길 (towards line + PI)
+			var right := line - PI / 2.0 - 0.35
+			state.yaw = left if absf(angle_difference(now, left)) < absf(angle_difference(now, right)) else right
+		if Tour._t(f.get("exit")) and state.has("at"):  # walking off: the eye keeps its place (moving as 문길 moves) and stays on him; the animal goes out of the shot
+			if not state.has("stay"):
+				state.stay = a
+			var moved: Vector3 = a - (state.stay as Vector3)
+			cam.look_at_from_position((state.at as Vector3) + moved, a.lerp(b, 0.25 * clampf(1.0 - moved.length() / 3.0, 0.0, 1.0)), Vector3.UP)
+			return
+		var want := Vector3.ZERO
+		var found := false
+		var sides: Array[float] = [float(state.yaw), float(state.yaw) + PI + (-0.7 if angle_difference(line, float(state.yaw)) < 0.0 else 0.7)]
+		if state.get("flip", false):
+			sides.reverse()
+		for side: float in sides:
+			var up := 0.0
+			while up <= 3.2:
+				var e := Vector3(x + sin(side) * r, y + 1.8 + up, z + cos(side) * r)
+				if feet.call(e):
+					want = e
+					found = true
+					state.flip = side != float(state.yaw)  # keep to the side that worked: no swinging round each frame
+					break
+				up += 0.4
+			if found:
+				break
+		if not found:
+			want = Vector3(x + sin(float(state.yaw)) * r, y + 5.0, z + cos(float(state.yaw)) * r)
+		var at: Vector3 = want if not state.has("at") else (state.at as Vector3).lerp(want, 1.0 - exp(-dt * 3.0))
+		state.at = at
+		state.i = g
+		state.lift = 0.0
+		cam.look_at_from_position(at, Vector3(x, y, z), Vector3.UP)
+		return
 	var old := state.duplicate()
 	if (old.is_empty() or float(old.lift) < 0.015) and clear.call(eye) and Vector2(eye.x - p.x, eye.z - p.z).length() > 2.4:
 		state.clear()

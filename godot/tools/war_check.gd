@@ -1,6 +1,6 @@
 extends SceneTree
 ## issue 12 (전쟁의 흔적): the broken spears, the left coat and the burnt ferry-keeper's house load inked and lit on 솔재,
-## clear of the stops, the flight pad and the strait where the broken 백합교 would go (운룡's side places it); he and the
+## clear of the stops, the flight pad and the broken 백합교's deck (systems/bridge); he and the
 ## animals go round them; #use by the spears shows the 묵념 picture and bows his head, it lifts by itself or at once on
 ## a press / the stick / Space; the house follows the rebuild stage; the tour bows once a lap and goes on.
 ##   godot --headless --path . --fixed-fps 60 --script res://tools/war_check.gd -- --mode=play [--grass=1]
@@ -8,7 +8,6 @@ extends SceneTree
 
 const GLBS := ["res://assets/war/war_spears.glb", "res://assets/war/war_armour.glb", "res://assets/war/war_house.glb"]
 const PAD := Vector3(-20.6, 0.0, -15.5)  # the lily flight pad on 솔재's north-west tip (radius about 2.2)
-const BRIDGE := Vector3(-23.5, 0.0, -18.0)  # REPORT proposal A: 솔재's end of the narrowest strait, left free
 
 var fails := 0
 var g: Node
@@ -115,7 +114,8 @@ func _process(_dt: float) -> bool:
 						by = s
 				var need := 4.5 if k == "house" else 3.0
 				ok(edge < -1.0 and worst > need, "the %s: %.1f m in from the rim, %.1f m from the nearest stop (%s)" % [k, -edge, worst, by])
-				ok(Vector2(at.x - BRIDGE.x, at.z - BRIDGE.z).length() > 3.0, "the %s leaves the strait's bridge site free (%.1f m)" % [k, Vector2(at.x - BRIDGE.x, at.z - BRIDGE.z).length()])
+				var off := BrokenBridge.local(at.x, at.z)
+				ok(absf(off.x) > BrokenBridge.HALF + 0.8 or off.y < -3.5, "the %s stands off the broken bridge's deck (across %.1f, along %.1f)" % [k, off.x, off.y])
 			var st := WarTraces.stand_point()
 			ok(Terrain.gap(0, st.x, st.z) < -1.5, "his 묵념 point is on the grass, %.1f m in from the rim" % -Terrain.gap(0, st.x, st.z))
 			# he goes round them, through the game's own Obstacles

@@ -117,8 +117,9 @@ static func level_of(journey: Dictionary) -> int:
 
 
 ## The duel that opens here now (its area's errand done, not yet won), or "".
+## stage17: none after the sword is melted (06-empty-room: every spar is over the sword, and all come before 6-8).
 func due(ground: int) -> String:
-	if not on:
+	if not on or Journey.calm(j):
 		return ""
 	for k: String in duels:
 		var x: Dictionary = duels[k]

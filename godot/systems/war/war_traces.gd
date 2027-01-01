@@ -9,12 +9,12 @@
 # Quiet, not grim: no bodies, no blood, nobody's side made the better one. No words: #use by the spears shows a
 # chrysanthemum; 문길 stands facing the strait with his head bowed (묵념) for a few breaths; any press or the stick ends it.
 # The tour does it once a lap ("묵념 · 솔재 나루터").
-# The broken bridge itself is NOT made here: 운룡's side is choosing its place (REPORT: the strait next to the flight pad).
+# The broken bridge itself is systems/bridge/broken_bridge.gd; the spears stand at its bridgehead.
 class_name WarTraces
 extends Node3D
 
 const ISLAND := 0
-const SPEARS := Vector3(-26.0, 2.53, -15.3)  # x, turn, z: +Z looks north-east over the strait (이슬터, the old bridgehead by the pad)
+const SPEARS := Vector3(-23.44, -2.443, -17.1)  # x, turn, z: beside the broken 백합교's bridgehead (BrokenBridge: across -3.4, along -0.5), +Z along the bridge to 이슬터
 const ARMOUR := Vector3(-22.9, PI / 2.0, -12.5)  # beside the path's west loop, facing it
 const HOUSE := Vector3(-20.0, 0.0, -9.6)  # inside the loop, the front (+Z) to the path
 const STAND := Vector3(0.0, 0.0, -0.95)  # his point in the spears' frame: behind them, facing +Z

@@ -129,6 +129,7 @@ var rebuild: RebuildView  # issue 6: the 빈 다실's rebuild stages read withou
 var decor: TearoomDecor  # issue 7: 다실 꾸미기, a scroll, a flower and my bowls in the hall (systems/decor)
 var night: NightPlay  # issue 8: 밤의 놀이, fireflies and the camps' lanterns after dark (systems/night)
 var paths: PathProps  # issue 10: 길과 풍경, the cairn he stacks and what stands along the ways (systems/path_props)
+var bridge: BrokenBridge  # 끊긴 백합교 자리 (systems/bridge)
 var war: WarTraces  # issue 12: 전쟁의 흔적 by the old bridgehead and the ferry-keeper's house (systems/war)
 var rest_spots: RestSpots  # issue 11: 쉬는 자리, the 평상 under a 처마 on 솔재 where he sits and looks out (systems/rest_spots)
 var ride: RidePlay  # ride-giant: 운룡, called from the 안개산 summit over the cloud sea (systems/ride)
@@ -280,6 +281,8 @@ func _ready() -> void:
 	obstacles.far.append_array(WarTraces.solids())
 	for c: Vector4 in WarTraces.circles():
 		space.add_solid(WarTraces.ISLAND, c.x, c.y, c.z, c.w)
+	bridge = BrokenBridge.attach(baked.get_parent(), baked)  # 끊긴 백합교: never rebuilt
+	player.solids.append_array(BrokenBridge.solids())  # the piers, for the swimmer
 	weather_view = WeatherView.attach(baked.get_parent())  # issue 5: rain, mist, snow and the bush in its season
 	weather_view.dress(garden_stage.props.bush as Node3D, float(MakingStage.SURFACE.bush))
 	rebuild = RebuildView.attach(baked, Vector3(float(hall.x), float(hall.y), float(hall.z)))  # issue 6
@@ -942,9 +945,20 @@ func _lamp_halo() -> MeshInstance3D:
 
 func _sixth_camera() -> void:
 	var xf := Anhaesan.site()
-	if _sixth >= SIXTH_WALK:  # stage16: the path below the gate, from the yard: the walkers come up towards us
-		cam.global_position = _on_ground(xf * PATH_EYE) + Vector3(0.0, 2.0, 0.0)
-		cam.look_at(_on_ground(xf * PATH_AIM) + Vector3(0.0, 1.0, 0.0), Vector3.UP)
+	if _sixth >= SIXTH_WALK:
+		var eye := PATH_EYE
+		var aim := PATH_AIM
+		if str(journey.get("sword", "")) != "melted":  # stage17: side-on from the far side of the path, 문길 and the guest both in; the fox sits behind him, away from us
+			var mid := (_on_ground(xf * KEPT_MUNGIL) + _on_ground(xf * KEPT_GUEST)) * 0.5  # at their own ground (the slope falls away towards us)
+			var e := xf * KEPT_EYE
+			cam.global_position = Vector3(e.x, mid.y + 1.75, e.z)
+			cam.look_at(mid.lerp(_on_ground(xf * KEPT_MUNGIL), 0.6) + Vector3(0.0, 1.2, 0.0), Vector3.UP)  # on 문길, the guest's shoulder in the near edge
+			return
+		elif _sixth >= SIXTH_WALK + ARRIVE:  # stage17: the three at the gate, together, from inside it looking down at them
+			eye = GATE_EYE
+			aim = GATE_AIM
+		cam.global_position = _on_ground(xf * eye) + Vector3(0.0, 2.0, 0.0)
+		cam.look_at(_on_ground(xf * aim) + Vector3(0.0, 1.0, 0.0), Vector3.UP)
 		return
 	cam.global_position = xf * SIXTH_EYE  # stage16: from the back yard's rise, where each room has its own window
 	cam.look_at(xf * SIXTH_AIM, Vector3.UP)
@@ -952,6 +966,13 @@ func _sixth_camera() -> void:
 
 const PATH_EYE := Vector3(3.2, 0.0, 21.0)  # beside the path just outside the gate, a 3/4 view down it (not through the gate posts)
 const PATH_AIM := Vector3(-0.3, 0.0, 27.5)
+const ARRIVE := 7.4  # s after the path shot turns when the last walker has stopped at the gate (0.5 × 2 + WALK_S, a little over)
+const GATE_EYE := Vector3(0.35, 0.0, 18.4)  # inside the gate, just off its middle (a post and its lantern stand to either side), looking out at the three
+const GATE_AIM := Vector3(-0.2, 0.0, 24.0)
+const KEPT_EYE := Vector3(-1.4, 0.0, 27.6)  # over the guest's shoulder (he walks up past it into the frame), 문길's face beyond him
+const KEPT_MUNGIL := UP_TO + Vector3(2.2, 0.0, 0.8)  # 문길 out past the gate
+const KEPT_GUEST := UP_TO + Vector3(0.6, 0.0, 3.0)  # where the night guest stops, a step below him
+const KEPT_FOX := Vector3(3.0, 0.0, 22.6)  # behind and beside 문길, on the side away from the camera
 
 
 func _on_ground(w: Vector3) -> Vector3:
@@ -984,10 +1005,10 @@ func _sixth_ends() -> void:
 			cast.set_away(who[i], true)
 		var side := (float(i) - (who.size() - 1) * 0.5) * 0.9
 		var to := UP_TO + Vector3(side, 0.0, 0.8 * i) + (Vector3(0.6, 0.0, 3.0) if not melted else Vector3.ZERO)  # the guest stops a step below 문길
-		_sixth_walkers.append([body, xf * (UP_FROM + Vector3(side * 0.6, 0.0, 2.2 * i)), xf * to, 0.9 * i])
+		_sixth_walkers.append([body, xf * (UP_FROM + Vector3(side * 0.6, 0.0, 1.3 * i)), xf * to, 0.5 * i])  # stage17: close together, one group
 		_sixth_lamps.append(body)
 	if not melted:  # 문길 goes out to meet the guest: past the gate, facing down the path, a lamp's glow beside him
-		var at := _on_ground(xf * (UP_TO + Vector3(2.2, 0.0, 0.8)))  # out past the gate, beside the path shot's line of sight (the guest comes up on it)
+		var at := _on_ground(xf * KEPT_MUNGIL)
 		player.x = at.x
 		player.y = at.y
 		player.z = at.z
@@ -1008,11 +1029,20 @@ func _sixth_walk() -> void:
 		var k := clampf((tt - float(w[3])) / WALK_S, 0.0, 1.0)
 		var a: Vector3 = w[1]
 		var b: Vector3 = w[2]
-		var at := _on_ground(a.lerp(b, k))
-		var walking := k > 0.0 and k < 1.0
-		n.position = at + Vector3(0.0, absf(sin(_sixth * 9.0)) * 0.05 if walking else 0.0, 0.0)  # the rebuild helpers' walk
 		var face := b - a
-		n.rotation.y = atan2(face.x, face.z)
+		gait(n, _on_ground(a.lerp(b, k)), atan2(face.x, face.z), a.distance_to(b) * k, 1.0 if k > 0.0 and k < 1.0 else 0.0)
+
+
+const STEP := 0.62  # m a step
+## stage17: a walk for the one-piece cast bodies (no bones): two bobs a stride, the weight rolling from foot to
+## foot, a small lean into the slope and the robe settling on each footfall (a squash). `gone` = metres walked.
+static func gait(n: Node3D, at: Vector3, yaw: float, gone: float, moving: float) -> void:
+	var ph := gone / STEP * PI
+	var fall := absf(sin(ph))
+	n.position = at + Vector3(0.0, 0.045 * fall * moving, 0.0)
+	n.rotation = Vector3(0.05 * moving, yaw, 0.045 * sin(ph) * moving)
+	var squash := 0.022 * (1.0 - fall) * moving
+	n.scale = Vector3(1.0 + squash * 0.5, 1.0 - squash, 1.0 + squash * 0.5)
 
 
 ## main.js $('continue').onclick
@@ -1694,6 +1724,11 @@ func _keys() -> void:
 ## autoplay-story: while a making is open the fox (the companion or a wild one near) sits a step behind and to the left of the camera, facing the
 ## work, so it never walks through the hands' shot. ponytail: the seat is not checked against rocks (out of shot).
 func _making_seat() -> Dictionary:
+	if _sixth >= SIXTH_WALK and str(journey.get("sword", "")) != "melted":  # stage17: the kept end: out of the side-on shot's way
+		var sx := Anhaesan.site()
+		var fs := sx * KEPT_FOX
+		var fw := sx.basis * Vector3(0.0, 0.0, 1.0)
+		return {"x": fs.x, "z": fs.z, "yaw": atan2(fw.x, fw.z)}
 	if haru and haru.busy():
 		return haru.fox_seat()  # char-future-girl: the fox waits at his side, out of the shot
 	if vista and vista.busy():
@@ -1988,6 +2023,8 @@ func _hero_state() -> String:
 	for k: String in ["slash", "dodge"]:
 		if Tour._t(journey.get(k)):
 			return k
+	if Tour._t(journey.get("soothe")):
+		return "calm"
 	if Tour._t(journey.get("harvest")):
 		return "pick"
 	if Tour._t(journey.get("hurt")):
@@ -1997,7 +2034,7 @@ func _hero_state() -> String:
 
 func _hero_j() -> Dictionary:
 	var out := {}
-	for k: String in ["slash", "dodge", "hurt", "drink", "harvest", "combo", "counter", "bright"]:
+	for k: String in ["slash", "dodge", "hurt", "drink", "harvest", "combo", "counter", "bright", "soothe"]:
 		out[k] = journey.get(k, 0)
 	return out
 

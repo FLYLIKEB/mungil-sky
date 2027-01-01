@@ -331,6 +331,7 @@ static func swim_step(p: Player, dt: float, x: float, z: float) -> void:
 	p.vz += (z * 7.0 - p.vz) * blend
 	p.x += p.vx * dt
 	p.z += p.vz * dt
+	p._resolve_scenery()  # 끊긴 백합교: round the piers (the islands' scenery stands far above the water)
 	p.dive = maxf(0.0, p.dive - dt)
 	var level := -15.9 - (2.5 * sin(PI * p.dive / 1.15) if p.dive > 0.0 else 0.0)
 	p.vy = (level - p.y) * blend / dt

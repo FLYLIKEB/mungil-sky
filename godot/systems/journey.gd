@@ -33,7 +33,7 @@ const TEAS := {
 	"dark": ["흑차", 100, 4, "비 온 뒤 숲", "회피 연장"],
 	"matcha": ["말차 · 녹차", 78, 0, "고운 새싹과 크림", "기력과 보호"],
 }
-const TIMERS := ["slash", "chain", "counter", "impact", "dodge", "guard", "hurt", "rest", "drink", "harvest", "clear", "roast", "bright", "strong"]
+const TIMERS := ["slash", "chain", "counter", "impact", "dodge", "guard", "hurt", "rest", "drink", "harvest", "clear", "roast", "bright", "strong", "soothe"]
 
 
 static func _t(v: Variant) -> bool:
@@ -198,7 +198,7 @@ static func calm(j: Dictionary) -> bool:
 static func _calm(j: Dictionary, f: Dictionary, d: float) -> String:
 	if _n(f.get("wind")) > 0.0 or _n(j.get("rest")) > 0.0:
 		return ""
-	j.harvest = 0.5
+	j.soothe = 1.3  # stage17: the low crouch, one hand held out long toward the animal (hero_rig "calm")
 	j.rest = 0.6
 	if not _t(f.get("hp")) or d > 2.7:
 		return ""
@@ -214,6 +214,7 @@ static func _calm(j: Dictionary, f: Dictionary, d: float) -> String:
 static func _home(f: Dictionary) -> void:
 	f.hp = 0.0
 	f.calm = 0.0
+	f.soothed = true  # stage17: the walk-out keeps its head and tail low (combat _pose)
 	f.wind = 0.0
 	f.active = false
 	f.wait = 5.0
@@ -305,7 +306,7 @@ static func enemy_turn(p: Object, j: Dictionary, dt: float, dodge: float, spawn_
 				f.wait = 0.75
 				return ""
 			_assign(f, site)
-			f.merge({"calm": 0.0, "exit": 0.0, "wave": float(next), "type": type, "hp": 5.0 + 2.0 * next, "cycle": float(next), "wind": 0.0,
+			f.merge({"calm": 0.0, "soothed": false, "exit": 0.0, "wave": float(next), "type": type, "hp": 5.0 + 2.0 * next, "cycle": float(next), "wind": 0.0,
 				"block": 0.0, "broken": 0.0, "cool": 1.2, "active": false}, true)
 			return type + " · 왼쪽 길에 나타났다"
 	if not _t(f.get("hp")) or _t(p.get("auto")):

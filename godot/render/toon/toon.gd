@@ -142,6 +142,19 @@ static func _hull_mesh(mesh: Mesh) -> ArrayMesh:
 			idx.resize(pos.size())
 			for i in pos.size():
 				idx[i] = i
+		# night-gfx: grove leaf cards (CUSTOM2.w > 0.5, tree_grove.gd) are cut out by the atlas and grown and
+		# fluttered in the vertex program; a plain shell of the whole card drew dark patches over the crowns.
+		# The trunks and branches keep their line.
+		var c2: Variant = a[Mesh.ARRAY_CUSTOM2]
+		if c2 is PackedFloat32Array and (c2 as PackedFloat32Array).size() == pos.size() * 4:
+			var cards := c2 as PackedFloat32Array
+			var kept := PackedInt32Array()
+			for t in range(0, idx.size() - 2, 3):
+				if cards[idx[t] * 4 + 3] <= 0.5:
+					kept.append_array([idx[t], idx[t + 1], idx[t + 2]])
+			idx = kept
+			if idx.is_empty():
+				continue
 		var sums := {}  # quantised position -> summed face normal
 		var keys := PackedVector3Array()
 		keys.resize(pos.size())

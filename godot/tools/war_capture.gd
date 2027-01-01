@@ -71,7 +71,7 @@ func _f(x: float, turn: float, z: float) -> Transform3D:
 
 
 func _spears() -> Transform3D:
-	return _f(-26.0, 2.53, -15.3)
+	return _f(-23.44, -2.443, -17.1)
 
 
 func _armour() -> Transform3D:

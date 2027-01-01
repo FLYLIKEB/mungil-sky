@@ -53,7 +53,15 @@ static func radius0(i: int, angle: float) -> float:
 
 static func gap(i: int, x: float, z: float) -> float:
 	var a := island(i)
-	return Vector2(x - a.x, z - a.z).length() - radius(i, atan2(z - a.z, x - a.x))
+	return minf(Vector2(x - a.x, z - a.z).length() - radius(i, atan2(z - a.z, x - a.x)), BrokenBridge.deck_gap(i, x, z))  # 끊긴 백합교: the deck strips
+
+
+static func height(i: int, x: float, z: float) -> float:
+	var h := height0(i, x, z)
+	if BrokenBridge.deck_gap(i, x, z) > 0.0:
+		return h
+	var a := island(i)
+	return BrokenBridge.height(i, x, z, h, Vector2(x - a.x, z - a.z).length() <= radius(i, atan2(z - a.z, x - a.x)))  # 끊긴 백합교
 
 
 static func _point(i: int, angle: float, r: float) -> Vector2:
@@ -71,7 +79,7 @@ static func _layout(i: int) -> Dictionary:
 	return _layouts[i]
 
 
-static func height(i: int, x: float, z: float) -> float:
+static func height0(i: int, x: float, z: float) -> float:
 	var a := island(i)
 	var d := Vector2(x - a.x, z - a.z).length() - a.w
 	if d <= 0.0:

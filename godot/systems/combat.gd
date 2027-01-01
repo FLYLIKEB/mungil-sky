@@ -241,7 +241,7 @@ func guard_fox(_fox_space: Object, i: int, pos: Vector3, goal: Vector3, yaw: flo
 ## frame; slashes are mostly made standing, so the two rarely meet.
 func face(current: float, dt: float) -> float:
 	var f := foe()
-	if _n(j.get("slash")) <= 0.0 or f.is_empty():
+	if (_n(j.get("slash")) <= 0.0 and _n(j.get("soothe")) <= 0.0) or f.is_empty():  # stage17: the held-out hand faces the animal too
 		return current
 	var angle := atan2(float(f.x) - p.x, float(f.z) - p.z)
 	return current + atan2(sin(angle - current), cos(angle - current)) * (1.0 - exp(-14.0 * dt))
@@ -291,7 +291,7 @@ func camera(cam: Camera3D, dt: float, t: float, active := true) -> void:
 	if impact > 0.0 and not Tour._t(j.get("phase")):
 		cam.global_position += Vector3(impact * 0.24 * sin(t * 141.0), impact * 0.17 * cos(t * 117.0), 0.0)
 	if active:
-		CombatSpace.battle_view(cam, _eye, p, foe(), space, dt)
+		CombatSpace.battle_view(cam, _eye, p, foe(), space, dt, Journey.calm(j))
 
 
 static func _n(v: Variant) -> float:
@@ -453,7 +453,8 @@ func _pose(a: Dictionary, t: float, f: Dictionary, i: int, type: String) -> void
 	var leap := sin(PI * clampf(_n(f.get("swing")) / 0.35, 0.0, 1.0))
 	var rear := wind * 0.39 if f.get("style") == "slam" else 0.0
 	var bob := 0.012 * sin(3.0 * t) + 0.031 * speed * absf(sin(phase))
-	var crouch := 0.09 * guard + 0.192 * stun + 0.125 * wind + 0.086 * recoil
+	var low := 1.0 - smoothstep(2.1, 2.5, exit) if f.get("soothed") == true and exit > 0.0 else 0.0  # stage17: settled, head and tail low on the way out
+	var crouch := 0.09 * guard + 0.192 * stun + 0.125 * wind + 0.086 * recoil + 0.05 * low
 	root.position = Vector3(f.x, Terrain.height(i, f.x, f.z), f.z)
 	root.rotation = Vector3(0.0, facing, 0.0)
 	var surge := leap * (0.62 if rush else 0.31) - recoil * 0.21 - wind * 0.081 - rock_back
@@ -466,12 +467,15 @@ func _pose(a: Dictionary, t: float, f: Dictionary, i: int, type: String) -> void
 	var blink := maxf(0.0, 1.0 - absf(fmod(t + float(coat[0]), 4.71) - 2.54) * 10.0)
 	(a.eyes as Node3D).scale.y = maxf(0.08, 1.0 - maxf(blink, maxf(0.87 * recoil, 0.38 * stun)))
 	head.rotation.z += 0.072 * sin(t * 1.63) * (1.0 - speed) * (1.0 - wind)
+	head.rotation.x += 0.42 * low
 	head.position.y = (0.093 if type == "멧돼지" else (0.29 if type == "반달가슴곰" else 0.244)) + 0.011 * sin(t * 2.3) + 0.014 * speed * sin(phase)
 	var tail: Array = a.tail
 	for k in tail.size():
 		var bone: Node3D = tail[k]
 		bone.rotation.y = sin(t * 1.85 - 0.41 * k) * 0.122 + 0.069 * wind
 		bone.rotation.x = ((-0.23 if k == 0 else 0.81) if type == "멧돼지" else (-0.69 + wind * 0.45 if k == 0 else (0.162 if k > 4 else 0.039)))
+		if low > 0.0 and type != "멧돼지":
+			bone.rotation.x -= (0.55 if k == 0 else 0.06) * low
 	# Solve a two-link leg to each paw target; fore elbows and rear knees bend opposite ways.
 	for l: Dictionary in a.legs:
 		var front: bool = l.front

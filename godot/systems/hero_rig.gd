@@ -310,6 +310,18 @@ func update(t: float, dt: float, state: String, j: Dictionary = {}) -> void:
 		head.rotation.y = 0.12 * sin(_reach)
 		sheath.rotation.x = -0.26
 	var shoulder := Quaternion.IDENTITY
+	# stage17 (8장, 칼을 녹인 뒤): "몸을 낮추고 향 나는 잎을 비벼 내민다" (06-empty-room 6-8). Down low, leaning in,
+	# one hand held out long toward the animal; in quickly, held, eased off (journey soothe 1.3 s).
+	var offer := 0.0
+	if state == "calm":
+		var u := 1.0 - clampf(float(j.get("soothe", 0.0)) / 1.3, 0.0, 1.0)
+		offer = _ss(u, 0.0, 0.15) * (1.0 - _ss(u, 0.86, 1.0))
+		pivot.position.y = 0.83 - 0.3 * offer
+		pivot.rotation.x = 0.42 * offer
+		torso.rotation.y = -0.18 * offer
+		head.rotation.x = -0.5 * offer  # eyes up on the animal over the lean
+		head.rotation.y = 0.12 * offer
+		shoulder = pivot.quaternion * torso.quaternion
 	if strike:
 		var windup := sin(PI * clampf(cut / 0.3, 0.0, 1.0))
 		var turn := 0.67 if counter else (0.42 if heavy else (0.92 if diagonal else -0.96))
@@ -378,6 +390,14 @@ func update(t: float, dt: float, state: String, j: Dictionary = {}) -> void:
 			head.rotation.x = -0.55 * evade
 		if state == "hurt":
 			pivot.rotation.x = -0.38
+		if offer > 0.0:
+			if s == 1.0:
+				arm.quaternion = arm.quaternion.slerp(_arc_q(DOWN, shoulder.inverse() * Vector3(-0.1, -0.2, 1.0).normalized()), offer)
+			else:
+				arm.rotation.x = 0.32 * offer
+				arm.rotation.z = s * (0.18 + 0.2 * offer)
+			leg.rotation.x = (-0.95 if s == 1.0 else -0.35) * offer
+			knee.rotation.x = (1.45 if s == 1.0 else 1.0) * offer
 		if state == "pick":
 			pivot.rotation.x = 0.79
 			arm.rotation.x = -0.5

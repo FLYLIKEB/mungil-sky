@@ -88,10 +88,11 @@ func update(t: float, p: Object, j: Dictionary, f: Dictionary, y: float) -> void
 		if m != _lane:
 			m.scale = Vector3.ONE * reach
 	_edge.visible = strike and not rush
-	_opacity(_edge, 0.83 * swing)
+	var soft := 0.35 if Journey.calm(j) else 1.0  # stage17: after the sword is melted the animal's swipe is small and faint
+	_opacity(_edge, 0.83 * swing * soft)
 	_edge.position = Vector3(-0.22 if slam else 0.0, 1.01 if slam else 0.88, 0.42 if slam else 0.14)
 	_edge.rotation = Vector3(0.0 if slam else PI / 2.0, -PI / 2.0 if slam else 0.0, -1.55 * progress if slam else 0.54 - 1.2 * progress)
-	_edge.scale = Vector3.ONE * (1.36 + 0.61 * swing)
+	_edge.scale = Vector3.ONE * (1.36 + 0.61 * swing) * (0.6 if soft < 1.0 else 1.0)
 	_shock.visible = strike and (slam or rush)
 	_shock.position.z = 0.71 if rush else 0.0
 	_shock.scale = Vector3.ONE * (0.42 + progress * (reach if slam else 1.22))
