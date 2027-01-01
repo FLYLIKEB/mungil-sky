@@ -81,8 +81,9 @@ func animal(j: Dictionary, home: int, sp: String) -> Variant:
 	if TourTable.RESIDENTS.has(sp):
 		if Petting.peaceful_species(home, Wildlife.foe(j, home)) != sp:
 			return null  # the waves are not cleared: no resident yet
-		var pos := petting.resident.root.position if petting.resident.island == home else FoxSpace.place(home, "den")
-		return {"x": pos.x, "z": pos.z, "alarm": 0, "trust": trust, "ready": ready}
+		var here: bool = petting.resident.island == home
+		var pos := petting.resident.root.position if here else FoxSpace.place(home, "den")
+		return {"x": pos.x, "z": pos.z, "alarm": 0, "trust": trust, "ready": ready, "absent": not here}
 	var list: Array[Wildlife.Animal] = []
 	list.append_array(petting.pets)
 	list.append_array(petting.small)

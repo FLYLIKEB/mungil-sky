@@ -168,7 +168,12 @@ func place_camera(cam: Camera3D, aspect: float) -> void:
 			eye = Vector3(x - dx * 3.0, focus + 0.7, z - dz * 3.0)
 		if y < -16.6:
 			eye.y = y + 1.15 + sin(clampf(pit, -0.12, 0.24)) * 1.8
+	var boom := Vector2(eye.x - x, eye.z - z).length()
 	eye = _clear_view(eye, focus)
+	# coordinator (a2, merchant door): a wall pulls the boom in and the original keeps its yaw, so the
+	# camera hugs 문길's back. While walking, swing it behind the heading until the boom is free.
+	if boom > 0.5 and Vector2(eye.x - x, eye.z - z).length() < boom * 0.45 and speed() > 0.25 and not swim and not climb:
+		yaw = lerp_angle(yaw, heading - PI, 0.04)
 	cam.look_at_from_position(eye, Vector3(x, focus, z), Vector3.UP)
 
 

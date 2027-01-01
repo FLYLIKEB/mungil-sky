@@ -272,6 +272,9 @@ func _bond(tour: Tour, p: Object, j: Dictionary) -> Variant:
 			return null  # wait for the resident until the table's timeout
 		_finish(tour, "대상 없음" if _missing == "" else "연결 전: " + _missing)
 		return null
+	if Tour._t(a.get("absent")) and tour.age > 10.0:  # coordinator: no 90 s idle at an empty den
+		_finish(tour, "상주 없음")
+		return null
 	match _sub:
 		0:
 			if Tour._t(a.get("alarm")):
