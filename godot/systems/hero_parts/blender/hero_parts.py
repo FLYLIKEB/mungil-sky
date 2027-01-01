@@ -93,10 +93,11 @@ def lerp(a, b, t):
     return a + (b - a) * t
 
 
-def lock(part, pts, width, thick, base, flick_out=None):
-    """character.js lock(): a tapered flattened tube, with the sheen band along it."""
+def lock(part, pts, width, thick, base, N=10, K=22):
+    """character.js lock(): a tapered flattened tube, with the sheen band along it.
+    The root is thin and sinks into the shell (no round blob), the tip is pointed."""
+    pts = [clear(p) for p in pts]
     rows = []
-    N, K = 16, 28
     for j in range(K + 1):
         t = j / K
         at = catmull(pts, t)
@@ -104,63 +105,129 @@ def lock(part, pts, width, thick, base, flick_out=None):
         out = (at - CAP_C).normalized()
         side = dn.cross(out).normalized()
         normal = side.cross(dn).normalized()
-        # Round root, pointed tip (the old locks end blunt).
-        taper = math.sin(0.5 * PI * min(1.0, (t + 0.06) / 0.3)) ** 0.6 * min(1.0, ((1 - t) / 0.7) ** 0.8)
+        taper = math.sin(0.5 * PI * min(1.0, (t + 0.02) / 0.22)) ** 0.9 * min(1.0, ((1 - t) / 0.75) ** 0.85)
         rows.append([at + side * width * math.cos(u / N * TAU) * taper + normal * thick * math.sin(u / N * TAU) * taper
                      for u in range(N)])
 
     def col(j, i):
         t = j / K
         u = i / N
-        band = math.exp(-(((t - 0.36 - 0.04 * math.cos(TAU * u)) / 0.09) ** 2))
+        band = math.exp(-(((t - 0.3 - 0.04 * math.cos(TAU * u)) / 0.08) ** 2))
         silk = 0.5 + 0.5 * math.cos(TAU * u + t * 0.7)
-        return mixc(base, SHEEN, band * (0.06 + 0.2 * silk) + 0.04 * silk ** 5)
+        return mixc(base, SHEEN, band * (0.05 + 0.17 * silk) + 0.04 * silk ** 5)
     s = part.grid(rows, col)
     part.cap(s, N, catmull(pts, 0.0), col(0, 0), flip=True)
     part.cap(s + K * N, N, catmull(pts, 1.0), col(K, 0))
 
 
+# character.js face cross-sections [y, half width, back depth d, z] (see hero_cheek.py):
+# below the ears the head skin bulges past the back-of-head oval, so hair points are
+# pushed out of that ellipse (x / w, z / d) to keep the locks on top of the skin.
+FACE = [(-0.228, 0.004, 0.016, 0.081), (-0.22, 0.05, 0.067, 0.052), (-0.195, 0.087, 0.109, 0.023),
+        (-0.16, 0.119, 0.137, 0.008), (-0.105, 0.146, 0.155, 0.001), (-0.045, 0.166, 0.162, 0.0),
+        (0.01, 0.171, 0.161, 0.0), (0.076, 0.174, 0.161, 0.0)]
+
+
+def clear(p, gap=1.13):
+    if p.y < -0.228 or p.y > 0.07 or p.z > 0.03:
+        return p
+    i = next(k for k, a in enumerate(FACE) if a[0] >= p.y)
+    a, b = FACE[max(i - 1, 0)], FACE[i]
+    f = 0.0 if b[0] == a[0] else (p.y - a[0]) / (b[0] - a[0])
+    w, d, z0 = (lerp(a[j], b[j], f) for j in (1, 2, 3))
+    e = math.hypot(p.x / w, min(0.0, p.z - z0) / d)
+    if e >= gap or e < 1e-6:
+        return p
+    k = gap / e
+    return V((p.x * k, p.y, z0 + (p.z - z0) * k if p.z < z0 else p.z))
+
+
+NAPE_Y = -0.07     # below this (head space) the hair hangs off the skull; hero.backhair scales it
+KNEE = 2.2         # shell angle where a lock leaves the skull
+
+
+def hang(pe, y_end, lift, flick):
+    """Points below the skull: down the nape over the neck (never into it), tips lifting off."""
+    k = shell(KNEE, pe, lift)
+    a = abs(pe)
+    side = sm(0.55, 1.55, a)
+    z_end = lerp(-0.142, k.z + 0.01, side) - flick
+    x_end = k.x * lerp(0.8, 0.96, side)
+    mid = V((lerp(k.x, x_end, 0.45), lerp(k.y, y_end, 0.5), lerp(k.z, z_end, 0.35) - 0.006))
+    return [mid, V((x_end, y_end, z_end))]
+
+
 def hair_back():
+    """Many fine locks like the fringe: from the whorl behind the crown down over the back of
+    the head to the nape, covering most of the neck to just above the collar. Lengths mix,
+    the middle is longest, the sides behind the ears shorter; thin strays at the nape."""
+    import random
+    rnd = random.Random(11)
     part = Part()
-    whorl = (0.32, 0.18)   # 가마: just behind the crown, a little to his left
-    # Outer layer: big locks from the whorl fanning over the back. Widths, gaps, end
-    # lengths and twist differ lock to lock and side to side, so the back is not a
-    # regular comb; the longest reach the nape, the shortest stop above it.
-    #   (end phi, end theta, width, thick, lift, flick, twist)
-    outer = [(-1.45, 2.4, 0.046, 0.026, 0.02, 0.03, 0.1), (-1.12, 2.36, 0.056, 0.032, 0.026, 0.024, 0.25),
-             (-0.58, 2.44, 0.046, 0.028, 0.024, 0.028, -0.1), (-0.22, 2.7, 0.062, 0.034, 0.028, 0.014, 0.05),
-             (0.3, 2.5, 0.05, 0.03, 0.03, 0.03, -0.35), (0.62, 2.62, 0.04, 0.026, 0.022, 0.02, 0.15),
-             (1.0, 2.2, 0.058, 0.032, 0.024, 0.036, 0.3), (1.45, 2.45, 0.046, 0.026, 0.02, 0.028, -0.15)]
-    for k, (pe, te, w, h, lift, flick, twist) in enumerate(outer):
+    whorl = (0.3, 0.16)   # 가마: just behind the crown, a little to his left
+    # Outer layer: (end phi, drop) across the back, drop 0 = the middle length.
+    n_out = 27
+    for k in range(n_out):
+        u = k / (n_out - 1)
+        pe = lerp(-1.74, 1.74, u) + rnd.uniform(-0.04, 0.04)
+        a = abs(pe)
+        y_end = lerp(-0.25, -0.19, sm(0.5, 1.75, a) ** 1.2) + rnd.uniform(-0.018, 0.012)
+        w = rnd.uniform(0.019, 0.027)
+        h = w * rnd.uniform(0.42, 0.52)
+        lift = 0.013 + 0.004 * rnd.random()
+        twist = rnd.uniform(-0.18, 0.18)
         pts = []
-        for i in range(6):
-            u = i / 5
-            th = lerp(whorl[0], te, u)
-            ph = lerp(whorl[1], pe, u ** 0.8) + twist * math.sin(PI * u)
-            p = shell(th, ph, lift * (0.6 + 0.6 * math.sin(PI * u)))
-            p += (p - CAP_C).normalized() * flick * u ** 3   # tips lift off: light, pointed ends
-            pts.append(p)
+        for i in range(5):
+            t = i / 4
+            th = lerp(whorl[0] + 0.06 * rnd.random(), KNEE, t)
+            ph = lerp(whorl[1], pe, t ** 0.7) + twist * math.sin(PI * t)
+            pts.append(shell(th, ph, lift * (0.2 + 0.8 * math.sin(0.5 * PI * t)) - 0.004 * (1 - t)))
+        pts += hang(pe, y_end, lift, 0.006 + 0.012 * rnd.random())
         lock(part, pts, w, h, BASE[k % 4])
-    # Inner layer: a few shorter, narrower locks at the nape, filling the gaps under the outer tips.
-    inner = [(-0.5, 2.98, 0.036, 0.02), (-0.16, 2.7, 0.03, 0.018), (0.14, 3.05, 0.04, 0.021), (0.46, 2.62, 0.032, 0.018)]
-    for k, (pe, te, w, h) in enumerate(inner):
-        pts = [shell(lerp(1.5, te, i / 4), lerp(pe * 0.8, pe, i / 4), 0.01 + 0.006 * math.sin(PI * i / 4)) for i in range(5)]
-        pts[-1] += (pts[-1] - CAP_C).normalized() * 0.012
-        lock(part, pts, w, h, BASE[(k + 2) % 4])
-    # Behind the ears: low on the shell (not from the top, so nothing sticks up), joining
-    # the existing side locks; one per side, of different length.
-    # They start up in the outer layer and run down into the side locks, round and full.
-    # Two wide locks a side cover the join between the front and back hair behind the ear.
-    for s, locks_ in ((-1, ((2.05, 1.62, 0.052), (2.2, 1.3, 0.05))), (1, ((1.95, 1.7, 0.05), (2.3, 1.25, 0.054)))):
-        for te, pe, w in locks_:
-            pts = [shell(lerp(0.7, te, i / 5), s * lerp(0.9, pe, (i / 5) ** 0.7), 0.014 + 0.012 * math.sin(PI * i / 5)) for i in range(6)]
-            pts[-1] += (pts[-1] - CAP_C).normalized() * 0.016
-            lock(part, pts, w, 0.028, BASE[1])
-        # Over the ear: cover the dark join to the front hair, tips towards the ear.
-        for th0, ph0, te, pe, w in ((0.55, 1.75, 1.75, 1.95, 0.052), (0.5, 2.2, 1.55, 2.15, 0.046)):
-            pts = [shell(lerp(th0, te, i / 5), s * lerp(ph0, pe, i / 5), 0.016 + 0.01 * math.sin(PI * i / 5), narrow=False) for i in range(6)]
-            pts[-1] += (pts[-1] - CAP_C).normalized() * 0.012
-            lock(part, pts, w, 0.026, BASE[3])
+    # Inner layer: shorter, under the outer tips, so no gap shows between them.
+    n_in = 17
+    for k in range(n_in):
+        u = (k + 0.5) / n_in
+        pe = lerp(-1.7, 1.7, u) + rnd.uniform(-0.05, 0.05)
+        a = abs(pe)
+        y_end = lerp(-0.225, -0.172, sm(0.4, 1.7, a)) + rnd.uniform(-0.012, 0.01)
+        w = rnd.uniform(0.02, 0.026)
+        pts = [shell(lerp(1.25, KNEE, i / 3), lerp(pe * 0.85, pe, i / 3), 0.006) for i in range(4)]
+        pts += hang(pe, y_end, 0.006, 0.003)
+        lock(part, pts, w, w * 0.45, BASE[(k + 2) % 4])
+    # Under-sheet: a dark layer over the nape behind the hanging locks, so no neck shows
+    # between them; its edge stays above the locks' tips.
+    cols, rows_n = 26, 7
+    grid_rows = []
+    for r in range(rows_n):
+        t = r / (rows_n - 1)
+        row = []
+        for c in range(cols):
+            pe = lerp(-1.74, 1.74, c / (cols - 1))
+            y_sheet = lerp(-0.212, -0.162, sm(0.45, 1.7, abs(pe)))
+            top = shell(KNEE - 0.35, pe, 0.002)
+            mid, end = hang(pe, y_sheet, 0.002, 0.0)
+            pts_ = [top, shell(KNEE, pe, 0.002), mid, end]
+            row.append(clear(catmull(pts_, t) - (catmull(pts_, t) - CAP_C).normalized() * 0.004, 1.07))
+        grid_rows.append(row)
+    part.grid(grid_rows, lambda i, j: BASE[0], close=False)
+    # Nape strays: thin, short, a little apart, pointing down and out.
+    for pe, y_end, w in ((-0.78, -0.225, 0.009), (-0.36, -0.262, 0.008), (0.05, -0.268, 0.009),
+                         (0.42, -0.255, 0.008), (0.86, -0.218, 0.009), (-1.2, -0.19, 0.008), (1.24, -0.195, 0.008)):
+        pts = [shell(lerp(1.75, KNEE, i / 2), pe, 0.018) for i in range(3)]
+        pts += hang(pe, y_end, 0.018, 0.016)
+        lock(part, pts, w, w * 0.6, BASE[2], N=8, K=16)
+    # Behind and over the ears: fine locks that run from the side of the crown down into the
+    # front side locks, covering the join; all roots sink under the outer layer (no round ends).
+    for s in (-1, 1):
+        for i, (th0, pe, te, w) in enumerate(((0.55, 1.62, 2.05, 0.02), (0.5, 1.78, 1.9, 0.019),
+                                               (0.6, 1.92, 1.78, 0.018), (0.5, 2.08, 1.66, 0.017),
+                                               (0.62, 1.5, 2.15, 0.021))):
+            pts = [shell(lerp(th0, te, j / 4), s * lerp(1.2, pe, j / 4), 0.012 + 0.008 * math.sin(0.5 * PI * j / 4) - 0.004 * (1 - j / 4),
+                         narrow=False) for j in range(5)]
+            tip = pts[-1] + V((0, -0.022 - 0.006 * i, 0)) + (pts[-1] - CAP_C).normalized() * 0.008
+            pts.append(tip)
+            lock(part, pts, w, w * 0.5, BASE[(i + 1) % 4])
     return part
 
 

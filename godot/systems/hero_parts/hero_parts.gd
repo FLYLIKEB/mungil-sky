@@ -13,16 +13,28 @@ extends RefCounted
 ## (HeroRig, petting.gd) hides or shows them too.
 
 const GLB := "res://systems/hero_parts/blender/hero_parts.glb"
+const Cheek := preload("res://systems/hero_parts/hero_cheek_data.gd")  # blender/hero_cheek.py
+const CHEEK := 0.8  # tune.gd hero.cheek default: 0 = the character.js face, 1 = the full pad
+const NAPE_Y := -0.07  # head space: below it the back hair hangs (blender/hero_parts.py NAPE_Y)
+const SWAY_PIVOT := Vector3(0, 0.15, -0.08)
 
 var rig: HeroRig
 var hair: MeshInstance3D
 var open_hand: MeshInstance3D
 var _hands: Array[Dictionary] = []   # per rig.limbs entry: pose name -> MeshInstance3D
 var _pose: Array[String] = []
+var _skin: Dictionary  # rig._faces entry of the face skin (101 x 89 grid)
+var _skin_rest: PackedVector3Array
+var _skin_normal: PackedVector3Array
+var cheek := -1.0
+var backhair := 1.0   # tune.gd hero.backhair: hanging length x (1 = covers the neck)
+var _hair_rest := {}  # MeshInstance3D -> [surface arrays]
+var _sway := 0.0
 
 
 func _init(hero_rig: HeroRig, baked: BakedScene) -> void:
 	rig = hero_rig
+	set_cheek(CHEEK)
 	var parts := _load()
 	if parts.is_empty():
 		return
@@ -32,6 +44,13 @@ func _init(hero_rig: HeroRig, baked: BakedScene) -> void:
 		mi.layers = 1 | BakedScene.SHADOW_LAYER
 		mi.set_instance_shader_parameter(&"receiveShadow", true)
 	_swap_hair(parts.get("hair_back") as MeshInstance3D, parts.get("hair_base") as MeshInstance3D)
+	for key: String in ["hair_back", "hair_base"]:
+		var mi := parts.get(key) as MeshInstance3D
+		if mi:
+			var surfs: Array = []
+			for i in mi.mesh.get_surface_count():
+				surfs.append(mi.mesh.surface_get_arrays(i))
+			_hair_rest[mi] = surfs
 	for l in rig.limbs:
 		_swap_hand(l, parts)
 	for r: Dictionary in baked.manifest.get("rigs", []):
@@ -41,6 +60,11 @@ func _init(hero_rig: HeroRig, baked: BakedScene) -> void:
 
 ## Pick each hand's pose from what HeroRig is doing (call after rig.update()).
 func update(state: String) -> void:
+	if hair:  # the back hair breathes a little and trails when running; it only ever swings back, off the neck
+		var clock := Time.get_ticks_msec() / 1000.0
+		var want := 0.012 + 0.012 * sin(clock * 1.3) + (0.07 if state == "run" or state == "glide" else 0.0)
+		_sway = lerpf(_sway, want, 0.08)
+		hair.transform = Transform3D(Basis(Vector3.RIGHT, _sway), SWAY_PIVOT - Basis(Vector3.RIGHT, _sway) * SWAY_PIVOT)
 	for i in _hands.size():
 		var s: float = rig.limbs[i].s
 		var pose := "relax"
@@ -54,6 +78,78 @@ func update(state: String) -> void:
 			for k: String in _hands[i]:
 				(_hands[i][k] as MeshInstance3D).visible = k == pose
 			_pose[i] = pose
+
+
+## Cheek fullness (tune.gd hero.cheek): the face skin's rest shape and normals move by
+## k x the Blender pad. Expressions keep working (they start from rig._faces rest).
+func set_cheek(k: float) -> void:
+	if k == cheek:
+		return
+	if _skin.is_empty():
+		for f: Dictionary in rig._faces:
+			if (f.rest as PackedVector3Array).size() == 101 * 89:
+				_skin = f
+		if _skin.is_empty():
+			return
+		_skin_rest = (_skin.rest as PackedVector3Array).duplicate()
+		_skin_normal = ((_skin.arrays as Array)[Mesh.ARRAY_NORMAL] as PackedVector3Array).duplicate()
+		for n in Cheek.IDX.size():  # another face (not the character.js grid): leave it alone
+			var i: int = Cheek.IDX[n]
+			if _skin_rest[i].distance_to(Vector3(Cheek.BASE[n * 3], Cheek.BASE[n * 3 + 1], Cheek.BASE[n * 3 + 2])) > 1e-3:
+				push_warning("HeroParts: face skin differs from hero_cheek_data, cheek off")
+				_skin = {}
+				return
+	cheek = k
+	var pos := _skin_rest.duplicate()
+	var nrm := _skin_normal.duplicate()
+	for n in Cheek.IDX.size():
+		var i: int = Cheek.IDX[n]
+		var m := n * 6
+		pos[i] += k * Vector3(Cheek.MOVE[m], Cheek.MOVE[m + 1], Cheek.MOVE[m + 2])
+		nrm[i] = (nrm[i] + k * Vector3(Cheek.MOVE[m + 3], Cheek.MOVE[m + 4], Cheek.MOVE[m + 5])).normalized()
+	_skin.rest = pos
+	var arrays: Array = _skin.arrays
+	arrays[Mesh.ARRAY_VERTEX] = pos
+	arrays[Mesh.ARRAY_NORMAL] = nrm
+	var mesh: ArrayMesh = _skin.mesh
+	mesh.clear_surfaces()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, int(_skin.flags))
+	mesh.surface_set_material(0, _skin.material as Material)
+	_rehull(rig._node(int(_skin.node)), mesh)
+
+
+## Back hair length (tune.gd hero.backhair): the part below the nape line stretches by k
+## (1 = down over the neck onto the collar, about 0.4 = the old length).
+func set_backhair(k: float) -> void:
+	k = maxf(k, 0.2)
+	backhair = k
+	for mi: MeshInstance3D in _hair_rest:
+		var mesh := mi.mesh as ArrayMesh
+		var mats: Array[Material] = []
+		for i in mesh.get_surface_count():
+			mats.append(mesh.surface_get_material(i))
+		mesh.clear_surfaces()
+		var surfs: Array = _hair_rest[mi]
+		for i in surfs.size():
+			var arrays: Array = (surfs[i] as Array).duplicate()
+			var pos := (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
+			var nrm := (arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array).duplicate()
+			for j in pos.size():
+				if pos[j].y < NAPE_Y:
+					pos[j].y = NAPE_Y + (pos[j].y - NAPE_Y) * k
+					nrm[j] = Vector3(nrm[j].x, nrm[j].y / k, nrm[j].z).normalized()
+			arrays[Mesh.ARRAY_VERTEX] = pos
+			arrays[Mesh.ARRAY_NORMAL] = nrm
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			mesh.surface_set_material(i, mats[i])
+		_rehull(mi, mesh)
+
+
+## render/toon's outline shell is a copy made from the old shape: remake it.
+func _rehull(node: Node, mesh: ArrayMesh) -> void:
+	for h in node.find_children("*", "MeshInstance3D", true, false):
+		if h.name == &"toon hull":
+			(h as MeshInstance3D).mesh = Toon._hull_mesh(mesh)
 
 
 # --- parts ---------------------------------------------------------------------

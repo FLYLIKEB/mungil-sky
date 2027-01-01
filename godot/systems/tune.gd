@@ -20,15 +20,23 @@ window.mgTune = window.mgTune || (() => {
   const file = new URLSearchParams(location.search).get('tune') || 'tune.json'  // ?tune=<file>: a private test file
   setInterval(() => fetch(file + '?' + Date.now(), { cache: 'no-store' })
     .then((r) => (r.ok ? r.text() : null)).then((t) => { if (t != null) s.text = t }).catch(() => {}), 500)
+  // Outside the studio the game starts from the studio's default template (owner: "내 기본"),
+  // read from the server when it has one; the build's data/tune_house.json covers the rest.
+  s.house = ''
+  if (!s.framed) fetch('data/templates/_설정.json', { cache: 'no-store' }).then((r) => r.json())
+    .then((c) => fetch('data/templates/' + encodeURIComponent(c.default) + '.json', { cache: 'no-store' })).then((r) => r.json())
+    .then((t) => { if (t && t.values) s.house = JSON.stringify(t.values) }).catch(() => {})
   return s
 })()
 """
 
 var game: Node
 var _path := ""
-var _age := 0.0
+var _age := 0.5  # first poll on the first frame: the house defaults apply at once
 var _text := ""
 var _applied := {}
+var _house := {}  # outside the studio: defaults from the studio's default template (mgTune.keys keep the original's)
+var _house_text := ""
 var _keys := {}  # key -> [desc, min, max, default]
 var _tail: Node3D
 var _restored := false
@@ -101,6 +109,8 @@ func _init(g: Node) -> void:
 	_key("hero.height", "문길 키 (배수)", 0.3, 3, 1.0)
 	_key("hero.head", "문길 머리 크기 (배수)", 0.3, 3, 1.0)
 	_key("hero.face", "문길 얼굴 길이 (배수, 1 = 원본)", 0.8, 1.2, 1.0)
+	_key("hero.cheek", "문길 볼살 (0 = 예전 얼굴, 1 = 새 볼살과 부드러운 얼굴 그늘)", 0, 1.5, HeroParts.CHEEK)
+	_key("hero.backhair", "문길 뒷머리 길이 (1 = 목을 덮는 새 길이, 0.55 = 예전 길이)", 0.3, 1.4, 1.0)
 	_key("hero.speed", "걷기·달리기 속도 (배수)", 0.1, 5, 1.0)
 	_key("hero.jump", "점프 높이 (배수)", 0.1, 4, 1.0)
 	_key("tail.size", "꼬리 크기 (배수)", 0, 4, 1.0)
@@ -167,6 +177,16 @@ func _process(dt: float) -> void:
 	elif _path != "" and FileAccess.file_exists(_path):
 		text = FileAccess.get_file_as_string(_path)
 	_spot()
+	if OS.has_feature("web") and not bool(JavaScriptBridge.eval("mgTune.framed", true)):
+		var h := str(JavaScriptBridge.eval("mgTune.house", true))
+		if h == "" and _house_text == "":
+			h = FileAccess.get_file_as_string("res://data/tune_house.json")
+		if h != "" and h != _house_text:
+			_house_text = h
+			_house = _valid(JSON.parse_string(h))
+			_text = ""  # apply again over the new defaults
+			if text.strip_edges() == "":
+				text = "{}"
 	if text == _text or text.strip_edges() == "":
 		return
 	_text = text
@@ -175,11 +195,29 @@ func _process(dt: float) -> void:
 		apply(data)
 
 
+## Template values the game knows, inside each key's range (old placeholders are dropped).
+func _valid(v: Variant) -> Dictionary:
+	var out := {}
+	if not v is Dictionary:
+		return out
+	for k: String in v:
+		if not _keys.has(k) or k.begins_with("css."):
+			continue
+		var x: Variant = v[k]
+		var d: Variant = _keys[k][3]
+		if d is String:
+			if x is String or x is Array:
+				out[k] = x
+		elif (x is float or x is int) and float(x) >= float(_keys[k][1]) and float(x) <= float(_keys[k][2]):
+			out[k] = x
+	return out
+
+
 ## Every known key: the file's value, or the default when it is left out.
 func apply(data: Dictionary) -> void:
 	var want := {}
 	for k: String in _keys:
-		want[k] = data.get(k, _keys[k][3])
+		want[k] = data.get(k, _house.get(k, _keys[k][3]))
 	var changed: Array = want.keys().filter(func(k: String) -> bool: return str(_applied.get(k, _keys[k][3])) != str(want[k]))
 	_applied = want
 	var groups := {}
@@ -232,6 +270,11 @@ func apply(data: Dictionary) -> void:
 	for n: Node3D in _scale_base:
 		var f := _num("hero.height") if n == game.hero else _num("tail.size") if n == _tail else _num("hero.head")
 		n.scale = _scale_base[n] * f * (Vector3(1.0, _num("hero.face"), 1.0) if n != game.hero and n != _tail else Vector3.ONE)
+	if game.hero_parts != null:  # systems/hero_parts: face skin and back hair meshes
+		if changed.has("hero.cheek"):
+			(game.hero_parts as HeroParts).set_cheek(_num("hero.cheek"))
+		if changed.has("hero.backhair"):
+			(game.hero_parts as HeroParts).set_backhair(_num("hero.backhair"))
 	if groups.has("ui") and OS.has_feature("web"):
 		var css := "#mgUi{zoom:%s}#mgUi button{zoom:%s}#mgUi{font-size:%s%%}" % [_num("ui.scale"), _num("ui.button"), _num("ui.text") * 100.0]
 		JavaScriptBridge.eval("mgTune.style.textContent=%s" % JSON.stringify(css), true)
