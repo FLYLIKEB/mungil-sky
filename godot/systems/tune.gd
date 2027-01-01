@@ -44,6 +44,7 @@ var _scale_base := {}  # node -> baked scale
 var _day: SkyState
 var _cloud_nodes: Array[MeshInstance3D] = []
 var _ground := -1
+var _sea: SeaLook
 
 
 func _init(g: Node) -> void:
@@ -106,6 +107,9 @@ func _init(g: Node) -> void:
 	for k: String in TreeGrove.KEYS:  # systems/trees: the Blender trees (trees.new 0 = the original trees)
 		var d: Array = TreeGrove.KEYS[k]
 		_key(k, d[0], d[1], d[2], d[3])
+	for k: String in SeaLook.KEYS:  # render/sea: the new underwater view (sea.new 0 = the current picture)
+		var d: Array = SeaLook.KEYS[k]
+		_key(k, d[0], d[1], d[2], d[3])
 	var bk := Biomes.keys()  # systems/biomes: terrain kinds (biome.on 0 = the current picture)
 	for k: String in bk:
 		var d: Array = bk[k]
@@ -151,6 +155,7 @@ func _init(g: Node) -> void:
 		(g.grass as GrassField).toon()
 	Komorebi.install(baked)  # before the first frame: later changes are uniforms only
 	Glow.install(baked)  # one screen pass, hidden when every value is 0
+	_sea = SeaLook.install(g)  # after Toon: its shaders read the toon globals
 	_patch_shaders()
 	BuildingTex.install(baked)  # before the first frame: later changes are uniforms only
 	if OS.has_feature("web"):
@@ -257,6 +262,8 @@ func apply(data: Dictionary) -> void:
 			if k.begins_with("biome."):
 				bv[k] = want[k]
 		(game.biomes as Biomes).configure(bv)
+	if groups.has("sea"):
+		_sea.configure(_num("sea.new") >= 0.5, _num("sea.shafts"), _num("sea.caustics"), _num("sea.depthfog"), _color("sea.color"), _color("sea.shallow"), _num("sea.plants"), _num("sea.sway"), _num("sea.fish"), _num("sea.motes"))
 	if groups.has("leaf"):
 		game.baked.set_uniform(&"tune_leaf", _num("leaf.sway"))
 	if groups.has("toon") or groups.has("outline"):
