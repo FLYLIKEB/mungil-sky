@@ -20,6 +20,7 @@ const NAPE_Y := -0.07  # head space: below it the back hair hangs (blender/hero_
 const SWAY_PIVOT := Vector3(0, 0.15, -0.08)
 const Outfit := preload("res://systems/hero_parts/hero_outfit.gd")  # blender/hero_tripo.glb (blender/tripo/)
 const LOOK := 0.0  # tune.gd hero.look default (연이 수준 마감, the owner picks before it is 1): 0 = today's eyes, crown and skin colour, 1 = hero_look.gd (1차), 2 = + hero_look2.gd (2차)
+const Tpl := preload("res://systems/hero_parts/hero_tpl.gd")  # hero.look 3: the template 문길 (bundles/hero-template)
 const OUTFIT := 0.0  # tune.gd hero.outfit default: 0 = today's clothes and hair, 1 = the Tripo clothes, hair and tail
 
 var rig: HeroRig
@@ -37,6 +38,7 @@ var _hair_rest := {}  # MeshInstance3D -> [surface arrays]
 var _sway := 0.0
 var outfit: RefCounted  # hero_outfit.gd
 var look: HeroLook
+var tpl: RefCounted  # hero_tpl.gd
 
 
 func _init(hero_rig: HeroRig, baked: BakedScene) -> void:
@@ -69,12 +71,17 @@ func _init(hero_rig: HeroRig, baked: BakedScene) -> void:
 	look = HeroLook.new(rig, self, mat, _load)  # last: it lifts the colour of the back hair added above
 	look.set_dressed(OUTFIT >= 0.5)
 	look.set_on(LOOK)
+	tpl = Tpl.new(rig, self, mat, _load)
+	tpl.call(&"set_cheek", cheek)
+	set_look(LOOK)
 
 
 ## Pick each hand's pose from what HeroRig is doing (call after rig.update()).
 func update(state: String) -> void:
 	if look:
 		look.update()
+	if tpl:
+		tpl.call(&"update")
 	if hair:  # the back hair breathes a little and trails when running; it only ever swings back, off the neck
 		var clock := Time.get_ticks_msec() / 1000.0
 		var want := 0.012 + 0.012 * sin(clock * 1.3) + (0.07 if state == "run" or state == "glide" else 0.0)
@@ -99,6 +106,8 @@ func update(state: String) -> void:
 ## (hero.cheekbone, 광대 폭): the face skin's rest shape and normals move by k x each
 ## Blender key. Expressions keep working (they start from rig._faces rest).
 func set_cheek(k: float) -> void:
+	if tpl:
+		tpl.call(&"set_cheek", k)
 	if k != cheek:
 		cheek = k
 		_apply_cheeks()
@@ -158,10 +167,15 @@ func _apply_cheeks() -> void:
 	_rehull(rig._node(int(_skin.node)), mesh)
 
 
-## 연이-level finish on/off (tune.gd hero.look, >= 0.5 = on).
+## 연이-level finish on/off (tune.gd hero.look, >= 0.5 = on); 3 = the template 문길 (hero_tpl.gd, on today's base).
 func set_look(k: float) -> void:
+	var t := k >= 2.5
+	if tpl and not t:
+		tpl.call(&"set_on", 0.0)
 	if look:
-		look.set_on(k)
+		look.set_on(0.0 if t else k)
+	if tpl and t:
+		tpl.call(&"set_on", 1.0)
 
 
 ## New outfit on/off (tune.gd hero.outfit, >= 0.5 = on).

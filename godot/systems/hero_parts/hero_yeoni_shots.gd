@@ -36,6 +36,26 @@ func _ready() -> void:
 	baked.get_parent().add_child(yeoni)
 	Cast._dress(yeoni, Cast._living_material(baked))
 	var o := rig.root.global_position
+	var tpls := {}  # hero-template: chargen glbs read at run time, --tpls=<who>=<abs path>@<eye m>;...
+	for e: String in Probe.value("tpls", "").split(";", false):
+		var kv := e.split("=")
+		var pe := kv[1].split("@")
+		var doc := GLTFDocument.new()
+		var gst := GLTFState.new()
+		var node := Node3D.new()
+		if doc.append_from_file(pe[0], gst) == OK:
+			node.add_child(doc.generate_scene(gst))
+		baked.get_parent().add_child(node)
+		var lm := Cast._living_material(baked)
+		if pe.size() > 2 and pe[2] == "cel":  # two-tone skin: the face takes the full toon step like the body
+			lm = lm.duplicate() as ShaderMaterial
+			var sh := Shader.new()
+			sh.code = lm.shader.code.replace("toon_k( TOON_K, material.diffuseColor )", "(TOON_K * mix(1.0, 0.5, toon_skin(material.diffuseColor)))").replace("toon_k( TOON_K, diffuseColor.rgb )", "(TOON_K * mix(1.0, 0.5, toon_skin(diffuseColor.rgb)))")
+			lm.shader = sh
+		Cast._dress(node, lm)
+		node.visible = false
+		tpls[kv[0]] = [node, Vector3(0, float(pe[1]), 0.05)]
+	var shelter: Node3D = null
 	var out := Probe.value("out")
 	var tag := Probe.value("tag", "")
 	var t := baked.t0
@@ -46,7 +66,7 @@ func _ready() -> void:
 	rig.express("", 0.0, 1.0)
 	rig.head.rotation = Vector3.ZERO
 	for who: String in Probe.value("who", "now,new,yeoni").split(","):
-		var levels := {"now": 0.0, "new": 1.0, "l1": 1.0, "l2": 2.0}
+		var levels := {"now": 0.0, "new": 1.0, "l1": 1.0, "l2": 2.0, "l3": 3.0}
 		if levels.has(who):
 			parts.call(&"set_look", levels[who])
 		for k in 40:  # back to standing still (a motion view before leaves its pose)
@@ -55,11 +75,17 @@ func _ready() -> void:
 			parts.call(&"update", "idle")
 		rig.express("", 0.0, 1.0)
 		rig.head.rotation = Vector3.ZERO
-		rig.root.visible = who != "yeoni"
+		rig.root.visible = who != "yeoni" and not tpls.has(who)
 		yeoni.visible = who == "yeoni"
 		yeoni.global_transform = Transform3D(rig.root.global_basis, o + rig.root.global_basis * Vector3(0, 0.0, 0))
+		for w: String in tpls:
+			(tpls[w][0] as Node3D).visible = w == who
+			(tpls[w][0] as Node3D).global_transform = yeoni.global_transform
 		var basis := rig.root.global_basis
 		var eye := rig.head.global_position if who != "yeoni" else yeoni.global_transform * YEONI_EYE
+		if tpls.has(who):
+			eye = (tpls[who][0] as Node3D).global_transform * (tpls[who][1] as Vector3)
+		print("EYE ", who, " ", eye - o)
 		for v: String in Probe.value("views", "ref,front,q34,side,body").split(","):
 			if v == "pair":
 				rig.root.visible = true
@@ -69,11 +95,38 @@ func _ready() -> void:
 			cam.fov = 30.0
 			if v.begins_with("m_"):  # motions: m_run, m_slash, m_swim, m_glide, m_climb, m_drink, m_dodge
 				var st := v.substr(2)
-				var jj := {"speed": 5.0 if st == "run" else 0.0, "slash": 0.15, "drink": 0.5, "dodge": 0.2}
+				var real: String = {"walk": "run", "kneel": "drink", "hug": "idle", "sit": "idle", "counter": "slash"}.get(st, st)  # kneel: drink on the knees (petting.gd's seated pose); hug: no Godot hug, both arms forward
+				var jj := {"speed": 5.0 if st == "run" else (1.6 if st == "walk" else 0.0), "slash": 0.15, "drink": 0.5, "dodge": 0.2, "counter": 0.3 if st == "counter" else 0.0}
+				var rest: RestSpots = null
+				if st == "sit":  # the 평상 (issue 11): its seated pose, with the shelter placed under him
+					rest = RestSpots.new()
+					rest.set("_b", 1.0)
+					if shelter == null:
+						shelter = (load(RestSpots.GLB) as PackedScene).instantiate() as Node3D
+						baked.get_parent().add_child(shelter)
+						Cast._dress(shelter, Cast._living_material(baked))
+					var sb := rig.root.global_basis
+					shelter.global_transform = Transform3D(sb, rig.root.global_position - sb * RestSpots.SEAT)
+					shelter.visible = true
+				elif shelter:
+					shelter.visible = false
 				for k in 24:
 					t += 1.0 / 60.0
-					rig.update(t, 1.0 / 60.0, st, jj)
-					parts.call(&"update", st)
+					rig.update(t, 1.0 / 60.0, real, jj)
+					if rest:
+						rest.pose(rig)
+					parts.call(&"update", real)
+				if rest:
+					rest.free()
+				if st == "kneel":
+					rig.pivot.position.y = 0.47
+					rig.torso.rotation = Vector3(0.2, 0.0, 0.0)
+					for l: Dictionary in rig.limbs:
+						Petting.kneel_legs(l, 1.0)
+				elif st == "hug":
+					for l: Dictionary in rig.limbs:
+						(l.arm as Node3D).rotation = Vector3(-1.25, 0.0, -float(l.s) * 0.45)
+				parts.call(&"update", real)
 				var mid := rig.root.global_position + Vector3(0, 0.8, 0)
 				cam.look_at_from_position(mid + basis * Vector3(2.6, 0.9, 3.0), mid, Vector3.UP)
 			if Probe.args.has("outfit"):
@@ -83,8 +136,22 @@ func _ready() -> void:
 					cam.look_at_from_position(eye + basis * Vector3(0, 0.95, 1.55), eye + Vector3(0, -0.22, 0), Vector3.UP)
 				"front":
 					cam.look_at_from_position(eye + basis * Vector3(0, 0.02, 1.2), eye, Vector3.UP)
+				"blink":  # eyes shut the way rig.update does mid-blink, then the parts follow
+					for e: Node3D in rig.eyes:
+						e.scale.y = 0.04
+					parts.call(&"update", "idle")
+					cam.look_at_from_position(eye + basis * Vector3(0, 0.0, 1.75), eye + Vector3(0, -0.05, 0), Vector3.UP)
+				"eyes":  # hero-template: both whole eyes, face-on
+					cam.look_at_from_position(eye + basis * Vector3(0, 0.0, 2.2), eye + Vector3(0, -0.02, 0), Vector3.UP)
+				"above":  # a little from above and in front (owner-face-feel-ref.png)
+					cam.look_at_from_position(eye + basis * Vector3(0, 0.62, 1.75), eye + Vector3(0, -0.06, 0), Vector3.UP)
+				"face":  # the whole head face-on, chin included
+					cam.look_at_from_position(eye + basis * Vector3(0, 0.0, 1.75), eye + Vector3(0, -0.05, 0), Vector3.UP)
 				"q34":
 					cam.look_at_from_position(eye + basis * Vector3(0.85, 0.05, 0.9), eye, Vector3.UP)
+				"back":
+					var midb := Vector3(eye.x, (eye.y + o.y) * 0.5, eye.z)
+					cam.look_at_from_position(midb + basis * Vector3(-0.9, 0.3, -4.6), midb, Vector3.UP)
 				"side":
 					cam.look_at_from_position(eye + basis * Vector3(1.5, 0.02, 0.07), eye + basis * Vector3(0, 0, 0.07), Vector3.UP)
 				"body":

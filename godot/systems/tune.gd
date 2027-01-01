@@ -146,7 +146,7 @@ func _init(g: Node) -> void:
 	_key("hero.cheekbone", "광대 폭 (눈 아래~눈 옆 앞볼 부풀림, 0 = 볼 키우기 전, 1 = 앞서 키운 광대)", 0, 2, HeroParts.CHEEKBONE)
 	_key("hero.backhair", "문길 뒷머리 길이 (1 = 목을 덮는 새 길이, 0.55 = 예전 길이)", 0.3, 1.4, 1.0)
 	_key("hero.outfit", "새 옷·머리 (0 = 지금, 1 = 새 모습)", 0, 1, HeroParts.OUTFIT)
-	_key("hero.look", "연이 수준 마감 (0 = 지금, 1 = 1차: 눈·피부·머리 다발·겹깃·소매 끝, 2 = 2차: 손가락·무광 천·턱선·머리 결·소매 주름)", 0, 2, HeroParts.LOOK)
+	_key("hero.look", "연이 수준 마감 (0 = 지금, 1 = 1차: 눈·피부·머리 다발·겹깃·소매 끝, 2 = 2차: 손가락·무광 천·턱선·머리 결·소매 주름, 3 = 템플릿 문길: 캐릭터 틀로 만든 얼굴·옷, 비교용)", 0, 3, HeroParts.LOOK)
 	_key("hero.speed", "걷기·달리기 속도 (배수)", 0.1, 5, 1.0)
 	_key("hero.jump", "점프 높이 (배수)", 0.1, 4, 1.0)
 	_key("tail.size", "꼬리 크기 (배수)", 0, 4, 1.0)
