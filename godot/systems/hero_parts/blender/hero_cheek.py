@@ -15,7 +15,7 @@ FACE = [
     [0.19, 0.136, 0.123, -0.01], [0.223, 0.076, 0.075, -0.012], [0.24, 0.002, 0.002, -0.012],
 ]
 # The pad: centre (|x|, y) in eye-relative metres, radii, height along the normal.
-PAD = dict(x=0.078, y=-0.06, rx=0.042, ry=0.036, h=0.022)
+PAD = dict(x=0.078, y=-0.06, rx=0.042, ry=0.036, h=0.028)
 # Toon-friendly normals: on the front of the face the shading normal leans towards an
 # egg round the head, so a one-step toon shadow edge runs as one soft curve over the
 # cheek instead of breaking into blocks along the nose, brow and cheekbone.
@@ -121,7 +121,9 @@ ev = ob.evaluated_get(dg).to_mesh()
 full_n = [tuple(v.normal) for v in ev.vertices]
 full_p = [tuple(v.co) for v in ev.vertices]
 for k, p in enumerate(verts):  # lean the normals to the egg (Blender axes: (x, -z, y))
-    m = egg_mask(p[0], p[1], math.cos((k % (N + 1) / N - 0.5) * 2 * math.pi))
+    ca = math.cos((k % (N + 1) / N - 0.5) * 2 * math.pi)
+    # On the front cheeks the pad's own shading shows through the egg, so they read round.
+    m = egg_mask(p[0], p[1], ca) * (1 - 0.8 * min(1.0, pad(p[0], p[1], ca) / (0.5 * PAD["h"])))
     if m <= 0.0:
         continue
     q = full_p[k]

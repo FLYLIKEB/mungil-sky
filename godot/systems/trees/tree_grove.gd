@@ -27,13 +27,14 @@ const KEYS := {
 	"trees.leaf": ["잎 풍성함 (잎 뭉치 크기 배수)", 0.5, 1.8, 1.0],
 	"trees.cut": ["잎 가장자리 깎기 (낮을수록 잎이 빽빽)", 0.15, 0.8, 0.5],
 	"trees.detail": ["자세한 나무가 보이는 거리 (m, 그 밖은 단순 모델)", 10.0, 150.0, 42.0],
+	"trees.cherry": ["벚꽃 분홍기 (0 = 흰 꽃, 1 = 옅은 분홍, 2 = 진한 분홍)", 0.0, 2.0, 1.0],
 }
 # grove.js palettes (sRGB), dark -> light. Cherry is calmed (the owner: no loud pink).
 const LEAVES := {
 	"zelkova": ["1d4a3f", "2f6f48", "6f9c3e", "b3cc5a"],
 	"pine": ["173f3d", "265a45", "4d7d45", "7e9d4f"],
 	"willow": ["2f4f3c", "4f7a47", "86a848", "adc66a"],
-	"cherry": ["7d6a66", "b99f97", "e3cec4", "f8f0e8"],
+	"cherry": ["c86a5e", "e99d90", "f7cdc4", "fff0ec"],
 	"fir": ["123b41", "205754", "a6ced3", "f5fbff"],
 	"maple0": ["5a2a22", "8a3424", "bf5228", "e4853a"],
 	"maple1": ["7a4122", "ad6422", "d9952f", "f1c25a"],
@@ -124,7 +125,7 @@ func _upload_mask() -> void:
 
 
 ## trees.new / trees.sway / trees.flutter / trees.leaf / trees.cut / trees.detail
-func configure(new_on: bool, sway: float, flutter: float, leaf: float, cut: float, detail: float) -> void:
+func configure(new_on: bool, sway: float, flutter: float, leaf: float, cut: float, detail: float, cherry: float = 1.0) -> void:
 	on = new_on
 	visible = on
 	_island.set_shader_parameter(&"tree_gone_on", 1.0 if on else 0.0)
@@ -132,6 +133,7 @@ func configure(new_on: bool, sway: float, flutter: float, leaf: float, cut: floa
 	_mat.set_shader_parameter(&"tree_flutter", flutter)
 	_mat.set_shader_parameter(&"tree_leaf", leaf)
 	_mat.set_shader_parameter(&"tree_cut", cut)
+	_mat.set_shader_parameter(&"tree_cherry", cherry)
 	_detail_range = detail
 	for n in _detail:
 		n.visibility_range_end = detail
@@ -181,10 +183,12 @@ func _patch_island(kinds: Dictionary) -> bool:
 ## A copy of the grove program: atlas cut-out, detail, fullness, flutter, sway.
 func _make_material() -> void:
 	var code := _island.shader.code
-	var pre := "uniform sampler2D tree_atlas : filter_linear_mipmap, repeat_disable;\nuniform float tree_sway = 1.0;\nuniform float tree_flutter = 1.0;\nuniform float tree_leaf = 1.0;\nuniform float tree_cut = 0.5;\n"
+	var pre := "uniform sampler2D tree_atlas : filter_linear_mipmap, repeat_disable;\nuniform float tree_sway = 1.0;\nuniform float tree_flutter = 1.0;\nuniform float tree_leaf = 1.0;\nuniform float tree_cut = 0.5;\nuniform float tree_cherry = 1.0;\n"
 	code = code.insert(code.find("\nuniform ") + 1, pre)
 	# cards: CUSTOM2 = (card centre, 1 + flutter phase); grow them about their centre and let them flutter
 	code = code.replace("void vertex() {\n", "void vertex() {\n\tif (CUSTOM2.w > 0.5) {\n\t\tVERTEX = CUSTOM2.xyz + (VERTEX - CUSTOM2.xyz) * tree_leaf;\n\t\tVERTEX += NORMAL * (0.055 * tree_flutter * min(1.0, CUSTOM1.z * 6.0) * sin(groveClock * 3.3 + fract(CUSTOM2.w) * 6.2832 + VERTEX.y * 0.9));\n\t}\n")
+	# cherry blossoms (COLOR.a < 1): pink toward white at the same brightness, never toward grey
+	code = code.replace(" vColor.rgb *= color;\n", " vColor.rgb *= color;\n if (COLOR.a < 0.75) vColor.rgb = max(vec3(0.0), mix(vec3(max(vColor.r, max(vColor.g, vColor.b))), vColor.rgb, tree_cherry));\n")
 	code = code.replace("float flex = CUSTOM1.z;", "float flex = CUSTOM1.z * tree_sway;")
 	code = code.replace("void fragment() {\n", "void fragment() {\n\tvec4 t3_leaf = texture(tree_atlas, UV);\n\tif (t3_leaf.a < tree_cut) discard;\n")
 	code = code.replace("diffuseColor *= vColor;", "diffuseColor *= vColor;\n diffuseColor.rgb *= t3_leaf.rgb * 1.18;")
@@ -303,6 +307,7 @@ func _put(buf: Buf, m: Dictionary, xf: Transform3D, sxz: float, sy: float, h: fl
 	var n := pos.size() / 3
 	var lb := _palette(bark)
 	var ll := _palette(leaves)
+	var blossom := leaves == LEAVES.cherry  # lighter shading (deep ao turned the pale pink grey) + COLOR.a for trees.cherry
 	var basis := xf.basis
 	var y0 := xf.origin.y
 	for k in n:
@@ -311,8 +316,10 @@ func _put(buf: Buf, m: Dictionary, xf: Transform3D, sxz: float, sy: float, h: fl
 		var tone := col[k * 4]
 		var ao := col[k * 4 + 1]
 		var flag := col[k * 4 + 2]
-		var c := (lb if flag < 0.25 else ll)[clampi(int(tone * 63.0 + 0.5), 0, 63)] * ao
-		c.a = 1.0
+		var c := (lb if flag < 0.25 else ll)[clampi(int(tone * 63.0 + 0.5), 0, 63)]
+		var petal := blossom and flag > 0.25
+		c *= lerpf(1.0, ao, 0.5) if petal else ao
+		c.a = 0.5 if petal else 1.0
 		buf.pos.append(p)
 		buf.nrm.append(nn)
 		buf.uv.append(Vector2(uv[k * 2], uv[k * 2 + 1]))

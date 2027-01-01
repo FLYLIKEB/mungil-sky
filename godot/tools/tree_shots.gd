@@ -50,6 +50,7 @@ func _ready() -> void:
 		["fir-walk", "tree-fir", "walk", {}], ["zelkova-walk", "tree-zelkova", "walk", {}], ["pine-fly", "tree-pine", "fly", {}], ["maple-fly", "tree-maple", "fly", {}],
 		["crown-clear", "behind-zelkova", "walk", {}], ["crown-clear-pine", "behind-pine", "walk", {}], ["leaf-full", "start", "walk", {"trees.leaf": 1.45, "trees.cut": 0.35}], ["far-lod", "0", "far", {"trees.detail": 10.0}],
 		["autumn-walk", "autumn", "walk", {}], ["autumn-fly", "autumn", "fly", {}], ["s0-sunset", "0", "walk", SUNSET], ["s0-night", "0", "walk", NIGHT],
+		["cherry-sunset", "tree-cherry", "walk", SUNSET], ["maple-sunset", "tree-maple", "walk", SUNSET], ["cherry-fly", "tree-cherry", "fly", {}], ["cherry-white", "tree-cherry", "walk", {"trees.cherry": 0.0}], ["cherry-deep", "tree-cherry", "walk", {"trees.cherry": 2.0}],
 	]
 	var only := Probe.value("only")
 	var tune: Tune = game.get_node_or_null("Tune")
