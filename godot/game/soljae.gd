@@ -204,6 +204,8 @@ func _ready() -> void:
 		add_child(Tune.new(self))  # tune.py live values (dev only, never saved)
 	tour_animals = TourAnimals.new(wildlife, petting)  # A2: the tour bonds with B5's animals species by species
 	tour_animals.player = player
+	tour_animals.sea = sea  # autoplay-story: the sea errands' things, float and school for the tour
+	tour_animals.fish = fish
 	if ext_on:
 		tour.wildlife = tour_animals
 		tour.ext = TourExt.new(tour_animals)

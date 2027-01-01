@@ -44,8 +44,10 @@ func _drag(index: int, at: Vector2, rel: Vector2) -> void:
 ## Push the stick so the swimmer heads along world (wx, wz): main.js maps the
 ## stick through the camera yaw, so rotate back by it.
 func _steer(w: Vector2, strength: float = 1.0) -> void:
-	var c := cos(_player.yaw)
-	var s := sin(_player.yaw)
+	var site := Flight.home(_player.ground)
+	var turn: float = site.angle if Flight.porch(site, _player) else _player.yaw  # Player.update: the porch turns the stick
+	var c := cos(turn)
+	var s := sin(turn)
 	var stick: Vector2 = _hud.call("_stick_center")
 	if w.length() < 0.001:
 		if _stick_down:
@@ -93,7 +95,15 @@ func _process(_dt: float) -> bool:
 			return false
 		_hud = found[0] as Control
 		_player = _game.get("player")
-		_sea = _game.get("sea")
+		# The game's sea is SeaQuests now (S3): open the merchant's errand so its things lie on the sand.
+		var quests: SeaQuests = _game.get("sea")
+		var j: Dictionary = _game.get("journey")
+		if not quests.items.has("cargo"):
+			if not j.get("questDone") is Dictionary:
+				j.questDone = {}
+			j.questDone["0"] = true
+			quests.talk("cargo", _player)
+		_sea = quests.items["cargo"]
 		_sea.changed.connect(func(e: String, id: String) -> void: _say(e + " " + id))
 	var p := _player
 	var here := Vector2(p.x, p.z)

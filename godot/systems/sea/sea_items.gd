@@ -12,7 +12,7 @@ extends Node3D
 const REACH := 0.6       # design §2: the hand within 0.6 m
 const SURFACED := -16.6  # fish.js / underwater.js deep threshold
 # Test layout on Soljae's north-west sand (floor -17.69, -17.75, -17.76): island, bearing (deg), metres off the cliff.
-const CARGO_TEST := [["cargo-a", 0, 128.0, 5.3], ["cargo-b", 0, 132.0, 5.0], ["cargo-c", 0, 140.0, 3.5]]  # = data/sea_quests.json cargo (floors checked)
+const CARGO_TEST := [["cargo-a", 0, 113.0, 4.5], ["cargo-b", 0, 116.0, 5.0], ["cargo-c", 0, 122.0, 5.5]]  # = data/sea_quests.json cargo (floors checked)
 
 signal changed(event: String, id: String)
 

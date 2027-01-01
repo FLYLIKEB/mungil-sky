@@ -162,5 +162,107 @@ func cliff_edge(home: int, n: int, high: bool) -> Variant:
 			spots.append({"x": st.x, "z": st.z, "ox": cos(ang), "oz": sin(ang), "d": FoxSpace.distance(me, st)})
 	if spots.is_empty():
 		return null
+	# An errand's things lie off this island: jump where they are, not across the island from them
+	# (a straight swim round the rim grips the wall and climbs out).
+	var goal := _errand_spot(home)
+	if goal != Vector2.INF:
+		for e: Dictionary in spots:
+			e.d = Vector2(e.x, e.z).distance_to(goal)
 	spots.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.d < b.d)
 	return spots[n % spots.size()]
+
+
+## The middle of an open errand's things nearest island `home`, or INF.
+func _errand_spot(home: int) -> Vector2:
+	if sea == null:
+		return Vector2.INF
+	for id: String in sea.items:
+		var s: SeaItems = sea.items[id]
+		if s.full():
+			continue
+		var c := Vector2.ZERO
+		for v: Vector3 in s.things.values():
+			c += Vector2(v.x, v.z)
+		c /= maxf(1.0, s.things.size())
+		if int(Flight.water_target(c.x, c.y).index) == home:
+			return c
+	return Vector2.INF
+
+
+# ---- sea errands (autoplay-story): SeaQuests (design/sea.md) answers for TourExt ----
+const SEA_IDS := {"찻짐": "cargo", "오리베": "shards", "도공": "shells", "조개": "shells"}
+var sea: SeaQuests  # soljae.gd's
+var fish: Fish
+
+
+## The errand's things are in the sea (talked, not yet hauled up).
+func sea_open(_j: Dictionary, quest: String) -> bool:
+	var id: String = SEA_IDS.get(quest, "")
+	if sea == null or id == "" or not sea.opened(id):
+		return false
+	var q := sea.quest(id)
+	return q.started and not q.get("pulled", false)
+
+
+## What is left to fetch: the float first while a thing is in hand (stow it),
+## then the things on the sand (deep: dive for it). [] once the net is full.
+func sea_items(_j: Dictionary, quest: String) -> Variant:
+	var id: String = SEA_IDS.get(quest, "")
+	if sea == null or not sea.items.has(id):
+		return [] if sea != null else null
+	var s: SeaItems = sea.items[id]
+	if s.full():
+		return []
+	var out: Array = []
+	if s.carry != "":
+		out.append({"x": s.buoy.position.x, "z": s.buoy.position.z, "deep": false})
+	for k: String in s.left():
+		var v: Vector3 = s.things[k]
+		out.append({"x": v.x, "z": v.z, "deep": true})
+	return out
+
+
+## The sea school while it keeps company (rest = drifted off).
+func school(_j: Dictionary) -> Variant:
+	if fish == null or fish.school.is_empty():
+		return null
+	var c := Vector2.ZERO
+	for f: Fish.One in fish.school:
+		c += Vector2(f.x, f.z)
+	c /= fish.school.size()
+	return {"x": c.x, "z": c.y, "rest": float(fish.get("_company")) <= 0.0}
+
+
+## The n-th other wall of the nearest island: the shore point turned n × 40°.
+func wall(p: Object, n: int) -> Variant:
+	var w := Tour.water_target(p)
+	var i := int(w.index)
+	var a := Terrain.island(i)
+	var ang := atan2(p.z - a.z, p.x - a.x) + n * deg_to_rad(40.0)
+	var r := Terrain.radius(i, ang)
+	var d := Vector2(a.x + r * cos(ang) - p.x, a.z + r * sin(ang) - p.z)
+	if d.length() < 0.01:
+		return null
+	d = d.normalized()
+	return {"dx": d.x, "dz": d.y}
+
+
+## The errand's answer is due at this island: hauled up, not yet handed over.
+## {"talk": true} → the tour talks to the giver through its own 이야기 visit.
+func sea_reward(_j: Dictionary, home: int) -> Variant:
+	if sea == null:
+		return null
+	for id: String in sea.data.quests:
+		if int(sea.data.quests[id].giver) == home and sea.opened(id) and sea.quest(id).get("pulled", false) and not sea.quest(id).done:
+			return {"talk": true}
+	return null
+
+
+## An errand to ask for at this island: open (land errand done) and not started.
+func sea_ask(home: int) -> bool:
+	if sea == null:
+		return false
+	for id: String in sea.data.quests:
+		if int(sea.data.quests[id].giver) == home and sea.opened(id) and not sea.quest(id).started:
+			return true
+	return false

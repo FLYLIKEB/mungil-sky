@@ -21,7 +21,7 @@
       "memory": "상인은 끊긴 다리 쪽을 한 번도 보지 않았다. 나도 보지 않았다.",
       "model": "sea_cargo",
       "need": 3,
-      "items": [["cargo-a", 0, 128, 5.3], ["cargo-b", 0, 132, 5.0], ["cargo-c", 0, 140, 3.5]]
+      "items": [["cargo-a", 0, 113, 4.5], ["cargo-b", 0, 116, 5.0], ["cargo-c", 0, 122, 5.5]]
     },
     "shards": {
       "draft": true,

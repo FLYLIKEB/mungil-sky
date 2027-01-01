@@ -143,6 +143,11 @@ func plan(tour: Tour, p: Object, j: Dictionary) -> void:
 	landings += 1
 	if landings % FREE_SWIM == 0 and not coop and sea_off != tour.laps and not tour.tasks.has("바다로") and not add.has("바다로") and int(Tour._n(p.get("ground"))) >= 0:
 		add.append_array(["바다로", "바다 헤엄", "벼랑 오르기"])
+	# autoplay-story: a sea errand waits to be asked for (or handed over) here: the original 이야기 visit talks.
+	var due: Variant = _ask("sea_reward", [j, tour.home])
+	if not tour.tasks.has("이야기") and (Tour._t(_ask("sea_ask", [tour.home])) or (due is Dictionary and Tour._t(due.get("talk")))):
+		add.push_front("이야기")
+	_missing = ""
 	var end := tour.tasks.find("출발")
 	for l: String in add:
 		tour.tasks.insert(end if end >= 0 else tour.tasks.size(), l)
@@ -249,6 +254,10 @@ func step(tour: Tour, p: Object, j: Dictionary, dt: float, _narrating: bool) -> 
 		var spot: Variant = _ask("sea_reward", [j, tour.home])
 		if spot == null:
 			_finish(tour, "대상 없음" if _missing == "" else "연결 전: " + _missing)
+			return null
+		if Tour._t(spot.get("talk")):  # autoplay-story: hand it over in the giver's room (the original 이야기 visit)
+			_finish(tour)
+			tour.tasks.insert(0, "이야기")
 			return null
 		if Tour.distance(p, spot) > 1.4:
 			return Tour.walk(p, spot)
@@ -447,7 +456,20 @@ func _salvage(tour: Tour, p: Object, j: Dictionary, quest: String, dt: float) ->
 		_timer += 0.6  # the item and errand clocks are real seconds; the tour skips ticks while a button waits
 		tour.age += 0.6
 		return null
-	return Tour.walk(p, it)
+	return _off_wall(p, Tour.walk(p, it))
+
+
+## flight.js swimStep grips the wall when the stick pushes inward (>= 0.3) within
+## 0.22 m of it: near a wall, keep the inward part under that so a swim stays a swim.
+static func _off_wall(p: Object, v: Dictionary) -> Dictionary:
+	var w := Tour.water_target(p)
+	if float(w.distance) > 1.5:
+		return v
+	var inward := float(v.x) * float(w.dx) + float(v.z) * float(w.dz)
+	if inward <= 0.15:
+		return v
+	var k := inward - 0.15
+	return {"x": float(v.x) - k * float(w.dx), "z": float(v.z) - k * float(w.dz)}
 
 
 func _school(tour: Tour, p: Object, j: Dictionary) -> Variant:
@@ -457,7 +479,7 @@ func _school(tour: Tour, p: Object, j: Dictionary) -> Variant:
 		return null
 	if _sub == 0 and tour.age < 8.0 and not Tour._t(s.get("rest")):
 		var ang := atan2(p.z - float(s.z), p.x - float(s.x)) + 0.6
-		return Tour.walk(p, {"x": float(s.x) + 6.0 * cos(ang), "z": float(s.z) + 6.0 * sin(ang)})
+		return _off_wall(p, Tour.walk(p, {"x": float(s.x) + 6.0 * cos(ang), "z": float(s.z) + 6.0 * sin(ang)}))
 	match _sub:
 		0, 1:
 			_sub += 1

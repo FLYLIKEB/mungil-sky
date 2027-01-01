@@ -35,7 +35,8 @@ var _dir := ""
 const DOOR_OUT := Vector2(-21.57, 10.05)  # homes.js site.at(0, 6): in front of the merchant's door
 const PORCH := Vector2(-20.91, 11.22)     # site.at(0, 4.65)
 const INSIDE := Vector2(-19.11, 14.40)    # site.at(0, 1)
-const CLIFF := Vector2(-27.0, 26.0)       # south-west cliff edge above the sand (bearing ~135°)
+const BYPASS := Vector2(-14.5, 9.5)       # round the merchant's house on the inland side
+const CLIFF := Vector2(-11.4, 23.4)       # cliff edge above the cargo sand (bearing ~116°, outside 안개산)
 
 
 func _initialize() -> void:
@@ -70,8 +71,11 @@ func _steer(w: Vector2, strength := 1.0) -> void:
 	if w.length() < 0.001:
 		_hud.call("move_stick", Vector2.ZERO, false)
 		return
-	var c := cos(_player.yaw)
-	var s := sin(_player.yaw)
+	# Player.update turns the stick by the porch (site.angle) on a porch, else by the camera yaw.
+	var site := Flight.home(_player.ground)
+	var turn: float = site.angle if Flight.porch(site, _player) else _player.yaw
+	var c := cos(turn)
+	var s := sin(turn)
 	var n := w.normalized()
 	var k := Vector2(n.x * c - n.y * s, n.x * s + n.y * c) * 35.0 * clampf(strength, 0.0, 1.0)
 	_hud.call("move_stick", k, true)
@@ -155,7 +159,7 @@ func _process(dt: float) -> bool:
 					_talk_next = 0.0
 					if _phase == "talk":
 						_say("errand started: " + str(_sea.quest("cargo").started))
-						_path = [PORCH, DOOR_OUT, CLIFF]
+						_path = [PORCH, DOOR_OUT, BYPASS, CLIFF]
 						_go("walk_out")
 					else:
 						_say("errand done: " + str(_sea.quest("cargo").done))
