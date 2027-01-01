@@ -78,12 +78,12 @@ CAP_C, CAP_R = V((0, 0.066, -0.06)), V((0.196, 0.2, 0.166))   # character.js bac
 TOP_C, TOP_R = V((0, 0.179, -0.014)), V((0.172, 0.079, 0.16))
 
 
-def shell(theta, phi, lift):
+def shell(theta, phi, lift, narrow=True):
     """Point on the back-of-head shell. theta from the crown, phi from the back (-z), +x = his left."""
     d = V((math.sin(theta) * math.sin(phi), math.cos(theta), -math.sin(theta) * math.cos(phi)))
     p = V((CAP_C.x + (CAP_R.x + lift) * d.x, CAP_C.y + (CAP_R.y + lift) * d.y, CAP_C.z + (CAP_R.z + lift) * d.z))
     # The nape narrows: pull the sides in below the widest line.
-    k = sm(1.55, 2.6, theta)
+    k = sm(1.55, 2.6, theta) * (1 - sm(1.2, 1.7, abs(phi))) if narrow else 0.0
     p.x *= 1 - 0.38 * k
     p.z = lerp(p.z, p.z + 0.03, k)
     return p
@@ -127,10 +127,10 @@ def hair_back():
     # lengths and twist differ lock to lock and side to side, so the back is not a
     # regular comb; the longest reach the nape, the shortest stop above it.
     #   (end phi, end theta, width, thick, lift, flick, twist)
-    outer = [(-1.5, 1.98, 0.036, 0.024, 0.018, 0.034, 0.0), (-1.12, 2.36, 0.056, 0.032, 0.026, 0.024, 0.25),
+    outer = [(-1.45, 2.4, 0.046, 0.026, 0.02, 0.03, 0.1), (-1.12, 2.36, 0.056, 0.032, 0.026, 0.024, 0.25),
              (-0.58, 2.44, 0.046, 0.028, 0.024, 0.028, -0.1), (-0.22, 2.7, 0.062, 0.034, 0.028, 0.014, 0.05),
              (0.3, 2.5, 0.05, 0.03, 0.03, 0.03, -0.35), (0.62, 2.62, 0.04, 0.026, 0.022, 0.02, 0.15),
-             (1.0, 2.2, 0.058, 0.032, 0.024, 0.036, 0.3), (1.52, 2.08, 0.034, 0.022, 0.018, 0.03, -0.1)]
+             (1.0, 2.2, 0.058, 0.032, 0.024, 0.036, 0.3), (1.45, 2.45, 0.046, 0.026, 0.02, 0.028, -0.15)]
     for k, (pe, te, w, h, lift, flick, twist) in enumerate(outer):
         pts = []
         for i in range(6):
@@ -142,18 +142,47 @@ def hair_back():
             pts.append(p)
         lock(part, pts, w, h, BASE[k % 4])
     # Inner layer: a few shorter, narrower locks at the nape, filling the gaps under the outer tips.
-    inner = [(-0.9, 2.56, 0.03, 0.018), (-0.42, 2.82, 0.04, 0.02), (0.1, 2.74, 0.032, 0.018),
-             (0.5, 2.86, 0.036, 0.02), (0.92, 2.5, 0.03, 0.018)]
+    inner = [(-0.5, 2.98, 0.036, 0.02), (-0.16, 2.7, 0.03, 0.018), (0.14, 3.05, 0.04, 0.021), (0.46, 2.62, 0.032, 0.018)]
     for k, (pe, te, w, h) in enumerate(inner):
         pts = [shell(lerp(1.5, te, i / 4), lerp(pe * 0.8, pe, i / 4), 0.01 + 0.006 * math.sin(PI * i / 4)) for i in range(5)]
         pts[-1] += (pts[-1] - CAP_C).normalized() * 0.012
         lock(part, pts, w, h, BASE[(k + 2) % 4])
     # Behind the ears: low on the shell (not from the top, so nothing sticks up), joining
     # the existing side locks; one per side, of different length.
-    for s, (te, w) in ((-1, (1.95, 0.032)), (1, (1.8, 0.028))):
-        pts = [shell(lerp(1.15, te, i / 4), s * lerp(1.35, 1.8, i / 4), 0.008) for i in range(5)]
-        pts[-1] += (pts[-1] - CAP_C).normalized() * 0.016
-        lock(part, pts, w, 0.02, BASE[1])
+    # They start up in the outer layer and run down into the side locks, round and full.
+    # Two wide locks a side cover the join between the front and back hair behind the ear.
+    for s, locks_ in ((-1, ((2.05, 1.62, 0.052), (2.2, 1.3, 0.05))), (1, ((1.95, 1.7, 0.05), (2.3, 1.25, 0.054)))):
+        for te, pe, w in locks_:
+            pts = [shell(lerp(0.7, te, i / 5), s * lerp(0.9, pe, (i / 5) ** 0.7), 0.014 + 0.012 * math.sin(PI * i / 5)) for i in range(6)]
+            pts[-1] += (pts[-1] - CAP_C).normalized() * 0.016
+            lock(part, pts, w, 0.028, BASE[1])
+        # Over the ear: cover the dark join to the front hair, tips towards the ear.
+        for th0, ph0, te, pe, w in ((0.55, 1.75, 1.75, 1.95, 0.052), (0.5, 2.2, 1.55, 2.15, 0.046)):
+            pts = [shell(lerp(th0, te, i / 5), s * lerp(ph0, pe, i / 5), 0.016 + 0.01 * math.sin(PI * i / 5), narrow=False) for i in range(6)]
+            pts[-1] += (pts[-1] - CAP_C).normalized() * 0.012
+            lock(part, pts, w, 0.026, BASE[3])
+    return part
+
+
+def hair_base():
+    """Replaces character.js's back-of-head oval: the same shell, but its lower edge is a
+    nape line that dips to a point at the middle instead of a flat cut."""
+    part = Part()
+    col = BASE[0]
+    seg, rings = 64, 28
+
+    def bottom(phi):  # lowest theta reached at this azimuth
+        a = abs(phi)
+        y_min = -0.16 + 0.1 * min(1.0, a / 1.15) ** 1.5 if a < 1.15 else lerp(-0.06, -0.134, sm(1.15, 1.9, a))
+        lo, hi = 0.05, PI - 0.02
+        for _ in range(30):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if shell(mid, phi, 0.0).y > y_min else (lo, mid)
+        return lo
+    edges = [bottom(TAU * j / seg - PI) for j in range(seg)]
+    rows = [[shell(max(0.02, edges[j] * i / rings), TAU * j / seg - PI, 0.0) for j in range(seg)] for i in range(1, rings + 1)]
+    s = part.grid(rows, lambda i, j: col)
+    part.cap(s, seg, shell(0.0, 0.0, 0.0), col, flip=True)
     return part
 
 
@@ -217,7 +246,8 @@ def hand(part, origin, W, L, Nrm, pose, wrist=True):
     blob(part, origin + palm_back * 0.003, (W, L, Nrm), (0.03, 0.032, 0.0125), SKIN, power=2.6)
     if wrist:
         tube(part, [origin - L * 0.085, origin - L * 0.05, origin - L * 0.03], [0.022, 0.021, 0.02], SKIN, sides=12)
-    fingers = [(0.0215, 0.92, 0.0082), (0.0072, 1.0, 0.0084), (-0.0072, 0.94, 0.008), (-0.0205, 0.76, 0.0072)]
+    # Radii below half the spacing so the remesh keeps a groove between fingers.
+    fingers = [(0.0235, 0.92, 0.0068), (0.0078, 1.0, 0.007), (-0.0078, 0.94, 0.0067), (-0.0225, 0.76, 0.006)]
     for k, (w, scale, r) in enumerate(fingers):
         sp = spread * (1.5 - k) * 0.5
         Lk = (L + W * sp).normalized()
@@ -328,6 +358,7 @@ def build():
     vc = nt.nodes.new('ShaderNodeVertexColor'); vc.layer_name = 'Col'
     nt.links.new(vc.outputs['Color'], nt.nodes['Principled BSDF'].inputs['Base Color'])
     add_object('hair_back', hair_back(), mat)
+    add_object('hair_base', hair_base(), mat)
     for s, k in ((-1, 'N'), (1, 'P')):
         smooth_solid(add_object('hand_relax_' + k, arm_hand(s, RELAX), mat))
         smooth_solid(add_object('hand_cup_' + k, arm_hand(s, CUP), mat))

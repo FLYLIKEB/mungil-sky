@@ -17,7 +17,8 @@ const POLL := """
 window.mgTune = window.mgTune || (() => {
   const s = { text: '', style: document.createElement('style'), framed: window.top !== window, spot: localStorage.getItem('mgDevSpot') || '' }
   document.head.append(s.style)
-  setInterval(() => fetch('tune.json?' + Date.now(), { cache: 'no-store' })
+  const file = new URLSearchParams(location.search).get('tune') || 'tune.json'  // ?tune=<file>: a private test file
+  setInterval(() => fetch(file + '?' + Date.now(), { cache: 'no-store' })
     .then((r) => (r.ok ? r.text() : null)).then((t) => { if (t != null) s.text = t }).catch(() => {}), 500)
   return s
 })()
@@ -32,6 +33,7 @@ var _keys := {}  # key -> [desc, min, max, default]
 var _sky_sun: Variant  # the sky's own sunDir at bake time
 var _tail: Node3D
 var _restored := false
+var _scale_base := {}  # node -> baked scale
 var _time_base: Array = []  # [material, uniform, baked value]
 var _ground := -1
 
@@ -79,6 +81,7 @@ func _init(g: Node) -> void:
 	_key("camera.fov", "시야각 (도, 0 = 원래)", 0, 120, 0.0)
 	_key("hero.height", "문길 키 (배수)", 0.3, 3, 1.0)
 	_key("hero.head", "문길 머리 크기 (배수)", 0.3, 3, 1.0)
+	_key("hero.face", "문길 얼굴 길이 (배수, 1 = 원본)", 0.8, 1.2, 1.0)
 	_key("hero.speed", "걷기·달리기 속도 (배수)", 0.1, 5, 1.0)
 	_key("hero.jump", "점프 높이 (배수)", 0.1, 4, 1.0)
 	_key("tail.size", "꼬리 크기 (배수)", 0, 4, 1.0)
@@ -92,6 +95,9 @@ func _init(g: Node) -> void:
 	for n in baked.rig_nodes:
 		if n.name == "문길 꼬리":
 			_tail = n
+	for n: Node3D in [g.hero, g.rig.head if g.rig else null, _tail]:
+		if n:
+			_scale_base[n] = n.scale
 	_sky_sun = _uniform("sunDir")
 	for m in baked._all:
 		for d: Dictionary in m.shader.get_shader_uniform_list():
@@ -174,13 +180,10 @@ func apply(data: Dictionary) -> void:
 	fov = _num("camera.fov")
 	speed = _num("hero.speed")
 	jump = _num("hero.jump")
-	var hero: Node3D = game.hero
-	if hero:
-		hero.scale = Vector3.ONE * _num("hero.height")
-	if game.rig and game.rig.head:
-		(game.rig.head as Node3D).scale = Vector3.ONE * _num("hero.head")
-	if _tail:
-		_tail.scale = Vector3.ONE * _num("tail.size")
+	# Multiply the baked scales: the head group is squashed (1.025, 0.895, 1) in character.js.
+	for n: Node3D in _scale_base:
+		var f := _num("hero.height") if n == game.hero else _num("tail.size") if n == _tail else _num("hero.head")
+		n.scale = _scale_base[n] * f * (Vector3(1.0, _num("hero.face"), 1.0) if n != game.hero and n != _tail else Vector3.ONE)
 	if groups.has("ui") and OS.has_feature("web"):
 		var css := "#mgUi{zoom:%s}#mgUi button{zoom:%s}#mgUi{font-size:%s%%}" % [_num("ui.scale"), _num("ui.button"), _num("ui.text") * 100.0]
 		JavaScriptBridge.eval("mgTune.style.textContent=%s" % JSON.stringify(css), true)

@@ -3,7 +3,8 @@ class_name HeroParts
 extends RefCounted
 ## Swaps two parts of the baked 문길 and keeps everything else (face, front
 ## locks, body, rig, motion names):
-## - back hair: the nine evenly grooved nape locks -> hair_back (systems/hero_parts/blender)
+## - back hair: the nine evenly grooved nape locks -> hair_back, and the back-of-head oval ->
+##   hair_base, whose lower edge narrows to the middle of the nape (systems/hero_parts/blender)
 ## - hands: the ball + thumb ovals -> a hand with palm, thumb and four fingers in three
 ##   poses (relaxed, half closed for the cup, fist on the sword grip); petting.gd's
 ##   offered palm gets the open hand.
@@ -30,7 +31,7 @@ func _init(hero_rig: HeroRig, baked: BakedScene) -> void:
 		mi.material_override = mat
 		mi.layers = 1 | BakedScene.SHADOW_LAYER
 		mi.set_instance_shader_parameter(&"receiveShadow", true)
-	_swap_hair(parts.get("hair_back") as MeshInstance3D)
+	_swap_hair(parts.get("hair_back") as MeshInstance3D, parts.get("hair_base") as MeshInstance3D)
 	for l in rig.limbs:
 		_swap_hand(l, parts)
 	for r: Dictionary in baked.manifest.get("rigs", []):
@@ -94,15 +95,23 @@ func _material() -> ShaderMaterial:
 
 ## Hide the nape locks (vertex-coloured locks whose middle is behind z = -0.11 in
 ## head space) and add the new back hair to the head.
-func _swap_hair(new_hair: MeshInstance3D) -> void:
+func _swap_hair(new_hair: MeshInstance3D, base: MeshInstance3D) -> void:
 	if new_hair == null:
 		return
+	if base:  # the back-of-head oval (0, 0.066, -0.06) -> same shell with a pointed nape line
+		for c in rig.head.get_children():
+			var n := c as Node3D
+			if n and n.position.distance_to(Vector3(0, 0.066, -0.06)) < 1e-3:
+				for mi in n.find_children("*", "MeshInstance3D", true, false):
+					(mi as MeshInstance3D).visible = false
+		rig.head.add_child(base)
 	for mi in rig.head.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		if _under_eye(m) or not (m.mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_COLOR):
 			continue
 		var c := _to_head(m) * m.get_aabb().get_center()
-		if c.z < -0.11:
+		# The nape locks, and the thin side-back lock that lay on them (it floats without them).
+		if c.z < -0.11 or (c.z < -0.02 and c.y > 0.1 and absf(c.x) > 0.1):
 			m.visible = false
 	hair = new_hair
 	rig.head.add_child(hair)
