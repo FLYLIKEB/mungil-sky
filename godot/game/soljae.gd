@@ -141,6 +141,8 @@ func _ready() -> void:
 	var ext_on := not Probe.active or Probe.value("ext") == "1"  # --ext=1: a probe run with the live tour rows
 	tour = Tour.new(_press, obstacles.pines, wildlife) if ext_on else Tour.new(_press)  # probes keep the B11 golden setup
 	RenderingServer.global_shader_parameter_set(&"three_canopy_fade", float(Probe.value("canopy", "0" if Probe.active else "1")))  # tour-bond: probes keep the original picture
+	if OS.has_feature("web") or Probe.args.has("tune"):
+		add_child(Tune.new(self))  # tune.py live values (dev only, never saved)
 	tour_animals = TourAnimals.new(wildlife, petting)  # A2: the tour bonds with B5's animals species by species
 	tour_animals.player = player
 	if ext_on:

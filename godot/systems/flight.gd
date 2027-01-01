@@ -283,14 +283,14 @@ static func action(p: Player) -> void:
 		var push := 12.0 / dist(p.x, p.z, a.x, a.z)
 		p.vx = (p.x - a.x) * push
 		p.vz = (p.z - a.z) * push
-		p.vy = 9.0
+		p.vy = 9.0 * Tune.jump
 		p.climb = false
 		p.wall = -1
 		p.splash_age = -1.0
 		return
 	if p.ground >= 0:
 		p.queued = Terrain.gap(p.ground, p.x, p.z) > -1.7
-		p.vy = 7.0
+		p.vy = 7.0 * Tune.jump
 		p.ground = -1
 	else:
 		p.queued = false
@@ -489,7 +489,7 @@ static func step(p: Player, dt: float, x: float, z: float) -> String:
 		_manoeuvre(p, dt, x, z)
 	elif p.folded or p.surge != 0.0 or p.trick_time != 0.0 or p.bank != 0.0:
 		clear_tricks(p)
-	var spd := ((12.0 + 7.0 * minf(1.0, p.surge * 2.0)) if p.glide else (14.0 + 4.0 * p.plunge)) if air else 9.0
+	var spd := ((12.0 + 7.0 * minf(1.0, p.surge * 2.0)) if p.glide else (14.0 + 4.0 * p.plunge)) if air else 9.0 * Tune.speed
 	var blend := 1.0 - exp(-(5.0 if air else 12.0) * dt)
 	p.vx += (x * spd - p.vx) * blend
 	p.vz += (z * spd - p.vz) * blend

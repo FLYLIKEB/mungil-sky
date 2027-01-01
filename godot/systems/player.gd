@@ -129,7 +129,7 @@ func _reset() -> void:
 
 ## main.js orbit(): the walking camera, the porch camera and clearView().
 func place_camera(cam: Camera3D, aspect: float) -> void:
-	cam.fov = 48.0
+	cam.fov = 48.0 if Tune.fov <= 0.0 else Tune.fov
 	var site := Flight.home(ground)
 	var local := Flight.site_local(site, x, z) if not site.is_empty() and Flight.dist(x, z, site.x, site.z) < 6.5 else Vector2.INF
 	var lane: bool = local != Vector2.INF and site.room and absf(local.x) < 1.8 and local.y >= 4.0 and local.y < 6.3
@@ -140,7 +140,7 @@ func place_camera(cam: Camera3D, aspect: float) -> void:
 		var at := Flight.site_at(site, -1.65 if u > 0.65 else 1.65, 1.94) if room else (Flight.site_at(site, -2.4, 6.02) if int(site.i) == 0 else Flight.site_at(site, 0.6, v + 3.35)) if lane else Flight.site_at(site, 0.0, minf(v + 2.5, 6.0))
 		var aim := Flight.site_at(site, u * 0.55 + (0.15 if site.table != null else 0.0) if room else u, v * 0.45 - 0.21 if room else v - 0.8)
 		var sy: float = site.y
-		cam.fov = 68.0 if aspect < 0.85 else 58.0
+		cam.fov = (68.0 if aspect < 0.85 else 58.0) if Tune.fov <= 0.0 else Tune.fov
 		cam.look_at_from_position(Vector3(at.x, sy + (2.74 if room else 1.75 if lane else 2.04), at.y), Vector3(aim.x, sy + ((1.47 if aspect < 0.85 else 1.15) if room else 0.91), aim.y), Vector3.UP)
 		return
 	# orbit()'s range and pitch are its own arguments: swimming changes them for this frame only.
@@ -153,9 +153,9 @@ func place_camera(cam: Camera3D, aspect: float) -> void:
 		rng = 4.0
 		pit = 0.13
 	var survey := 0.0 if swim or climb else smoothstep(0.90, 1.28, pit)
-	var r := rng * (1.38 if aspect < 0.8 else 1.0) * zoom * (1.0 + survey * 7.0)
+	var r := rng * (1.38 if aspect < 0.8 else 1.0) * zoom * (1.0 + survey * 7.0) * Tune.cam_distance
 	var focus := y + 1.15 + maxf(0.0, 1.0 - zoom) * 0.48
-	var eye := Vector3(x + r * sin(yaw) * cos(pit), focus + r * sin(pit), z + r * cos(yaw) * cos(pit))
+	var eye := Vector3(x + r * sin(yaw) * cos(pit), focus + r * sin(pit) + Tune.cam_height, z + r * cos(yaw) * cos(pit))
 	if swim:
 		var w := Flight.water_target(x, z)
 		var dx: float = w.dx
