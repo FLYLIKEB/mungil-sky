@@ -13,7 +13,8 @@ var left := 0.0
 var target := ""
 var chapter := ""
 var built := 0
-var _shown := true  # the page snapshot shows #teaStory with its own old text: the first _hide() must hide it
+var _shown := false
+var _screen := ""  # a freshly mounted page snapshot shows #teaStory with its own (old) text until narrative speaks
 
 
 func _add(id: String) -> void:
@@ -65,6 +66,10 @@ static func objective(p: Player, j: Dictionary) -> String:
 
 ## narrative.js update(dt, p, j, mode, automatic).
 func update(dt: float, p: Player, j: Dictionary, mode: String, automatic: bool) -> void:
+	if Hud.current != _screen:
+		_screen = Hud.current
+		_shown = false
+		Hud.put("teaStory", "hidden", true)
 	if mode == "intro" or mode == "closet":
 		_hide()
 		return
