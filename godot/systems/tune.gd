@@ -72,6 +72,9 @@ func _init(g: Node) -> void:
 	for k: String in Komorebi.KEYS:  # render/komorebi: sunlight through the leaves (0 = the current picture)
 		var d: Array = Komorebi.KEYS[k]
 		_key(k, d[0], d[1], d[2], d[3])
+	for k: String in Glow.KEYS:  # render/glow: soft light, warm air, backlit edges (all 0 = the current picture)
+		var d: Array = Glow.KEYS[k]
+		_key(k, d[0], d[1], d[2], d[3])
 	_key("grade.saturation", "채도 (배수)", 0, 3, 1.0)
 	_key("grade.contrast", "대비 (배수)", 0, 3, 1.0)
 	_key("grade.brightness", "밝기 (배수)", 0, 3, 1.0)
@@ -113,6 +116,7 @@ func _init(g: Node) -> void:
 	_day.uploaded.connect(_overlay)  # the hour's light first, then what the studio changed
 	Toon.install(baked)  # before the first frame: later changes are uniforms only
 	Komorebi.install(baked)  # before the first frame: later changes are uniforms only
+	Glow.install(baked)  # one screen pass, hidden when every value is 0
 	_patch_shaders()
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval(POLL, true)
@@ -190,6 +194,8 @@ func apply(data: Dictionary) -> void:
 		game.baked.set_uniform(&"tune_water", _num("water.waves"))
 	if groups.has("komorebi"):
 		Komorebi.set_values(_num("komorebi.strength"), _num("komorebi.size"), _num("komorebi.soft"), _num("komorebi.glow"))
+	if groups.has("glow") or groups.has("haze"):
+		Glow.set_values(_num("glow.strength"), _num("glow.threshold"), _num("glow.size"), _num("glow.soft"), _num("haze.strength"), _color("haze.color"), _num("haze.far"), _num("glow.back"))
 	cam_distance = _num("camera.distance")
 	cam_height = _num("camera.height")
 	fov = _num("camera.fov")
@@ -252,9 +258,9 @@ func _day_num(k: String, hour_value: float) -> float:
 func _overlay() -> void:
 	var rs := RenderingServer
 	var d := _day
-	var dark := 1.0 - _num("night.dark") * clampf(d.night, 0.0, 1.0)  # moonlight: land, trees, people; lanterns and fires glow on their own
-	rs.global_shader_parameter_set(&"three_sun_color", _day_of("sun.color", d.sun_color) * d.sun_intensity * _num("sun.energy") * dark)
-	var e := d.hemi_intensity * _num("ambient.energy") * dark
+	(game.view as ThreeView).set_finish(&"moon", _num("night.dark") * clampf(d.night, 0.0, 1.0))  # finish.gdshader: moonlit land, warm lights kept
+	rs.global_shader_parameter_set(&"three_sun_color", _day_of("sun.color", d.sun_color) * d.sun_intensity * _num("sun.energy"))
+	var e := d.hemi_intensity * _num("ambient.energy")
 	rs.global_shader_parameter_set(&"three_hemi_sky", _day_of("ambient.sky", d.hemi_sky) * e)
 	rs.global_shader_parameter_set(&"three_hemi_ground", _day_of("ambient.ground", d.hemi_ground) * e)
 	if _moved("fog.color"):

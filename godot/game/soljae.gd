@@ -63,6 +63,7 @@ var tea_hud: TeaHud
 var ware := Tea.Ware.new()
 var ware_root := -1
 var tour_animals: TourAnimals
+var doors: HomeDoors  # room.js sliding screens (canvas texture, open near the house)
 var garden_stage := MakingStage.new()  # G2: the 약초섬 bush, tray, pan, mat and can (always in the world)
 var garden: Node                        # open while making tea (GardenMaking) or pottery (GardenPottery) by hand
 var pottery_stage := PotteryStage.new()  # G2: the 솔바람뜰 wheel, shelf, tubs and kiln, and the 돌샘 white clay
@@ -120,6 +121,7 @@ func _ready() -> void:
 	obstacles = Obstacles.new(player.solids, (baked.manifest.get("obstacles", {}) as Dictionary).get("pines", []))
 	player.obstacles = obstacles
 	Daylight.bind(baked)
+	doors = HomeDoors.new(baked)
 	if Probe.args.has("hour"):
 		Daylight.set_hour(float(Probe.value("hour")))
 	if Probe.args.has("sky_rate"):
@@ -547,6 +549,7 @@ func _process(dt: float) -> void:
 			if t > combat.notice_until and combat.notice_until > -INF:  # main.js: t > noticeUntil
 				Hud.put("toast", "text", "")
 				combat.notice_until = -INF
+		doors.update(dt, player)
 		if not journey.is_empty():
 			obstacles.update(dt, [player], journey, str(journey.get("phase", "")) == "", player)
 		if combat and active:
