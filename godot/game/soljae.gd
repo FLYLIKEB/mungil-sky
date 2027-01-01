@@ -684,13 +684,39 @@ func _talk_lines() -> Array:
 			return []
 		"witness":
 			_witness = g
-			return QuestTalk.memory(g)
+			var more := _cast_after(g) if Tour._flag(journey, "memories", g) else []
+			return more if not more.is_empty() else QuestTalk.memory(g)
 		"villager":
 			var errand := sea.talk(sea.near(player), player)
-			return errand if not errand.is_empty() else QuestTalk.talk(g, journey, g)
+			var rest := _cast_after(g) if errand.is_empty() and Tour._flag(journey, "questDone", g) else []
+			return errand if not errand.is_empty() else (rest if not rest.is_empty() else QuestTalk.talk(g, journey, g))
 		"guest":
 			return QuestTalk.conversation(journey)
 	return sea.talk(sea.near(player), player)
+
+
+## autoplay-story: the cast person standing on this island's talk spot (cast.json: the potter, the
+## monk, the merchant) goes on with the meetings the quest or memory never said, once it is done.
+## Meetings whose every line the quest already said are passed over.
+func _cast_after(g: int) -> Array:
+	var who := ""
+	for c: Dictionary in (cast.people if cast != null and not _talk_at.is_empty() else []):
+		if Vector2((c.at as Vector3).x - float(_talk_at.x), (c.at as Vector3).z - float(_talk_at.z)).length() < 0.6:
+			who = str(c.id)  # the one standing on the talk spot (the tour talks from the villager's visit spot, beyond cast reach)
+	if who == "":
+		return []
+	var said := {}
+	var q: Dictionary = QuestTalk.ENCOUNTERS.get(g, {})
+	for t: Variant in [q.get("end", ""), q.get("memory", "")] + Array(q.get("first", [])):
+		said[str(t)] = true
+	for e: Array in QuestTalk.memory(g):
+		said[str(e[1])] = true
+	while not cast.finished(who):
+		var lines := cast.talk(who)
+		for e: Array in lines:
+			if not said.has(str(e[1])):
+				return lines
+	return []
 
 
 ## villagers.js villagerSpot / witnesses.js witnessSpot / journey.js guestSpot:

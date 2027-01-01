@@ -123,6 +123,7 @@ func plan(tour: Tour, p: Object, j: Dictionary) -> void:
 	tries = {}
 	_edge = 0
 	_wall = 0
+	_again = 0
 	_fresh()
 	var add: Array[String] = []
 	if int(Tour._n(p.get("stage"))) >= 3:
@@ -158,6 +159,9 @@ func plan(tour: Tour, p: Object, j: Dictionary) -> void:
 	var due: Variant = _ask("sea_reward", [j, tour.home])
 	if not tour.tasks.has("이야기") and (Tour._t(_ask("sea_ask", [tour.home])) or (due is Dictionary and Tour._t(due.get("talk")))):
 		add.push_front("이야기")
+	var after: Variant = _ask("cast_due", [j, tour.home])  # autoplay-story: the potter, the monk, the merchant's own meetings after the quest
+	if after is String and after != "" and not tour.tasks.has(after) and not add.has(after):
+		add.push_front(after)
 	_missing = ""
 	var end := tour.tasks.find("출발")
 	for l: String in add:
@@ -524,6 +528,7 @@ var _spot := Vector2.ZERO
 var _leaving := false
 var _missed: Array[String] = []  # this visit's people not reached (not asked again until the next visit)
 var _roaded := false  # 물 긷기 · 안개산: the road leg is walked
+var _again := 0  # this landing's 만남 re-queues (a full visit with people still due comes back after two chores)
 
 
 func _meet(tour: Tour, p: Object, dt: float) -> Variant:
@@ -578,6 +583,7 @@ func _meet(tour: Tour, p: Object, dt: float) -> Variant:
 					_sub = 1
 				elif _timer > 8.0:
 					_record(tour, tour.label, "대련 안 열림 · " + _who)
+					_missed.append(_who)
 					_met = MEETS
 					_sub = 1
 				return null
@@ -600,6 +606,10 @@ func _meet(tour: Tour, p: Object, dt: float) -> Variant:
 			var v := _walk_path(tour, p, dt, 0.35)
 			if not v.is_empty():
 				return v
+			if _met == MEETS and _missed.is_empty() and _again < 3 and tour.home == 0 and _ask("meeting", [0]) != null:
+				_again += 1  # autoplay-story: the rest of the due people this landing, not a whole lap later
+				var end := tour.tasks.find("출발")
+				tour.tasks.insert(mini(3, end if end > 0 else tour.tasks.size()), tour.label)
 			_finish(tour)
 	return null
 

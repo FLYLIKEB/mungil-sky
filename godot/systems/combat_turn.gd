@@ -868,6 +868,10 @@ func camera(cam: Camera3D, dt: float) -> void:
 	var foe := Vector3(_foe_at.x, p.y, _foe_at.y)
 	var eye := _eye(_shot, _ground())
 	var look := me.lerp(foe, 0.6) + Vector3.UP * 0.85
+	var view := cam.get_viewport().get_visible_rect().size
+	if view.x < view.y * 0.8:  # autoplay-story: a phone held upright (68° tall, ~35° wide): aim between the two, so 문길 is not cut at the left edge
+		var up := Vector3.UP * 0.85
+		look = eye + ((me + up - eye).normalized() + (foe + up - eye).normalized()).normalized() * eye.distance_to(look)
 	var ahead := cam.global_position - cam.global_basis.z * eye.distance_to(look)
 	cam.global_position = cam.global_position.lerp(eye, k)
 	cam.look_at(ahead.lerp(look, k), Vector3.UP)

@@ -281,6 +281,28 @@ const STEPS := {"다원 · 따기": ["tea:pick"], "다원 · 따기 · 재래종
 	"가마 · 유약": ["pot:glaze"], "가마 · 넣기": ["pot:kiln"], "가마 · 불 때기": ["pot:kiln"], "가마 · 문 열기": ["pot:open"]}
 
 
+## autoplay-story: the cast person on an island's talk spot whose own meetings are still unheard
+## once the quest (villager) or memory (witness) there is done → the tour label that walks there
+## and presses E (soljae _cast_after picks the lines), or "". Asked at most 3 landings a person.
+const AFTER := {0: ["merchant", "이야기", "questDone"], 2: ["potter", "이야기", "questDone"], 5: ["monk", "찻길의 기억", "memories"]}
+var _after_asked := {}
+
+
+func cast_due(j: Dictionary, home: int) -> String:
+	var c: Cast = game.cast if game != null else null
+	if c == null or not AFTER.has(home):
+		return ""
+	var a: Array = AFTER[home]
+	if not Tour._flag(j, a[2], home) or c.finished(a[0]) or int(_after_asked.get(a[0], 0)) >= 3:
+		return ""
+	if sea != null:
+		for id: String in sea.data.quests:
+			if int(sea.data.quests[id].giver) == home and sea.opened(id) and not sea.quest(id).done:
+				return ""  # the sea errand talks there first (sea_ask / sea_reward)
+	_after_asked[a[0]] = int(_after_asked.get(a[0], 0)) + 1
+	return a[1]
+
+
 ## autoplay-story (2): the next 안개산 talk, round by round in script order (TourCast.ORDER):
 ## everyone's first meeting, then the second... {id, x, z} or null. On 돌샘 (home 5) the rower,
 ## once 소월 has had her first talk and before her second (REPORT 00-2, 7-1).
