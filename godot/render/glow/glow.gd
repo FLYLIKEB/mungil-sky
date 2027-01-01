@@ -25,6 +25,7 @@ static var _quad: MeshInstance3D
 static var _globals := false
 static var _on := false
 static var _vignette := false
+static var _emit := false  # render/glow/emitters.gd has lights to draw
 
 
 static func install(baked: Node3D) -> void:
@@ -77,6 +78,17 @@ static func set_vignette(strength: float, size: float, soft: float, color: Color
 	_show()
 
 
+## The pass's material, for Emitters' per-frame points.
+static func material() -> ShaderMaterial:
+	return _quad.material_override as ShaderMaterial if is_instance_valid(_quad) else null
+
+
+static func emitting(on: bool) -> void:
+	if on != _emit:
+		_emit = on
+		_show()
+
+
 static func _show() -> void:
 	if is_instance_valid(_quad):
-		_quad.visible = _on or _vignette
+		_quad.visible = _on or _vignette or _emit

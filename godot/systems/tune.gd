@@ -88,6 +88,10 @@ func _init(g: Node) -> void:
 	for k: String in Glow.KEYS:  # render/glow: soft light, warm air, backlit edges (all 0 = the current picture)
 		var d: Array = Glow.KEYS[k]
 		_key(k, d[0], d[1], d[2], d[3])
+	var ek := Emitters.keys()  # render/glow/emitters.gd: only the lights of data/emitters.json bleed, halo, warm pool
+	for k: String in ek:
+		var d: Array = ek[k]
+		_key(k, d[0], d[1], d[2], d[3])
 	_key("grade.saturation", "채도 (배수)", 0, 3, 1.0)
 	_key("grade.contrast", "대비 (배수)", 0, 3, 1.0)
 	_key("grade.brightness", "밝기 (배수)", 0, 3, 1.0)
@@ -162,6 +166,7 @@ func _init(g: Node) -> void:
 		(g.grass as GrassField).toon()
 	Komorebi.install(baked)  # before the first frame: later changes are uniforms only
 	Glow.install(baked)  # one screen pass, hidden when every value is 0
+	Emitters.install(baked, g.hero, g.view)  # lights of the world, into the glow pass each frame
 	WaterReflect.install(baked)  # before the first frame: later changes are uniforms only
 	_sea = SeaLook.install(g)  # after Toon: its shaders read the toon globals
 	_patch_shaders()
@@ -292,6 +297,12 @@ func apply(data: Dictionary) -> void:
 		Komorebi.set_values(_num("komorebi.strength"), _num("komorebi.size"), _num("komorebi.soft"), _num("komorebi.glow"))
 	if groups.has("glow") or groups.has("haze"):
 		Glow.set_values(_num("glow.strength"), _num("glow.threshold"), _num("glow.size"), _num("glow.soft"), _num("haze.strength"), _color("haze.color"), _num("haze.far"), _num("glow.back"))
+	if groups.has("emit"):
+		var ev := {}
+		for k: String in _keys:
+			if k.begins_with("emit."):
+				ev[k] = _num(k)
+		Emitters.set_values(ev)
 	if groups.has("vignette"):
 		Glow.set_vignette(_num("vignette.strength"), _num("vignette.size"), _num("vignette.soft"), _color("vignette.color"))
 	cam_distance = _num("camera.distance")

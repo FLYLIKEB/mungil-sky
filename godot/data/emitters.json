@@ -1,0 +1,80 @@
+{
+	"_about": "render/glow/emitters.gd: rank = which lights win the 8 shader slots (nearest first, distance divided by rank; merge = metres that one source covers for vertex-colour finds). the things that give off light. Only these bleed (emit.only = 1); white walls, clothes, clouds, snow and water glints do not. Colours are display sRGB. day = how bright by day (0..1, the hour's glow = min(1, night + 0.35 x dusk) lifts it to 1, camp.js nightGlow). flicker = flame flutter (0..1). halo = soft light round the source (m), pool = warm light on the ground round it (m), mask = where the bright pixels may bleed (m). find: camp = offset from every journey.js camp fire, kept only where a baked mesh sits there (so the teahouse lamps come with the teahouse); colors = vertex colours inside the listed meshes (scenery.js panes and lantern cores, clustered); node = a baked node by name; hero = follows Mungil; sky = moon / stars.",
+	"kinds": {
+		"lantern": {
+			"name": "등불", "key": "등불 세기 (종이 등·석등·길가 등롱, 배수)",
+			"rank": 1.5, "color": "ffb25a", "strength": 1.0, "day": 0.0, "flicker": 0.25,
+			"halo": 0.55, "pool": 3.2, "mask": 0.7, "body": 0.3,
+			"find": [
+				{"camp": [1.25, 1.18, 1.25], "what": "camp.js 기둥 위 종이 등(shade f1dfb6)"},
+				{"camp": [-3.3, 0.95, -0.3], "what": "camp.js 정원 석등 불창"},
+				{"camp": [-2.15, 2.08, -0.57], "what": "camp.js 다실 종이 등(왼쪽, 재건 3단계)"},
+				{"camp": [2.15, 2.08, -0.57], "what": "camp.js 다실 종이 등(오른쪽, 재건 3단계)"},
+				{"colors": ["ffdb89", "e19245"], "meshes": ["uniform:paneNight"], "what": "scenery.js lantern() 길가·처마 등롱 심지"},
+				{"colors": ["ffbb58"], "meshes": ["name:home-details"], "what": "home-details.js lamp() 집 안 등"}
+			]
+		},
+		"fire": {
+			"name": "화덕 불", "key": "화덕 불 세기 (솔재·마을 화덕 불꽃, 배수)",
+			"rank": 2.0, "color": "ff8a3a", "strength": 1.2, "day": 0.45, "flicker": 1.0,
+			"halo": 0.65, "pool": 3.6, "mask": 0.9, "body": 0.0,
+			"find": [
+				{"camp": [-0.41, 0.4, 0.0], "what": "camp.js 화덕 불꽃 여섯 갈래(flameGlow)"}
+			]
+		},
+		"window": {
+			"name": "창호 불빛", "key": "창호 불빛 세기 (밤에 켜지는 한지 창, 배수)",
+			"rank": 0.8, "color": "ffc57a", "strength": 0.9, "day": 0.0, "flicker": 0.08,
+			"halo": 0.35, "pool": 2.2, "mask": 1.0, "body": 0.0,
+			"find": [
+				{"colors": ["ffe4aa", "e8ca8f"], "meshes": ["uniform:paneNight"], "merge": 2.0, "what": "scenery.js windowLight() 한지 창"}
+			]
+		},
+		"steam": {
+			"name": "찻물 김", "key": "찻물 김 불빛 (화덕 불에 비친 주전자 김, 배수)",
+			"rank": 1.2, "color": "ffd7a0", "strength": 0.6, "day": 0.0, "flicker": 0.5,
+			"halo": 0.35, "pool": 0.0, "mask": 0.5, "body": 0.0,
+			"find": [
+				{"camp": [-0.41, 1.35, 0.0], "near": [-0.41, 0.4, 0.0], "what": "camp.js 주전자 김(mist) 여덟 줄기, 화덕 불이 있을 때만"}
+			]
+		},
+		"memory": {
+			"name": "아버지의 잔영", "key": "잔영 빛 (찻물에 비친 아버지의 잔영, 배수)",
+			"rank": 1.5, "color": "9fe6ff", "strength": 0.8, "day": 0.6, "flicker": 0.15,
+			"halo": 0.7, "pool": 1.2, "mask": 0.8, "body": 0.0,
+			"find": [
+				{"node": "찻물에 비친 아버지의 잔영", "what": "villagers.js 찻그릇 위 기억(emissive 22545d)"}
+			]
+		},
+		"lily": {
+			"name": "백합 발판", "key": "백합 빛 (이야기 속 백합 발판, 배수)",
+			"rank": 1.2, "color": "fff3d0", "strength": 0.6, "day": 0.25, "flicker": 0.0,
+			"halo": 0.6, "pool": 1.0, "mask": 0.8, "body": 0.0,
+			"find": [
+				{"node": "백합 발판", "what": "teamwork.js 백합 발판"}
+			]
+		},
+		"firefly": {
+			"name": "반딧불", "key": "반딧불 (밤에 문길 둘레 반딧불 번짐, 배수)",
+			"rank": 1.0, "color": "d8ff8a", "strength": 1.0, "day": 0.0, "flicker": 0.6,
+			"halo": 0.0, "pool": 0.0, "mask": 4.0, "body": 0.0,
+			"find": [
+				{"hero": [0.0, 0.8, 0.0], "what": "wind.js fireflies(문길 둘레, 해진 뒤)"}
+			]
+		},
+		"moon": {
+			"name": "달", "key": "달빛 번짐 (밤하늘 달 둘레, 배수)",
+			"color": "dfe9ff", "strength": 1.0, "day": 0.0, "flicker": 0.0,
+			"find": [{"sky": "moon", "what": "world.js 하늘 셰이더의 초승달(밤의 해 자리)"}]
+		},
+		"star": {
+			"name": "별", "key": "별빛 번짐 (밤하늘 별, 배수)",
+			"color": "ffffff", "strength": 0.7, "day": 0.0, "flicker": 0.0,
+			"find": [{"sky": "star", "what": "world.js 하늘 셰이더의 별"}]
+		}
+	},
+	"not": {
+		"_about": "빛나지 않는 것(번지지 않음). emit.only = 1에서 밝아도 번지지 않는다.",
+		"list": ["흰 벽·회벽(ead8ae)", "옷·한지 두루마리", "구름", "눈·설산", "물 반짝임", "모래톱", "가마(scenery.js kiln: 불 모습이 없는 흙가마)", "칼 궤적(character.js arc: combat_fx 몫)", "찻물 줄기(teaware.js, 아주 작음)"]
+	}
+}

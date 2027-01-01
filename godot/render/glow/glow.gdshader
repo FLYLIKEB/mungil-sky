@@ -14,6 +14,14 @@ global uniform vec4 glow_haze;   // rgb haze colour (display), haze strength
 global uniform vec2 glow_more;   // haze distance (m, half full), backlit edges
 global uniform vec4 glow_vignette;  // rgb dark colour (display), strength
 global uniform vec2 glow_vignette_shape;  // clear centre (0..1 of the way to a corner), edge softness
+// render/glow/emitters.gd (data/emitters.json): the nearest lights, set every frame.
+uniform vec4 emit_at[8];     // view-space centre (m), warm pool radius (m)
+uniform vec4 emit_tint[8];   // display rgb x level (strength, hour, flicker), halo radius (m)
+uniform vec4 emit_reach[8];  // bleed radius (m), bleed weight 0..1, pool weight (dark hours), body radius (m)
+uniform int emit_n = 0;
+uniform vec4 emit_set = vec4(0.0);  // only these bleed (0..1), pool, halo
+uniform vec4 emit_sky = vec4(0.0);  // moon, stars (level, night only)
+uniform vec3 emit_moon = vec3(0.0, 1.0, 0.0);  // world direction of the moon
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 0.5, 1.0);
@@ -53,6 +61,53 @@ void fragment() {
 	float toward = max(dot(ray, sun), 0.0);
 	vec3 haze_col = glow_haze.rgb;
 
+	// 0. Lights of the world: where bleeding is allowed (mask), halo and warm pool.
+	vec3 vdir = normalize(p.xyz);
+	float mask = 0.0;
+	vec3 halo = vec3(0.0);
+	vec3 pool = vec3(0.0);
+	float core = 0.0;  // on or right round a light: may stay bright
+	float top0 = max(max(c.r, c.g), c.b);
+	for (int i = 0; i < emit_n; i++) {
+		vec3 e = emit_at[i].xyz;
+		float t = dot(e, vdir);
+		float perp = length(e - vdir * max(t, 0.0));
+		// Is the light itself in view? One depth read where it sits on screen (the same texel for
+		// every pixel): a wall in front hides its halo, while the glow still spreads over the
+		// foreground like light in the eye, with no depth-cut edge on the ground.
+		vec4 clip = PROJECTION_MATRIX * vec4(e, 1.0);
+		vec2 euv = clip.xy / max(clip.w, 0.001) * 0.5 + 0.5;
+		vec4 q0 = glow_view(clamp(euv, vec2(0.001), vec2(0.999)), INV_PROJECTION_MATRIX);
+		float surf = q0.w > 0.5 ? 1e6 : length(q0.xyz);
+		float seen = step(0.0, t) * step(0.0, clip.w) * smoothstep(-0.6, -0.15, surf - length(e));
+		float rm = emit_reach[i].x;
+		mask = max(mask, seen * emit_reach[i].y * (1.0 - smoothstep(0.35 * rm, rm, perp)));
+		float hr = emit_tint[i].w;
+		if (hr > 0.0) {
+			float q = perp / hr;
+			halo += emit_tint[i].rgb * seen * (exp(-q * q) * 0.7 + 0.3 / (1.0 + 6.0 * q * q));
+			core = max(core, seen * exp(-q * q) * emit_reach[i].y);
+		}
+		if (p.w < 0.5 && emit_at[i].w > 0.0) {
+			float f = max(1.0 - length(p.xyz - e) / emit_at[i].w, 0.0);
+			pool += emit_tint[i].rgb * f * f * emit_reach[i].z;
+			// The lamp's own paper or the fire's stones take the light's colour.
+			float body = emit_reach[i].w > 0.0 ? (1.0 - smoothstep(0.5 * emit_reach[i].w, emit_reach[i].w, length(p.xyz - e))) * emit_reach[i].y : 0.0;
+			vec3 tone = emit_tint[i].rgb / max(max(emit_tint[i].r, emit_tint[i].g), max(emit_tint[i].b, 0.001));
+			float y = max(max(c.r, c.g), c.b);
+			c = mix(c, tone * max(y, 0.55) * 1.08, body * 0.75 * emit_reach[i].z);
+		}
+	}
+	float moon_k = dot(ray, emit_moon);
+	mask = max(mask, emit_sky.x * smoothstep(0.994, 0.9993, moon_k));
+	mask = max(mask, emit_sky.y * p.w * smoothstep(0.12, 0.36, ray.y));
+	float keep = mix(1.0, clamp(mask, 0.0, 1.0), emit_set.x);  // emit.only: 1 = only the lights bleed
+	float knee = glow.y - 0.2 * mask * emit_set.x;  // a lantern's paper need not be white to glow
+	if (emit_n > 0) {
+		vec3 lit = pool * emit_set.y * 0.8;
+		c += (c * 0.6 + 0.025) * lit / (1.0 + lit) * (1.0 - 0.6 * clamp(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0));  // warm floor and walls under the lamp
+	}
+
 	// 1. Bleed: bright pixels around spread a little light (soft knee above the threshold).
 	if (glow.x > 0.0) {
 		vec3 sum = vec3(0.0);
@@ -62,9 +117,9 @@ void fragment() {
 			float k = sqrt((float(i) + 0.5) / 8.0);
 			vec3 s = glow_display(texture(screen_tex, uv + vec2(cos(a), sin(a)) * r * k * px).rgb);
 			float y = dot(s, vec3(0.2126, 0.7152, 0.0722));
-			sum += s * smoothstep(glow.y, glow.y + 0.22, y) * (1.2 - 0.6 * k);
+			sum += s * smoothstep(knee, knee + 0.22, y) * (1.2 - 0.6 * k);
 		}
-		c += sum / 8.0 * glow.x;
+		c += sum / 8.0 * glow.x * keep;
 	}
 
 	// 2. Warm air towards the sun: deeper with distance, strongest around the sun.
@@ -74,6 +129,20 @@ void fragment() {
 		float amount = clamp(glow_haze.a * f * side * mix(1.0, 0.6, p.w), 0.0, 0.8) * (0.35 + 0.65 * day);
 		c = mix(c, haze_col * (0.85 + 0.3 * pow(toward, 8.0)), amount * 0.65);
 		c += haze_col * glow_haze.a * pow(toward, 20.0) * 0.45 * day * mix(0.4, 1.0, f);  // the sun's bloom in the air
+	}
+
+	// Halo over the air in front (screen blend: never burns to white), and the moon's.
+	vec3 ring = clamp(halo * emit_set.z * 0.55, 0.0, 1.0) + vec3(0.75, 0.82, 1.0) * emit_sky.x * 0.18 * pow(max(moon_k, 0.0), 900.0);
+	c = 1.0 - (1.0 - c) * (1.0 - clamp(ring, 0.0, 1.0));
+	if (emit_n > 0) {
+		// Lit ground stays under the night finish's "this is a light" brightness (finish.gdshader keep,
+		// about 0.43 here before the grade): crossing it jumps to full brightness and draws a hard-edged
+		// disc. Only the light itself and its core may be brighter. Keeps the warm hue.
+		float top = max(max(c.r, c.g), c.b);
+		float cap = max(top0, mix(0.4, 1.0, clamp(core, 0.0, 1.0)));
+		if (top > cap) {
+			c *= cap / top;
+		}
 	}
 
 	// 3. Backlit edges: a near surface whose neighbour is far behind (a silhouette), when

@@ -10,6 +10,7 @@ uniform vec3 hero;
 uniform float strength;
 uniform vec3 grade = vec3(1.0); // tune.py: saturation, contrast, brightness
 uniform float moon = 0.0; // tune night.dark × night: moonlit dark blue; lanterns and fires (bright) stay
+uniform float keep_soft = 0.0; // render/glow/emitters.gd while lights are on: warm counts by degrees (no hard rim round lamp-lit ground)
 
 void fragment() {
 	vec2 screen = vec2(UV.x, 1.0 - UV.y); // three: uv from the bottom-left
@@ -31,7 +32,7 @@ void fragment() {
 	c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, grade.x);
 	c = ((c - 0.5) * grade.y + 0.5) * grade.z;
 	if (moon > 0.0) {
-		float keep = smoothstep(0.5, 0.85, max(c.r, max(c.g, c.b)) * (c.r > c.b ? 1.0 : 0.6));  // warm highlights: flames, lit paper
+		float keep = smoothstep(0.5, 0.85, max(c.r, max(c.g, c.b)) * mix(c.r > c.b ? 1.0 : 0.6, mix(0.6, 1.0, smoothstep(0.0, 0.25, c.r - c.b)), keep_soft));  // warm highlights: flames, lit paper
 		c = mix(c * (1.0 - moon) * mix(vec3(1.0), vec3(0.78, 0.9, 1.25), min(moon * 1.6, 1.0)), c, keep);
 	}
 	COLOR = vec4(c, 1.0);
