@@ -20,12 +20,12 @@ void fragment() {
 	float near_ = 1.0 - smoothstep(0.5 * sea_look.z, sea_look.z, dist);
 	c *= near_;
 	vec3 add = vec3(0.95, 0.92, 0.70) * c * 0.6;
-	// sea.cliff: the steep lip, so it is not one flat face: a faint lace (caustics run down
-	// the slope, stretched) and a depth ramp, sunlit sand at the top sinking into teal below.
-	float steep = (1.0 - flat_) * under * sea_edge.x;
+	// sea.cliff: the steep lip, so it is not one flat face: a faint lace (laid along the face
+	// and its height, not xz, which barely changes on a steep face) and a depth ramp, sunlit sand at the top sinking into teal below.
+	float steep = (1.0 - flat_) * under * sea_edge.x * 0.4;  // 0.4: sea.cliff 1 reads naturally on the web (additive lands brighter there than on desktop)
 	float sink = smoothstep(-15.4, -20.0, world.y);
 	float grain = 0.75 + 0.25 * sin(world.x * 1.7 + world.z * 1.3 + 2.0 * sin(world.y * 2.1));
-	vec3 ramp = mix(vec3(0.15, 0.13, 0.08) * (1.0 - 0.6 * sink), sea_shallow * vec3(0.05, 0.18, 0.2), sink);
-	add += steep * (ramp * grain + vec3(0.6, 0.6, 0.45) * lace * 0.22 * (1.0 - 0.6 * sink)) * near_;
+	vec3 ramp = mix(vec3(0.3, 0.27, 0.17), sea_shallow * vec3(0.0, 0.34, 0.42), sink);
+	add += steep * (ramp * grain + vec3(0.6, 0.6, 0.45) * sea_lace(vec2(world.x * 0.9 + world.z * 0.7, world.y * 1.8), TIME * 0.8) * 0.3 * sea_look.x * (1.0 - 0.6 * sink)) * near_;
 	ALBEDO = three_output(add * (1.0 - 0.7 * sea_look.w));
 }
