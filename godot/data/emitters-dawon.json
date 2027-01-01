@@ -1,0 +1,748 @@
+{
+ "_about": "다원의 빛 목록(참고·연출용). 게임에서는 창호·등 종이를 data/emitters.json 의 색 찾기(ffe4aa·e8ca8f·ffdb89, uniform:paneNight)가 그대로 찾으므로 여기 항목을 emitters.json 에 더할 필요는 없다. 부뚜막 불만 patches/data_emitters.json.patch 의 node 찾기(dawon_fire_kitchen)로 더한다. node = 빛 이름(게임에서는 dawon_lights 한 노드로 합쳐져 있음), floor = 해 질 녘 아래층부터 켜는 순서(0 바깥, 1~4 층), on = 처음 켜짐(문길 방 false: 8장에 dawon.set_mungil_lit(true)), local = 다원 좌표의 빛 자리.",
+ "add": {
+  "window": [
+   {
+    "node": "dawon_window_kitchen",
+    "what": "안개산 다원: 부엌 방 창호(뒷벽·앞 미닫이)",
+    "floor": 1,
+    "on": true,
+    "local": [
+     -5.5,
+     2.2,
+     -5.9
+    ]
+   },
+   {
+    "node": "dawon_window_maru",
+    "what": "안개산 다원: 마루 방 창호(뒷벽·앞 미닫이)",
+    "floor": 1,
+    "on": true,
+    "local": [
+     2.5,
+     2.2,
+     -5.9
+    ]
+   },
+   {
+    "node": "dawon_window_sanha",
+    "what": "안개산 다원: 산하 방 창호(뒷벽·앞 미닫이)",
+    "floor": 2,
+    "on": true,
+    "local": [
+     -4.665,
+     5.6,
+     -4.4
+    ]
+   },
+   {
+    "node": "dawon_window_mujin",
+    "what": "안개산 다원: 무진 방 창호(뒷벽·앞 미닫이)",
+    "floor": 2,
+    "on": true,
+    "local": [
+     0.0,
+     5.6,
+     -4.4
+    ]
+   },
+   {
+    "node": "dawon_window_daon",
+    "what": "안개산 다원: 다온 방 창호(뒷벽·앞 미닫이)",
+    "floor": 2,
+    "on": true,
+    "local": [
+     4.665,
+     5.6,
+     -4.4
+    ]
+   },
+   {
+    "node": "dawon_window_mukyeon",
+    "what": "안개산 다원: 묵연 방 창호(뒷벽·앞 미닫이)",
+    "floor": 3,
+    "on": true,
+    "local": [
+     -4.0,
+     9.0,
+     -3.4
+    ]
+   },
+   {
+    "node": "dawon_window_sowol",
+    "what": "안개산 다원: 소월 방 창호(뒷벽·앞 미닫이)",
+    "floor": 3,
+    "on": true,
+    "local": [
+     0.0,
+     9.0,
+     -3.4
+    ]
+   },
+   {
+    "node": "dawon_window_mungil",
+    "what": "안개산 다원: 문길(여섯 번째) 방 창호(뒷벽·앞 미닫이)",
+    "floor": 3,
+    "on": false,
+    "local": [
+     4.0,
+     9.0,
+     -3.4
+    ]
+   },
+   {
+    "node": "dawon_window_tower_1",
+    "what": "안개산 다원: 계단탑 1층 동쪽 창호",
+    "floor": 1,
+    "on": true,
+    "local": [
+     10.6,
+     2.3,
+     1.2
+    ]
+   },
+   {
+    "node": "dawon_window_tower_2",
+    "what": "안개산 다원: 계단탑 2층 동쪽 창호",
+    "floor": 2,
+    "on": true,
+    "local": [
+     10.6,
+     5.7,
+     1.2
+    ]
+   },
+   {
+    "node": "dawon_window_tower_3",
+    "what": "안개산 다원: 계단탑 3층 동쪽 창호",
+    "floor": 3,
+    "on": true,
+    "local": [
+     10.6,
+     9.1,
+     1.2
+    ]
+   }
+  ],
+  "lantern": [
+   {
+    "node": "dawon_lantern_lookout_s",
+    "what": "안개산 다원: 망루 앞 처마 등",
+    "floor": 4,
+    "on": true,
+    "local": [
+     0.0,
+     12.525,
+     3.2
+    ]
+   },
+   {
+    "node": "dawon_lantern_tower_1",
+    "what": "안개산 다원: 계단탑 1층 처마 등",
+    "floor": 1,
+    "on": true,
+    "local": [
+     10.45,
+     2.625,
+     4.3
+    ]
+   },
+   {
+    "node": "dawon_lantern_tower_2",
+    "what": "안개산 다원: 계단탑 2층 등",
+    "floor": 2,
+    "on": true,
+    "local": [
+     10.45,
+     6.125,
+     4.3
+    ]
+   },
+   {
+    "node": "dawon_lantern_tower_3",
+    "what": "안개산 다원: 계단탑 3층 등",
+    "floor": 3,
+    "on": true,
+    "local": [
+     10.45,
+     9.525,
+     4.3
+    ]
+   },
+   {
+    "node": "dawon_lantern_string_1_0",
+    "what": "안개산 다원: 1층 처마 등롱 줄",
+    "floor": 1,
+    "on": true,
+    "local": [
+     -7.48,
+     2.382,
+     7.17
+    ]
+   },
+   {
+    "node": "dawon_lantern_string_1_1",
+    "what": "안개산 다원: 1층 처마 등롱 줄",
+    "floor": 1,
+    "on": true,
+    "local": [
+     -5.84,
+     2.382,
+     7.17
+    ]
+   },
+   {
+    "node": "dawon_lantern_string_1_2",
+    "what": "안개산 다원: 1층 처마 등롱 줄",
+    "floor": 1,
+    "on": true,
+    "local": [
+     -4.2,
+     2.382,
+     7.17
+    ]
+   },
+   {
+    "node": "dawon_lantern_string_1_7",
+    "what": "안개산 다원: 1층 처마 등롱 줄",
+    "floor": 1,
+    "on": true,
+    "local": [
+     4.0,
+     2.382,
+     7.17
+    ]
+   },
+   {
+    "node": "dawon_lantern_string_1_8",
+    "what": "안개산 다원: 1층 처마 등롱 줄",
+    "floor": 1,
+    "on": true,
+    "local": [
+     5.64,
+     2.382,
+     7.17
+    ]
+   },
+   {
+    "node": "dawon_lantern_string_1_9",
+    "what": "안개산 다원: 1층 처마 등롱 줄",
+    "floor": 1,
+    "on": true,
+    "local": [
+     7.28,
+     2.382,
+     7.17
+    ]
+   },
+   {
+    "node": "dawon_lantern_string_2_0",
+    "what": "안개산 다원: 2층 처마 등롱 줄",
+    "floor": 2,
+    "on": true,
+    "local": [
+     -6.5,
+     5.858,
+     5.455
+    ]
+   },
+   {
+    "node": "dawon_lantern_string_2_1",
+    "what": "안개산 다원: 2층 처마 등롱 줄",
+    "floor": 2,
+    "on": true,
+    "local": [
+     -4.9,
+     5.858,
+     5.455
+    ]
+   },
+   {
+    "node": "dawon_lantern_string_2_2",
+    "what": "안개산 다원: 2층 처마 등롱 줄",
+    "floor": 2,
+    "on": true,
+    "local": [
+     -3.3,
+     5.858,
+     5.455
+    ]
+   },
+   {
+    "node": "dawon_lantern_string_2_3",
+    "what": "안개산 다원: 2층 처마 등롱 줄",
+    "floor": 2,
+    "on": true,
+    "local": [
+     -1.7,
+     5.858,
+     5.455
+    ]
+   },
+   {
+    "node": "dawon_lantern_string_2_4",
+    "what": "안개산 다원: 2층 처마 등롱 줄",
+    "floor": 2,
+    "on": true,
+    "local": [
+     -0.1,
+     5.858,
+     5.455
+    ]
+   },
+   {
+    "node": "dawon_lantern_string_2_5",
+    "what": "안개산 다원: 2층 처마 등롱 줄",
+    "floor": 2,
+    "on": true,
+    "local": [
+     1.5,
+     5.858,
+     5.455
+    ]
+   },
+   {
+    "node": "dawon_lantern_string_2_6",
+    "what": "안개산 다원: 2층 처마 등롱 줄",
+    "floor": 2,
+    "on": true,
+    "local": [
+     3.1,
+     5.858,
+     5.455
+    ]
+   },
+   {
+    "node": "dawon_lantern_string_2_7",
+    "what": "안개산 다원: 2층 처마 등롱 줄",
+    "floor": 2,
+    "on": true,
+    "local": [
+     4.7,
+     5.858,
+     5.455
+    ]
+   },
+   {
+    "node": "dawon_lantern_string_2_8",
+    "what": "안개산 다원: 2층 처마 등롱 줄",
+    "floor": 2,
+    "on": true,
+    "local": [
+     6.3,
+     5.858,
+     5.455
+    ]
+   },
+   {
+    "node": "dawon_lantern_string_3_0",
+    "what": "안개산 다원: 3층 처마 등롱 줄",
+    "floor": 3,
+    "on": true,
+    "local": [
+     -5.525,
+     9.333,
+     4.315
+    ]
+   },
+   {
+    "node": "dawon_lantern_string_3_1",
+    "what": "안개산 다원: 3층 처마 등롱 줄",
+    "floor": 3,
+    "on": true,
+    "local": [
+     -3.975,
+     9.333,
+     4.315
+    ]
+   },
+   {
+    "node": "dawon_lantern_string_3_2",
+    "what": "안개산 다원: 3층 처마 등롱 줄",
+    "floor": 3,
+    "on": true,
+    "local": [
+     -2.425,
+     9.333,
+     4.315
+    ]
+   },
+   {
+    "node": "dawon_lantern_string_3_3",
+    "what": "안개산 다원: 3층 처마 등롱 줄",
+    "floor": 3,
+    "on": true,
+    "local": [
+     -0.875,
+     9.333,
+     4.315
+    ]
+   },
+   {
+    "node": "dawon_lantern_string_3_4",
+    "what": "안개산 다원: 3층 처마 등롱 줄",
+    "floor": 3,
+    "on": true,
+    "local": [
+     0.675,
+     9.333,
+     4.315
+    ]
+   },
+   {
+    "node": "dawon_lantern_string_3_5",
+    "what": "안개산 다원: 3층 처마 등롱 줄",
+    "floor": 3,
+    "on": true,
+    "local": [
+     2.225,
+     9.333,
+     4.315
+    ]
+   },
+   {
+    "node": "dawon_lantern_string_3_6",
+    "what": "안개산 다원: 3층 처마 등롱 줄",
+    "floor": 3,
+    "on": true,
+    "local": [
+     3.775,
+     9.333,
+     4.315
+    ]
+   },
+   {
+    "node": "dawon_lantern_string_3_7",
+    "what": "안개산 다원: 3층 처마 등롱 줄",
+    "floor": 3,
+    "on": true,
+    "local": [
+     5.325,
+     9.333,
+     4.315
+    ]
+   },
+   {
+    "node": "dawon_lantern_gallery_2_-7",
+    "what": "안개산 다원: 2층 회랑 등",
+    "floor": 2,
+    "on": true,
+    "local": [
+     -7,
+     5.96,
+     4.3
+    ]
+   },
+   {
+    "node": "dawon_lantern_gallery_2_-2.33",
+    "what": "안개산 다원: 2층 회랑 등",
+    "floor": 2,
+    "on": true,
+    "local": [
+     -2.33,
+     5.96,
+     4.3
+    ]
+   },
+   {
+    "node": "dawon_lantern_gallery_2_2.33",
+    "what": "안개산 다원: 2층 회랑 등",
+    "floor": 2,
+    "on": true,
+    "local": [
+     2.33,
+     5.96,
+     4.3
+    ]
+   },
+   {
+    "node": "dawon_lantern_gallery_2_7",
+    "what": "안개산 다원: 2층 회랑 등",
+    "floor": 2,
+    "on": true,
+    "local": [
+     7,
+     5.96,
+     4.3
+    ]
+   },
+   {
+    "node": "dawon_lantern_gallery_3_-6",
+    "what": "안개산 다원: 3층 회랑 등",
+    "floor": 3,
+    "on": true,
+    "local": [
+     -6,
+     9.36,
+     3.3
+    ]
+   },
+   {
+    "node": "dawon_lantern_gallery_3_-2",
+    "what": "안개산 다원: 3층 회랑 등",
+    "floor": 3,
+    "on": true,
+    "local": [
+     -2,
+     9.36,
+     3.3
+    ]
+   },
+   {
+    "node": "dawon_lantern_gallery_3_2",
+    "what": "안개산 다원: 3층 회랑 등",
+    "floor": 3,
+    "on": true,
+    "local": [
+     2,
+     9.36,
+     3.3
+    ]
+   },
+   {
+    "node": "dawon_lantern_gallery_3_6",
+    "what": "안개산 다원: 3층 회랑 등",
+    "floor": 3,
+    "on": true,
+    "local": [
+     6,
+     9.36,
+     3.3
+    ]
+   },
+   {
+    "node": "dawon_lantern_gallery_1_w",
+    "what": "안개산 다원: 1층 툇마루 등",
+    "floor": 1,
+    "on": true,
+    "local": [
+     -8.0,
+     2.56,
+     5.7
+    ]
+   },
+   {
+    "node": "dawon_lantern_gallery_1_e",
+    "what": "안개산 다원: 1층 툇마루 등",
+    "floor": 1,
+    "on": true,
+    "local": [
+     8.0,
+     2.56,
+     5.7
+    ]
+   },
+   {
+    "node": "dawon_lantern_porch_w",
+    "what": "안개산 다원: 정면 문 서쪽 등",
+    "floor": 0,
+    "on": true,
+    "local": [
+     -2.5,
+     2.25,
+     8.55
+    ]
+   },
+   {
+    "node": "dawon_lantern_porch_e",
+    "what": "안개산 다원: 정면 문 동쪽 등",
+    "floor": 0,
+    "on": true,
+    "local": [
+     2.5,
+     2.25,
+     8.55
+    ]
+   },
+   {
+    "node": "dawon_lamp_maru",
+    "what": "안개산 다원: 마루 행등",
+    "floor": 1,
+    "on": true,
+    "local": [
+     4.5,
+     1.17,
+     -3.5
+    ]
+   },
+   {
+    "node": "dawon_lamp_kitchen",
+    "what": "안개산 다원: 부엌 행등",
+    "floor": 1,
+    "on": true,
+    "local": [
+     -4.0,
+     1.15,
+     -2.2
+    ]
+   },
+   {
+    "node": "dawon_lantern_maru",
+    "what": "안개산 다원: 찻상 위 등",
+    "floor": 1,
+    "on": true,
+    "local": [
+     2.0,
+     2.75,
+     0.0
+    ]
+   },
+   {
+    "node": "dawon_lantern_sanha_master",
+    "what": "안개산 다원: 산하 방 앞 꺼지지 않는 등불(스승의 것)",
+    "floor": 2,
+    "on": true,
+    "local": [
+     -4.065,
+     4.88,
+     4.05
+    ]
+   },
+   {
+    "node": "dawon_lamp_sanha",
+    "what": "안개산 다원: 산하 방 행등",
+    "floor": 2,
+    "on": true,
+    "local": [
+     -3.415,
+     4.57,
+     -1.9
+    ]
+   },
+   {
+    "node": "dawon_lamp_mujin",
+    "what": "안개산 다원: 무진 방 행등",
+    "floor": 2,
+    "on": true,
+    "local": [
+     -1.35,
+     4.57,
+     -4.0
+    ]
+   },
+   {
+    "node": "dawon_lamp_daon",
+    "what": "안개산 다원: 다온 방 행등",
+    "floor": 2,
+    "on": true,
+    "local": [
+     6.165,
+     4.57,
+     -4.0
+    ]
+   },
+   {
+    "node": "dawon_lamp_mukyeon",
+    "what": "안개산 다원: 묵연 방 행등",
+    "floor": 3,
+    "on": true,
+    "local": [
+     -5.05,
+     7.97,
+     -1.5
+    ]
+   },
+   {
+    "node": "dawon_lamp_sowol",
+    "what": "안개산 다원: 소월 방 행등",
+    "floor": 3,
+    "on": true,
+    "local": [
+     -0.65,
+     7.97,
+     -2.85
+    ]
+   },
+   {
+    "node": "dawon_lamp_mungil",
+    "what": "안개산 다원: 문길(여섯 번째) 방 행등",
+    "floor": 3,
+    "on": false,
+    "local": [
+     4.0,
+     7.97,
+     -2.9
+    ]
+   },
+   {
+    "node": "dawon_lantern_yard",
+    "what": "안개산 다원: 마당 석등",
+    "floor": 0,
+    "on": true,
+    "local": [
+     3.6,
+     1.25,
+     9.8
+    ]
+   },
+   {
+    "node": "dawon_lantern_gate_w",
+    "what": "안개산 다원: 문 서쪽 등",
+    "floor": 0,
+    "on": true,
+    "local": [
+     -1.2,
+     1.975,
+     19.0
+    ]
+   },
+   {
+    "node": "dawon_lantern_gate_e",
+    "what": "안개산 다원: 문 동쪽 등",
+    "floor": 0,
+    "on": true,
+    "local": [
+     1.2,
+     1.975,
+     19.0
+    ]
+   },
+   {
+    "node": "dawon_lantern_bridge_nw",
+    "what": "안개산 다원: 다리 끝 기둥 등",
+    "floor": 0,
+    "on": true,
+    "local": [
+     -1.6,
+     1.38,
+     12.2
+    ]
+   },
+   {
+    "node": "dawon_lantern_bridge_ne",
+    "what": "안개산 다원: 다리 끝 기둥 등",
+    "floor": 0,
+    "on": true,
+    "local": [
+     1.6,
+     1.38,
+     12.2
+    ]
+   },
+   {
+    "node": "dawon_lantern_bridge_se",
+    "what": "안개산 다원: 다리 끝 기둥 등",
+    "floor": 0,
+    "on": true,
+    "local": [
+     1.6,
+     1.38,
+     17.8
+    ]
+   }
+  ],
+  "fire": [
+   {
+    "node": "dawon_fire_kitchen",
+    "what": "안개산 다원: 부뚜막 아궁이 불",
+    "floor": 1,
+    "on": true,
+    "local": [
+     -5.5,
+     0.9,
+     -4.15
+    ]
+   }
+  ]
+ }
+}

@@ -37,6 +37,10 @@ static func _lobe(angle: float, bearing: float, width: float) -> float:
 
 
 static func radius(i: int, angle: float) -> float:
+	return maxf(radius0(0, angle), Anhaesan.reach(angle)) if i == 0 else radius0(i, angle)  # gd-cast: 솔재 with the 안개산 spur
+
+
+static func radius0(i: int, angle: float) -> float:
 	var p: Array = PLANS[i]
 	var r := float(ISLANDS[i][3])
 	var main := (float(p[4]) - r) * _lobe(angle, p[2], p[6])
@@ -63,7 +67,7 @@ static func _layout(i: int) -> Dictionary:
 			var p: Array = PLANS[k]
 			var m := float(p[2]) * RAD
 			var s := float(p[3]) * RAD
-			_layouts.append({"summit": _point(k, m, radius(k, m) - 5.0), "shelf": _point(k, s, radius(k, s) - 4.5), "ascent": float(p[10]), "m": m, "s": s})
+			_layouts.append({"summit": _point(k, m, radius0(k, m) - 5.0), "shelf": _point(k, s, radius0(k, s) - 4.5), "ascent": float(p[10]), "m": m, "s": s})
 	return _layouts[i]
 
 
@@ -90,4 +94,4 @@ static func height(i: int, x: float, z: float) -> float:
 	var level := (ridge + hollow + ripple) * smooth(d / 4.0)
 	level += (ascent - level) * (1.0 - smooth((h - 3.2) / 5.0))
 	level += (-1.5 - level) * (1.0 - smooth((ll - 3.1) / 8.0))
-	return a.y + level
+	return Anhaesan.lift(x, z, a.y + level) if i == 0 else a.y + level  # gd-cast: the 안개산 spur

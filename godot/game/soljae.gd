@@ -34,6 +34,7 @@ var _replace_at := 0.0
 var grass: GrassField  # systems/grass: dense meadow grass; --grass=1 in probes (they keep the original picture)
 var trees: TreeGrove  # systems/trees: the Blender trees; --trees=1 in probes (they keep the original picture)
 var mountains: MountainRange  # systems/mountains: the snowy far ranges; --mountains=1 in probes (they keep the original picture)
+var dawon: DawonInn  # systems/dawon: 안개산 다원 (--dawon=1)
 var biomes: Biomes  # systems/biomes: forest, wheat, snow, flower kinds (tune biome.on); --biomes=1 in probes
 var sea := SeaQuests.new()  # design/sea.md S1·S3: sea errands, their things and floats (j.sea)
 var fish_ring := FishRing.new()  # design/sea.md S2
@@ -77,6 +78,8 @@ var ware := Tea.Ware.new()
 var ware_root := -1
 var tour_animals: TourAnimals
 var doors: HomeDoors  # room.js sliding screens (canvas texture, open near the house)
+var cast: Cast  # systems/cast: the people the bake left out and the 안개산 people (gd-cast)
+var anhaesan: Anhaesan  # systems/cast: 안개산, the mountain north-west of 솔재 (gd-cast)
 var garden_stage := MakingStage.new()  # G2: the 약초섬 bush, tray, pan, mat and can (always in the world)
 var garden: Node                        # open while making tea (GardenMaking) or pottery (GardenPottery) by hand
 var pottery_stage := PotteryStage.new()  # G2: the 솔바람뜰 wheel, shelf, tubs and kiln, and the 돌샘 white clay
@@ -104,6 +107,8 @@ func _ready() -> void:
 		mountains = MountainRange.attach(baked)  # before Biomes (it skips this program) and Tune
 	if Probe.value("biomes", "0" if Probe.active else "1") == "1":
 		biomes = Biomes.attach(self)  # after grass and trees (it patches their programs), before Tune
+	if Probe.value("dawon", "0") == "1":  # bundles/dawon-inn: 안개산 다원. 인물 담당의 안개산 땅이 들어오면 기본 켬으로
+		dawon = DawonInn.attach(baked, DawonInn.SITE, Probe.value("dawon_ground", "0") == "1")  # before Tune: Toon, BuildingTex, Emitters find it
 	cam.current = true
 	LookLayer.apply(view, baked, cam)  # render/look: does nothing on the "original" profile
 	var f: Variant = baked.manifest.get("finish")
@@ -142,6 +147,11 @@ func _ready() -> void:
 	player.obstacles = obstacles
 	Daylight.bind(baked)
 	doors = HomeDoors.new(baked)
+	anhaesan = Anhaesan.attach(baked, Probe.value("dawon", "0") != "1")  # gd-cast: land, tea rows and the 다원 before the people stand on it
+	if anhaesan:
+		anhaesan.plant(trees)
+		player.solids.append_array(anhaesan.solids)
+	cast = Cast.attach(baked)  # gd-cast
 	if Probe.args.has("hour"):
 		Daylight.set_hour(float(Probe.value("hour")))
 	if Probe.args.has("sky_rate"):
@@ -251,7 +261,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if not _talk.is_empty():  # main.js mode 'talk': E next line, Escape leaves
 		if e.is_action_pressed("interact") and not e.is_echo():
-			_next_line()
+			_advance()
 		elif e.is_action_pressed("cancel"):
 			_bye()
 		return
@@ -308,9 +318,12 @@ func _on_pressed(id: String) -> void:
 		"use":
 			_interact()
 		"nextLine":
-			_next_line()
+			_advance()
 		"continue":
 			_continue()
+		"lesson":
+			if _talk_choice():
+				_choose(1)
 		"bye":
 			_bye()
 		"bond", "bondPlay":  # main.js: bond.act(p, j[, true])
@@ -447,7 +460,7 @@ func _press(id: String) -> void:
 		"use":
 			_use()
 		"nextLine":
-			_next_line()
+			_advance()
 		"continue":
 			_continue()
 		"leave":
@@ -506,6 +519,10 @@ func _interact(by_tour := false) -> void:
 	if not _talk.is_empty() or (tour.running and not by_tour):
 		return
 	var lines := _talk_lines()
+	if lines.is_empty() and cast and Tour.near(player, journey) != "pick":  # gd-cast: anyone else within reach (lines from lines.json)
+		var who := cast.near(player)
+		lines = cast.talk(who)
+		_talk_at = cast.spot(who)
 	if lines.is_empty():
 		return
 	_talk = lines
@@ -626,8 +643,21 @@ func _next_line() -> void:
 			journey.memories[str(_witness)] = true
 			_announce("B 기록 · " + QuestTalk.chapter(_witness))
 		return _bye()
-	var entry := _shown(_talk[_line])
+	var raw: Array = _talk[_line]
 	_line += 1
+	if raw.size() == 3 and cast:  # gd-cast: a choice, the buttons are nextLine (E) and lesson
+		var labels: Array = raw[1]
+		Audio.pause(_reading)
+		_reading = {}
+		Hud.put("speaker", "text", "문길")
+		Hud.put("line", "text", "…")
+		Hud.label("nextLine", str(labels[0]), " · E")
+		Hud.put("lesson", "hidden", labels.size() < 2)
+		if labels.size() > 1:
+			Hud.put("lesson", "text", str(labels[1]))
+		return
+	Hud.put("lesson", "hidden", true)
+	var entry := _shown(raw)
 	if Probe.value("tourlog") == "1":
 		print("TALK %.1f %s｜%s" % [elapsed, entry[0], entry[1]])
 	Hud.put("speaker", "text", str(entry[0]))
@@ -642,6 +672,26 @@ func _next_line() -> void:
 	Audio.speak(_reading)
 
 
+## gd-cast: E / 다음 picks the first option when a choice is showing.
+func _advance() -> void:
+	if _talk_choice():
+		_choose(0)
+	else:
+		_next_line()
+
+
+func _talk_choice() -> bool:
+	return cast != null and _line > 0 and _line <= _talk.size() and (_talk[_line - 1] as Array).size() == 3
+
+
+## gd-cast: option k of the open choice; its lines go in after it.
+func _choose(k: int) -> void:
+	var more := cast.choose(k)
+	for i in more.size():
+		_talk.insert(_line + i, more[i])
+	_next_line()
+
+
 ## main.js $('bye').onclick (the save itself is the lead's save path)
 func _bye() -> void:
 	if str(journey.get("truce", "")) == "waiting":
@@ -650,6 +700,7 @@ func _bye() -> void:
 	Audio.pause(_reading)
 	_reading = {}
 	_talk = []
+	Hud.put("lesson", "hidden", true)
 	Hud.put("talk", "hidden", true)
 	Hud.put("hud", "hidden", false)
 
@@ -673,7 +724,7 @@ func _announce(text: String) -> void:  # main.js announce(): one noticeUntil, sh
 ## The parts of main.js's HUD pass the sea and the fish need: #use near a
 ## giver (이야기), #bond while bond.js has a target, the toast timeout.
 func _sea_hud() -> void:
-	var giver := sea.near(player) != "" and _talk.is_empty()
+	var giver := (sea.near(player) != "" or (cast != null and cast.near(player) != "")) and _talk.is_empty()
 	Hud.put("use", "hidden", not giver)
 	if giver:
 		Hud.put("use", "html", '<span class="actionLabel" data-full="E  이야기"><span><span>E  </span>이야기</span></span>')  # actionLabel(use, '', 'E  ', '이야기')
@@ -789,6 +840,10 @@ func _process(dt: float) -> void:
 				Hud.put("toast", "text", "")
 				combat.notice_until = -INF
 		doors.update(dt, player)
+		if cast:
+			cast.update(dt, player)
+		if anhaesan:
+			anhaesan.update(dt, player)
 		if not journey.is_empty():
 			obstacles.update(dt, [player], journey, str(journey.get("phase", "")) == "", player)
 		if combat and active:
@@ -817,6 +872,8 @@ func _process(dt: float) -> void:
 			cam.look_at(Vector3(at.x, at.y - 0.24, at.z), Vector3.UP)
 		else:
 			player.place_camera(cam, aspect)
+			if anhaesan:
+				anhaesan.clear_camera(cam, player)  # gd-cast: a short, low boom on the 다원's roofed storeys
 		if hero:
 			hero.visible = _talk.is_empty() or _talk_at.is_empty()  # main.js: hero hidden while a portrait talks
 		if tea and ware_root >= 0:
@@ -1023,11 +1080,12 @@ var _pine_mesh := {}  # pine id -> baked mesh node (world.js trunks)
 
 var _hall := {}  # camp.js teaHouse stage role -> baked meshes named 'hall <role>' (tools/ref/bake.cjs)
 var _hall_key := ""
+var _elder: Node3D  # 센리큐 on the long bench (camp.js teaHouse guest)
 
 
 ## camp.js teaHouse() update: the empty tearoom's stages by j.build / style / finished.
 ## ponytail: no clearView cut-away (sections blocking the camera stay drawn) and no
-## constrainHall walls; Rikyu/Yeoni on the bench come with the cast bundle.
+## constrainHall walls; Yeoni (quiet style) has no bench model yet.
 func _show_hall() -> void:
 	var level := int(journey.get("build", 0))
 	var open := str(journey.get("style", "")) == "open"
@@ -1048,6 +1106,15 @@ func _show_hall() -> void:
 	for role: String in _hall:
 		for n: Node3D in _hall[role]:
 			n.visible = shown.get(role, true)
+	# camp.js: elder.visible = open.visible (inside guest, shown once finished); rikyu.glb from the cast bundle
+	var elder_on: bool = shown.open and shown.guest
+	if elder_on and _elder == null and ResourceLoader.exists("res://assets/cast/rikyu.glb"):
+		_elder = (load("res://assets/cast/rikyu.glb") as PackedScene).instantiate() as Node3D
+		var a: Dictionary = Tour.world.places[3].fire
+		_elder.position = Vector3(float(a.x) - 1.08, float(a.y) + 0.64, float(a.z) - 1.76)
+		baked.add_child(_elder)
+	if _elder:
+		_elder.visible = elder_on
 
 
 ## world.restoreTrees / fell: a felled pine's mesh is hidden.

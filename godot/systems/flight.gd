@@ -76,11 +76,11 @@ static func routes(i: int) -> Array:
 	var lower := _sample(func(t: float) -> Vector2:
 		var d := a.w * 0.58 + (shelf.distance_to(c) - a.w * 0.58) * t
 		var b := s - angle * (0.79 * pow(1.0 - t, 3.0) + 0.065 * sin(2.0 * PI * t))
-		return _pt(i, b, minf(d, Terrain.radius(i, b) - 1.9)))
+		return _pt(i, b, minf(d, Terrain.radius0(i, b) - 1.9)))  # gd-cast: 솔재's own rim, not the 안개산 spur
 	var shortcut := _sample(func(t: float) -> Vector2:
 		var b := m + angle * t
 		var d := (1.0 - t) * summit.distance_to(c) + t * shelf.distance_to(c)
-		return _pt(i, b, minf(d, Terrain.radius(i, b) - 2.8)))
+		return _pt(i, b, minf(d, Terrain.radius0(i, b) - 2.8)))  # gd-cast: 솔재's own rim
 	main[0] = start
 	lower[0] = start
 	return [main, lower, shortcut]

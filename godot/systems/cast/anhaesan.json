@@ -1,0 +1,77 @@
+{
+ "_note": "gd-cast: props on 안개산 (site: true = the 다원 frame, u/v = on the spur, y above the ground; inn: as in cast.json). The 다원's own floors and walls come from data/dawon_walk.json (bundles/dawon-inn).",
+ "props": [
+  {
+   "name": "연이 방석",
+   "model": "cushion",
+   "site": true,
+   "inn": false,
+   "x": 2.0,
+   "y": 0.0,
+   "z": 9.6
+  },
+  {
+   "name": "무진 방석",
+   "model": "cushion",
+   "site": true,
+   "inn": false,
+   "x": -1.6,
+   "y": 0.0,
+   "z": 9.2
+  },
+  {
+   "name": "묵연 방석",
+   "model": "cushion",
+   "site": true,
+   "inn": false,
+   "x": 6.2,
+   "y": 0.0,
+   "z": 9.0
+  },
+  {
+   "name": "묵연 서안",
+   "model": "desk",
+   "site": true,
+   "inn": false,
+   "x": 6.0,
+   "y": 0.0,
+   "z": 9.75,
+   "angle": -0.4
+  },
+  {
+   "name": "소월 방석",
+   "model": "cushion",
+   "site": true,
+   "inn": false,
+   "x": -4.0,
+   "y": 0.0,
+   "z": 10.4
+  },
+  {
+   "name": "구름문 자리",
+   "model": "summit",
+   "u": 138.6,
+   "v": 0.0,
+   "y": 0.0,
+   "angle": 2.129
+  },
+  {
+   "name": "산길 신사",
+   "model": "shrine_hall",
+   "u": 120.5,
+   "v": -21.0,
+   "y": -0.05,
+   "angle": 0.6
+  },
+  {
+   "name": "길가 찻집",
+   "model": "stall",
+   "u": 53.0,
+   "v": -8.2,
+   "y": -0.02,
+   "angle": 1.1
+  }
+ ],
+ "walls": [],
+ "floors": []
+}

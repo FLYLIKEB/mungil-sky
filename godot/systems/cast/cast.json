@@ -1,0 +1,544 @@
+{
+ "_note": "gd-cast. x, y, z, angle in world metres (+Z forward like the bake); site: true = the 다원 frame (LAYOUT.md, Anhaesan.site()); u, v = along and across the 안개산 spur, y above the ground. inn: true = only when the 다원 is in (data/dawon_walk.json exists), false = its stand-in outside. model = assets/cast/<model>.glb, \"\" = a talk spot only. talk = meetings in order (line numbers of npc.<lines or id>.<n> in lines.json; a choice is {options: [[label line, [lines]]]}), the last one repeats.",
+ "unplaced": [
+  {
+   "id": "elder",
+   "name": "백국 노인",
+   "model": "elder",
+   "place": "확인 필요",
+   "_where": "백국(서막 폐허). 지도 자리 확인 필요라 세우지 않음",
+   "skip": true,
+   "radius": 0.42
+  }
+ ],
+ "people": [
+  {
+   "id": "potter",
+   "name": "산악 도공",
+   "model": "potter",
+   "x": 28.65639737990748,
+   "y": 30.367513982082297,
+   "z": -98.27924346309221,
+   "angle": 3.140260499333511,
+   "radius": 0.0,
+   "talk": [
+    [
+     "1",
+     "2"
+    ],
+    [
+     "3"
+    ],
+    [
+     "4"
+    ]
+   ],
+   "_where": "솔바람뜰 집 안 (villagers.js 자리 그대로)"
+  },
+  {
+   "id": "monk",
+   "name": "설원 승려",
+   "model": "monk",
+   "x": -58.18152548191389,
+   "y": 32.47107262227445,
+   "z": -87.3488073872678,
+   "angle": 0.35488942035521354,
+   "radius": 0.0,
+   "talk": [
+    [
+     "1",
+     "2",
+     "3"
+    ],
+    [
+     "4"
+    ]
+   ],
+   "_where": "돌샘 남쪽 집 안 (witnesses.js 자리 그대로)"
+  },
+  {
+   "id": "merchant",
+   "name": "떠돌이 차 상인",
+   "model": "",
+   "x": -18.446409983989128,
+   "y": 34.78461873123426,
+   "z": 16.06931386930916,
+   "angle": -2.6261745126934155,
+   "talk": [
+    [
+     "1"
+    ]
+   ],
+   "_where": "솔재 집 안, 구운 상인 모델 그대로 (말 걸기 자리만)",
+   "radius": 0.42
+  },
+  {
+   "id": "yeoni",
+   "name": "연이",
+   "model": "yeoni",
+   "site": true,
+   "inn": true,
+   "x": 2.0,
+   "y": 0.69,
+   "z": -1.0,
+   "angle": 0.0,
+   "seated": true,
+   "talk": [
+    [
+     "3",
+     "4",
+     "5"
+    ],
+    [
+     "6",
+     "7",
+     "8",
+     "9"
+    ],
+    [
+     "10"
+    ],
+    [
+     "13",
+     "14"
+    ]
+   ],
+   "_where": "다원 1층 마루 찻상 (LAYOUT)",
+   "radius": 0.42
+  },
+  {
+   "id": "yeoni",
+   "name": "연이",
+   "model": "yeoni",
+   "site": true,
+   "inn": false,
+   "x": 2.0,
+   "y": 0.09,
+   "z": 9.6,
+   "angle": 0.0,
+   "seated": true,
+   "talk": [
+    [
+     "3",
+     "4",
+     "5"
+    ],
+    [
+     "6",
+     "7",
+     "8",
+     "9"
+    ],
+    [
+     "10"
+    ],
+    [
+     "13",
+     "14"
+    ]
+   ],
+   "_where": "다원이 들어오기 전 임시: 마당",
+   "radius": 0.42
+  },
+  {
+   "id": "sign",
+   "name": "문 앞 나무판",
+   "model": "",
+   "site": true,
+   "x": -2.17,
+   "y": 0.0,
+   "z": 18.95,
+   "angle": 0.0,
+   "lines": "yeoni",
+   "talk": [
+    [
+     "2"
+    ]
+   ],
+   "_where": "다원 문 서쪽 기둥 곁 (LAYOUT). 8장 줄(yeoni.12)은 결말 코드가 고른다",
+   "radius": 0.42
+  },
+  {
+   "id": "sanha",
+   "name": "산하",
+   "model": "sanha",
+   "site": true,
+   "x": 5.0,
+   "y": 0.0,
+   "z": -11.0,
+   "angle": -1.5707963267948966,
+   "talk": [
+    [
+     "1"
+    ],
+    [
+     {
+      "options": [
+       [
+        "sanha.2",
+        [
+         "2",
+         "3",
+         "4",
+         "5",
+         "8"
+        ]
+       ],
+       [
+        "…",
+        [
+         "6",
+         "7",
+         "8"
+        ]
+       ]
+      ]
+     }
+    ],
+    [
+     "9"
+    ],
+    [
+     "10"
+    ]
+   ],
+   "_where": "뒤뜰 갱도 입구 (LAYOUT). 서쪽(-X)을 보고 서서, 카메라가 뒤뜰을 따라 선다. 방 자리(2층 서쪽)는 같은 사람이 두 곳에 서지 않게 비움",
+   "radius": 0.42
+  },
+  {
+   "id": "mujin",
+   "name": "무진",
+   "model": "mujin",
+   "site": true,
+   "inn": true,
+   "x": 0.0,
+   "y": 4.0,
+   "z": -2.2,
+   "angle": 0.0,
+   "seated": true,
+   "talk": [
+    [
+     "1"
+    ],
+    [
+     "2"
+    ],
+    [
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9"
+    ],
+    [
+     "10",
+     "11"
+    ]
+   ],
+   "_where": "2층 가운데 방 낮은 상 뒤 (LAYOUT 셋째 판)",
+   "radius": 0.42
+  },
+  {
+   "id": "mujin",
+   "name": "무진",
+   "model": "mujin",
+   "site": true,
+   "inn": false,
+   "x": -1.6,
+   "y": 0.09,
+   "z": 9.2,
+   "angle": 0.35,
+   "seated": true,
+   "talk": [
+    [
+     "1"
+    ],
+    [
+     "2"
+    ],
+    [
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9"
+    ],
+    [
+     "10",
+     "11"
+    ]
+   ],
+   "_where": "임시: 마당 방석",
+   "radius": 0.42
+  },
+  {
+   "id": "daon",
+   "name": "다온",
+   "model": "daon",
+   "site": true,
+   "x": -4.0,
+   "y": 0.0,
+   "z": -9.2,
+   "angle": 1.5707963267948966,
+   "talk": [
+    [
+     "1",
+     "2",
+     "3"
+    ],
+    [
+     "4",
+     "5",
+     "6",
+     "7"
+    ],
+    [
+     "8"
+    ]
+   ],
+   "_where": "뒤뜰 우물가 (LAYOUT). 동쪽(+X)을 보고 서서, 말 거는 문길 뒤 카메라가 집 벽이 아니라 뒤뜰을 따라 선다",
+   "radius": 0.42
+  },
+  {
+   "id": "mukyeon",
+   "name": "묵연",
+   "model": "mukyeon",
+   "site": true,
+   "inn": true,
+   "x": -4.0,
+   "y": 7.4,
+   "z": -1.95,
+   "angle": 0.0,
+   "seated": true,
+   "talk": [
+    [
+     "1",
+     "2",
+     "3",
+     "4",
+     "5"
+    ],
+    [
+     "6",
+     "7",
+     "8",
+     "9",
+     "10"
+    ]
+   ],
+   "_where": "3층 서쪽 방 서안 뒤 (LAYOUT 셋째 판)",
+   "radius": 0.42
+  },
+  {
+   "id": "mukyeon",
+   "name": "묵연",
+   "model": "mukyeon",
+   "site": true,
+   "inn": false,
+   "x": 6.2,
+   "y": 0.09,
+   "z": 9.0,
+   "angle": -0.4,
+   "seated": true,
+   "talk": [
+    [
+     "1",
+     "2",
+     "3",
+     "4",
+     "5"
+    ],
+    [
+     "6",
+     "7",
+     "8",
+     "9",
+     "10"
+    ]
+   ],
+   "_where": "임시: 마당 동쪽 방석과 서안",
+   "radius": 0.42
+  },
+  {
+   "id": "sowol",
+   "name": "소월",
+   "model": "sowol",
+   "site": true,
+   "inn": true,
+   "x": 0.35,
+   "y": 7.6,
+   "z": -2.5,
+   "angle": 0.0,
+   "seated": true,
+   "talk": [
+    [
+     "1",
+     "2",
+     "3"
+    ],
+    [
+     "rower.1",
+     "4"
+    ],
+    [
+     "5",
+     "6"
+    ]
+   ],
+   "_where": "3층 가운데 방, 병풍을 등지고 문을 보는 자리, 두툼한 방석 위 (LAYOUT 셋째 판)",
+   "radius": 0.42
+  },
+  {
+   "id": "sowol",
+   "name": "소월",
+   "model": "sowol",
+   "site": true,
+   "inn": false,
+   "x": -4.0,
+   "y": 0.09,
+   "z": 10.4,
+   "angle": 0.0,
+   "seated": true,
+   "talk": [
+    [
+     "1",
+     "2",
+     "3"
+    ],
+    [
+     "rower.1",
+     "4"
+    ],
+    [
+     "5",
+     "6"
+    ]
+   ],
+   "_where": "임시: 마당 (LAYOUT의 마당 돌 자리 곁)",
+   "radius": 0.42
+  },
+  {
+   "id": "rikyu",
+   "name": "센리큐",
+   "model": "rikyu",
+   "u": 138.0,
+   "v": 0.0,
+   "y": 0.06,
+   "angle": 2.129,
+   "seated": true,
+   "talk": [
+    [
+     "1",
+     "2"
+    ],
+    [
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9",
+     "10"
+    ]
+   ],
+   "_where": "안개산 꼭대기 구름문 (7장)",
+   "radius": 0.42
+  },
+  {
+   "id": "rower",
+   "name": "노 젓던 아이",
+   "model": "rower",
+   "x": -23.2,
+   "y": 26.0,
+   "z": -85.3,
+   "angle": -2.3,
+   "talk": [
+    [
+     "1"
+    ]
+   ],
+   "_where": "돌샘 모닥불 곁 (피란 온 아이들이 있던 곳)",
+   "radius": 0.42
+  },
+  {
+   "id": "shrine",
+   "name": "신사 지기",
+   "model": "shrine_keeper",
+   "u": 118.5,
+   "v": -19.6,
+   "y": 0.0,
+   "angle": 0.6,
+   "talk": [
+    [
+     "1",
+     {
+      "options": [
+       [
+        "2",
+        [
+         "4"
+        ]
+       ],
+       [
+        "3",
+        [
+         "5"
+        ]
+       ]
+      ]
+     }
+    ]
+   ],
+   "_where": "안개산 서쪽 산길 신사",
+   "radius": 0.42
+  },
+  {
+   "id": "host",
+   "name": "길가 찻집 주인",
+   "model": "host",
+   "u": 52.0,
+   "v": -6.2,
+   "y": 0.0,
+   "angle": 1.1,
+   "talk": [
+    [
+     "1",
+     "4",
+     {
+      "options": [
+       [
+        "2",
+        [
+         "5"
+        ]
+       ],
+       [
+        "3",
+        [
+         "5"
+        ]
+       ]
+      ]
+     }
+    ],
+    [
+     {
+      "options": [
+       [
+        "6",
+        []
+       ]
+      ]
+     }
+    ]
+   ],
+   "_where": "안개산 오르는 길가 찻집",
+   "radius": 0.42
+  }
+ ]
+}

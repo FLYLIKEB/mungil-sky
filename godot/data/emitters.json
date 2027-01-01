@@ -19,6 +19,7 @@
 			"rank": 2.0, "color": "ff8a3a", "strength": 1.2, "day": 0.45, "flicker": 1.0,
 			"halo": 0.65, "pool": 3.6, "mask": 0.9, "body": 0.0,
 			"find": [
+				{"node": "dawon_fire_kitchen", "what": "안개산 다원 부뚜막 아궁이 불(bundles/dawon-inn)"},
 				{"camp": [-0.41, 0.4, 0.0], "what": "camp.js 화덕 불꽃 여섯 갈래(flameGlow)"}
 			]
 		},
