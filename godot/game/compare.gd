@@ -17,6 +17,12 @@ func _ready() -> void:
 	if f is Dictionary:
 		for k: String in ["motion", "tint", "focal", "hero", "strength"]:
 			view.set_finish(StringName(k), baked.value(f[k]))
+	# --hour=6.7|12|18.28|20.1 relights the bake (systems/sky); without it the bake's own hour.
+	Daylight.bind(baked)
+	Daylight.set_hour(float(Probe.value("hour", str(baked.manifest.get("hour", 12.0)))))
+	var pp: Dictionary = baked.manifest.get("player", {})
+	var hero := Vector3(float(pp.get("x", 0.0)), float(pp.get("y", 0.0)), float(pp.get("z", 0.0)))
+	Daylight.apply(view, cam.global_position, hero, 0)
 	if Probe.value("hud", "1") == "1":
 		var layer := CanvasLayer.new()
 		layer.layer = 1

@@ -30,11 +30,11 @@ var _age := 0.0
 var _text := ""
 var _applied := {}
 var _keys := {}  # key -> [desc, min, max, default]
-var _sky_sun: Variant  # the sky's own sunDir at bake time
 var _tail: Node3D
 var _restored := false
 var _scale_base := {}  # node -> baked scale
-var _time_base: Array = []  # [material, uniform, baked value]
+var _time_base: Array = []  # [material, uniform]
+var _day: SkyState
 var _ground := -1
 
 
@@ -108,12 +108,13 @@ func _init(g: Node) -> void:
 	for n: Node3D in [g.hero, g.rig.head if g.rig else null, _tail]:
 		if n:
 			_scale_base[n] = n.scale
-	_sky_sun = _uniform("sunDir")
+	_day = (Engine.get_main_loop() as SceneTree).root.get_node("Daylight")  # by path: --script checks compile Tune before autoloads exist
+	_day.uploaded.connect(_overlay)  # the hour's light first, then what the studio changed
 	Toon.install(baked)  # before the first frame: later changes are uniforms only
 	for m in baked._all:
 		for d: Dictionary in m.shader.get_shader_uniform_list():
 			if d.name == "night" or d.name == "warmth":
-				_time_base.append([m, d.name, m.get_shader_parameter(d.name)])
+				_time_base.append([m, d.name])
 	Komorebi.install(baked)  # before the first frame: later changes are uniforms only
 	_patch_shaders()
 	if OS.has_feature("web"):
@@ -165,17 +166,9 @@ func apply(data: Dictionary) -> void:
 	var groups := {}
 	for k: String in changed:
 		groups[k.get_slice(".", 0)] = true
-	if groups.has("sun") or groups.has("ambient"):
-		_lights()
-	if groups.has("fog"):
-		var fc := _color("fog.color")
-		RenderingServer.global_shader_parameter_set(&"three_fog_color", Vector3(fc.r, fc.g, fc.b))
-		RenderingServer.global_shader_parameter_set(&"three_fog_range", Vector2(_num("fog.near"), _num("fog.far")))
-	if groups.has("sky"):
-		for u: String in ["horizon", "zenith", "glow"]:
-			if _keys.has("sky." + u):
-				var c := _color("sky." + u)
-				game.baked.set_uniform(StringName(u), Vector3(c.r, c.g, c.b))
+	if groups.has("sun") or groups.has("ambient") or groups.has("fog") or groups.has("sky") or groups.has("time"):
+		_day.turn = Vector2(_num("sun.angle"), _num("sun.height"))
+		_day.refresh()  # next frame: the hour's light, then _overlay
 	if groups.has("grade"):
 		(game.view as ThreeView).set_finish(&"grade", Vector3(_num("grade.saturation"), _num("grade.contrast"), _num("grade.brightness")))
 	if groups.has("grass") or groups.has("wind"):
@@ -211,12 +204,6 @@ func apply(data: Dictionary) -> void:
 		var css := "#mgUi{zoom:%s}#mgUi button{zoom:%s}#mgUi{font-size:%s%%}" % [_num("ui.scale"), _num("ui.button"), _num("ui.text") * 100.0]
 		JavaScriptBridge.eval("mgTune.style.textContent=%s" % JSON.stringify(css), true)
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(_num("sound.volume"), 0.0001)))
-	for u: String in ["night", "warmth"]:
-		if changed.has("time." + u):
-			var v := _num("time." + u)
-			for e: Array in _time_base:  # -1: each material's baked value
-				if e[1] == u:
-					(e[0] as ShaderMaterial).set_shader_parameter(u, v if v >= 0.0 else e[2])
 	if changed.has("goto") and str(want.goto) != "":
 		_goto(str(want.goto).get_slice("#", 0))
 
@@ -235,33 +222,41 @@ func _color(k: String) -> Color:
 	return Color.from_string(str(v), Color.from_string(str(_keys[k][3]), Color.WHITE))
 
 
-func _lights() -> void:
-	for l: Dictionary in game.baked.manifest.lights:
-		if l.type == "DirectionalLight":
-			var p: Array = l.position
-			var t: Array = l.target
-			var dir := (Vector3(float(p[0]), float(p[1]), float(p[2])) - Vector3(float(t[0]), float(t[1]), float(t[2]))).normalized()
-			var flat := Vector2(dir.x, dir.z).length()
-			var elev := clampf(atan2(dir.y, flat) + deg_to_rad(_num("sun.height")), -1.5, 1.5)
-			var az := atan2(dir.x, dir.z) + deg_to_rad(_num("sun.angle"))
-			dir = Vector3(sin(az) * cos(elev), sin(elev), cos(az) * cos(elev))
-			var sh: ShadowPass = game.baked.shadow
-			if sh:
-				sh.place(sh.light_target + dir * (Vector3(float(p[0]), float(p[1]), float(p[2])) - sh.light_target).length(), sh.light_target)
-			if _sky_sun is Vector3:
-				var sv: Vector3 = _sky_sun
-				var se := clampf(atan2(sv.y, Vector2(sv.x, sv.z).length()) + deg_to_rad(_num("sun.height")), -1.5, 1.5)
-				var sa := atan2(sv.x, sv.z) + deg_to_rad(_num("sun.angle"))
-				game.baked.set_uniform(&"sunDir", Vector3(sin(sa) * cos(se), sin(se), cos(sa) * cos(se)))
-			var c := _color("sun.color")
-			RenderingServer.global_shader_parameter_set(&"three_sun_color", Vector3(c.r, c.g, c.b) * float(l.intensity) * _num("sun.energy"))
-			RenderingServer.global_shader_parameter_set(&"three_sun_dir", dir)
-		elif l.type == "HemisphereLight":
-			var e: float = float(l.intensity) * _num("ambient.energy")
-			var s := _color("ambient.sky")
-			var g := _color("ambient.ground")
-			RenderingServer.global_shader_parameter_set(&"three_hemi_sky", Vector3(s.r, s.g, s.b) * e)
-			RenderingServer.global_shader_parameter_set(&"three_hemi_ground", Vector3(g.r, g.g, g.b) * e)
+func _moved(k: String) -> bool:
+	return _keys.has(k) and str(_applied.get(k, _keys[k][3])) != str(_keys[k][3])
+
+
+func _v(c: Color) -> Vector3:
+	return Vector3(c.r, c.g, c.b)
+
+
+## After Daylight uploads the hour: only the keys the studio moved off their default
+## (defaults are the noon bake, so they would pin other hours to noon).
+## sun.angle / sun.height go through Daylight.turn (sun, sky sunDir, shadow, leaf slope together).
+func _overlay() -> void:
+	if _applied.is_empty():
+		return
+	var rs := RenderingServer
+	var d := _day
+	if _moved("sun.color") or _moved("sun.energy"):
+		var sc := _v(_color("sun.color")) if _moved("sun.color") else d.sun_color
+		rs.global_shader_parameter_set(&"three_sun_color", sc * d.sun_intensity * _num("sun.energy"))
+	if _moved("ambient.sky") or _moved("ambient.ground") or _moved("ambient.energy"):
+		var e := d.hemi_intensity * _num("ambient.energy")
+		rs.global_shader_parameter_set(&"three_hemi_sky", (_v(_color("ambient.sky")) if _moved("ambient.sky") else d.hemi_sky) * e)
+		rs.global_shader_parameter_set(&"three_hemi_ground", (_v(_color("ambient.ground")) if _moved("ambient.ground") else d.hemi_ground) * e)
+	if _moved("fog.color"):
+		rs.global_shader_parameter_set(&"three_fog_color", _v(_color("fog.color")))
+	if _moved("fog.near") or _moved("fog.far"):
+		rs.global_shader_parameter_set(&"three_fog_range", Vector2(_num("fog.near") if _moved("fog.near") else d.fog_near, _num("fog.far") if _moved("fog.far") else d.fog_far))
+	for u: String in ["horizon", "zenith", "glow"]:
+		if _moved("sky." + u):
+			game.baked.set_uniform(StringName(u), _v(_color("sky." + u)))
+	for u: String in ["night", "warmth"]:
+		if _moved("time." + u) and _num("time." + u) >= 0.0:
+			for e: Array in _time_base:
+				if e[1] == u:
+					(e[0] as ShaderMaterial).set_shader_parameter(u, _num("time." + u))
 
 
 ## Inputs the baked programs lack, added before the first frame (a later edit

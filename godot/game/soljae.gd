@@ -118,6 +118,11 @@ func _ready() -> void:
 	ware_root = Tea.Ware.find_root(baked.rig_nodes, rigs, FIRE)  # only in bakes made with patches/bake-teaware.patch
 	obstacles = Obstacles.new(player.solids, (baked.manifest.get("obstacles", {}) as Dictionary).get("pines", []))
 	player.obstacles = obstacles
+	Daylight.bind(baked)
+	if Probe.args.has("hour"):
+		Daylight.set_hour(float(Probe.value("hour")))
+	if Probe.args.has("sky_rate"):
+		Daylight.rate = float(Probe.value("sky_rate"))
 	rig = HeroRig.new(baked)
 	hero_parts = HeroParts.new(rig, baked)
 	tail = MungilTail.new(baked)
@@ -205,6 +210,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		if not (k.ctrl_pressed or k.alt_pressed or k.meta_pressed) and ((code >= KEY_A and code <= KEY_Z) or (code >= KEY_0 and code <= KEY_9) or (code >= KEY_KP_0 and code <= KEY_KP_9) \
 				or code in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_SPACE, KEY_SLASH, KEY_ENTER, KEY_ESCAPE]):
 			_toggle_tour(false)
+	if e.is_action_pressed("time_of_day") and not e.is_echo() and mode == "play":  # main.js KeyT
+		_cycle_hour()
+		return
 	if e.is_action_pressed("tour") and not e.is_echo() and (tour.running or mode == "play"):
 		_toggle_tour(not tour.running)
 		return
@@ -251,6 +259,9 @@ func _show_launch() -> void:
 
 func _on_pressed(id: String) -> void:
 	match id:
+		"hour":  # main.js $('hour').onclick: next hour, then save()
+			if mode == "play":
+				_cycle_hour()
 		"tour", "stopTrip":
 			if mode == "play":
 				_toggle_tour(not tour.running if id == "tour" else false)
@@ -306,6 +317,15 @@ func _on_pressed(id: String) -> void:
 				_start_fresh()
 
 
+## main.js $('hour').onclick and the T key: setTime(next), save() (field "hour").
+func _cycle_hour() -> void:
+	Daylight.cycle()
+	Hud.put("hour", "text", Daylight.label())
+	if saved.get("data") is Dictionary:
+		saved.data.hour = Daylight.hour
+		SaveStore.write(saved.data)
+
+
 ## main.js startFresh → openRuins(): the fresh save (prologue step 0), then the prologue.
 func _start_fresh() -> void:
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/fresh_save.json"))
@@ -321,6 +341,9 @@ func _enter_play() -> void:
 		if not data is Dictionary:
 			data = JSON.parse_string(FileAccess.get_file_as_string("res://data/fresh_save.json"))
 		_set_journey(data.j if data is Dictionary else {})
+		if data is Dictionary and not Probe.args.has("hour"):
+			Daylight.set_hour(float(data.get("hour", 12.0)))  # main.js load(): setTime(data.hour)
+	Hud.put("hour", "text", Daylight.label())
 	Hud.show_screen("play")
 	if hero:
 		hero.rotation.y = player.heading
@@ -561,6 +584,7 @@ func _process(dt: float) -> void:
 		_keys()
 	_meadow(dt)
 	baked.set_clock(t)
+	Daylight.apply(view, cam.global_position, Vector3(player.x, player.y, player.z), player.ground)
 	_save_seq()
 	if _track != "":
 		var foe_now: Dictionary = combat.foe() if combat else {}
