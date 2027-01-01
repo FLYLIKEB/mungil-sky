@@ -29,6 +29,13 @@ func finished(id: String) -> bool:
 	return not q.is_empty() and int(progress.get(id, 0)) >= maxi(1, (q.talk as Array).size())
 
 
+## autoplay-story (7장 구름문, 소유자 결정 2027-01-02): 센리큐 sits at the summit only after his name is told at
+## the 빈 다실 (j.introduced) and 산하 (the first water, meeting 3) and 무진 (the hot tea, meeting 4) have lit their
+## own lamps. Once met this session he stays.
+func cloud_gate(j: Dictionary) -> bool:
+	return int(progress.get("rikyu", 0)) > 0 or (j.get("introduced") == true and int(progress.get("sanha", 0)) >= 3 and int(progress.get("mujin", 0)) >= 4)
+
+
 func set_away(id: String, on: bool) -> void:
 	if bool(away.get(id, false)) == on:
 		return
@@ -189,11 +196,14 @@ func _lines(q: Dictionary, items: Array) -> Array:
 			var labels: Array = []
 			for o: Array in (it as Dictionary).options:
 				var t := str(o[0])
-				labels.append(t if t == "…" else _split(q, _line_id(q, t))[1])
+				labels.append(_split(q, _line_id(q, t))[1] if t.is_valid_int() or t.contains(".") else t)  # a line number / id, or the button's own words ("…", 8장's two ways)
 			_choice = {"id": q.id, "options": (it as Dictionary).options}
 			out.append(["선택", labels, q.id])
 			break  # the rest comes from choose()
-		var e := _split(q, _line_id(q, str(it)))
+		var n := str(it)
+		if n.contains("/"):  # autoplay-story (8장): "a.n/b.m" = a's line once a's meetings are all heard, else b's (소월's sub or 연이)
+			n = n.get_slice("/", 0) if finished(n.get_slice(".", 0)) else n.get_slice("/", 1)
+		var e := _split(q, _line_id(q, n))
 		if str(e[1]) != "":
 			out.append(e)
 	return out

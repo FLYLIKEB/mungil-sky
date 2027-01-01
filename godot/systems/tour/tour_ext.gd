@@ -630,7 +630,7 @@ func _meet_path(p: Object, who: String, spot: Vector2) -> Array[Vector2]:
 		out = TourCast.road(p, int(Tour._n(p.get("ground"))))  # 요괴 다인: the tour road up to the forest 다실's gate
 	if int(off[0]) >= 0:
 		out = TourCast.path(p, int(off[0]))
-	elif TourCast.on_chain(p) > 0:
+	elif TourCast.on_chain(p) > 0 or TourCast.behind(p):  # autoplay-story: from the 구름문 or the pass, down to the yard first
 		out = TourCast.path(p, 0)
 	var g := int(Tour._n(p.get("ground")))
 	if (who == "elder" and g == 0) or (who == "rower" and g == 5):  # along the island's road first (the elder from its side, not through his wall; the rower from 돌샘's west spout)

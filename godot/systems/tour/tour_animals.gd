@@ -328,10 +328,20 @@ func meeting(home: int, skip: Array = []) -> Variant:
 		var duel := _duel_due()
 		if not duel.is_empty():
 			return duel
+		if _cloud_due(c):  # autoplay-story: 구름문 right after 센리큐's peace line, both of its meetings in a row
+			best = c.person("rikyu")
+			var at0: Vector3 = best.at
+			return {"id": best.id, "x": at0.x, "z": at0.z}
+		if c.finished("rikyu") and not c.finished("sixth") and not c.person("sixth").is_empty():  # autoplay-story: 8장 right after 구름문
+			best = c.person("sixth")
+			var at6: Vector3 = best.at
+			return {"id": best.id, "x": at6.x, "z": at6.z}
 		var low := 1 << 20
 		for id: String in TourCast.ORDER:
 			var q := c.person(id)
 			var n := int(c.progress.get(id, 0))
+			if id == "rikyu" or id == "shrine":
+				continue  # 구름문: _cloud_due only; the shrine ledge has no checked path yet
 			if id == "sowol" and n == 1 and int(c.progress.get("rower", 0)) == 0:
 				continue  # REPORT 00-2 7-1: the rower on 돌샘 comes between 소월's first and second talk
 			if not q.is_empty() and not skip.has(id) and (TourCast.stop(id) >= 0 or TourCast.OFF.has(id)) and n < (q.talk as Array).size() and n < low:
@@ -386,6 +396,16 @@ func _drawn_duel(home: int) -> Dictionary:
 
 
 var _told := {}  # session: the last line after a duel's peace, heard once
+
+
+## 구름문 (7장) waits: the gate is open (Cast.cloud_gate), 센리큐's spar is settled in peace and its last line
+## is said (no _peace_talk left), and his summit meetings are not all heard.
+func _cloud_due(c: Cast) -> bool:
+	var t: CombatTurn = game.get("turn") if game != null else null
+	var j: Dictionary = game.get("journey") if game != null else {}
+	if t == null or c.finished("rikyu") or not c.cloud_gate(j) or str(j.get("truce", "")) != "peace":
+		return false
+	return _peace_talk(int(t.duels.get("rikyu", {}).get("island", 3))).is_empty()
 
 
 ## After 센리큐's spar and the cup brewed again (truce "peace"): his last line once, a talk at the guest spot.

@@ -48,6 +48,9 @@ const CHAIN := [
 	["stair 4 middle", Vector3(9.25, 6.66, 0.0)],
 	["landing 3", Vector3(9.25, 7.4, 3.0)],
 	["3F bridge", Vector3(7.1, 7.4, 2.8)],
+	["mungil's door", Vector3(4.2, 7.4, 2.6)],  # autoplay-story (8장): the sixth room, 문길's own
+	["mungil's room", Vector3(4.0, 7.4, -0.6), "sixth"],
+	["mungil's door out", Vector3(4.2, 7.4, 2.6)],
 	["3F gallery", Vector3(3.0, 7.4, 2.8)],
 	["sowol's door", Vector3(0.6, 7.4, 2.4)],
 	["sowol's room", Vector3(0.2, 7.4, -0.8), "sowol"],
@@ -72,7 +75,11 @@ const ORDER := ["elder", "host", "sign", "yeoni", "daon", "mukyeon", "sowol", "s
 ## People off the chain: [the chain stop to leave from, the extra points (Vector2 u, v on the spur)].
 ## ponytail: host and elder only; shrine and rikyu (spur u 118.5 and the cloud gate u 138) have no
 ## checked path yet, so they are left for later (skipped with a record).
-const OFF := {"host": [1, [Vector2(52.0, -4.6)]], "sign": [3, []], "elder": [-1, []], "duel.mujin": [5, PASS]}
+const OFF := {"host": [1, [Vector2(52.0, -4.6)]], "sign": [3, []], "elder": [-1, []], "duel.mujin": [5, PASS], "rikyu": [5, PASS + SUMMIT]}
+## autoplay-story: 구름문 (7장): from the top of 무진's pass up the summit path (Anhaesan._path_v, which
+## winds ±3.5 m; trees stand off it) to the mat before 센리큐 (u 138). Walked back the same way.
+const SUMMIT := [Vector2(110.0, 3.29), Vector2(114.0, -0.2), Vector2(118.0, -3.41), Vector2(122.0, -1.75), Vector2(126.0, 2.4),
+	Vector2(130.0, 3.13), Vector2(133.0, 0.5), Vector2(136.0, -0.3)]
 ## 무진's pass (systems/duels.json mujin: after the 군령장 he waits up the path behind the 다원):
 ## from the yard west round the building (clear of 소월's stone, the well and the 갱도 rock), then
 ## straight up the path to him. Walked back the same way (path()). Points as in CHAIN.
@@ -150,6 +157,10 @@ static func path(p: Object, to: int) -> Array[Vector2]:
 	var out: Array[Vector2] = []
 	var from := on_chain(p)
 	if from < 0 and behind(p):  # on 무진's pass: back round the 다원 to the yard
+		var u := Anhaesan.uv(float(p.x), float(p.z)).x
+		for k in range(SUMMIT.size() - 1, -1, -1):  # autoplay-story: down from the 구름문 along the summit path first
+			if (SUMMIT[k] as Vector2).x < u - 1.0:
+				out.append(point(SUMMIT[k]))
 		for k in range(PASS.size() - 1, -1, -1):
 			out.append(point(PASS[k]))
 		from = int(OFF["duel.mujin"][0])

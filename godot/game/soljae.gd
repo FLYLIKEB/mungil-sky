@@ -30,6 +30,17 @@ var _trace: Array = []
 var mode := "intro"  # main.js mode: intro | play
 var spin := 0.0       # main.js spin (intro turntable)
 var saved: Dictionary = {}  # SaveStore.read(): {raw, data} or {} when damaged
+const LINE_GRACE := 8.0  # s past the reading time a talk waits for the voice, at most (Sound's own stall clock is estimate + 5 s)
+var _heard_saved := 0
+var _sixth := -1.0  # autoplay-story (8장): seconds into the last shot of the 다원 at night (-1 = not showing)
+var _sixth_step := 0  # 0 the six lights, 1 the signboard's new line, 2 the ending screen
+var _sixth_back := 12.0  # the hour before it
+var _sixth_lamps: Array[Node3D] = []  # 연이's lamps at the rooms whose sub was not done
+var _mungil_lit := false
+const SIXTH_MIST := 2.6  # 8장's last shot: the mist's thickness (npc.mist is 1)
+const LAMP_SCALE := 1.8  # 연이's lamp at a door, a little larger than a camp's so it reads from below
+var _sixth_sheets: Array = []  # [sheet, position, scale] moved before the 다원 for the shot
+var _sixth_mist := Vector2(1.0, 0.0)  # the mist's amount and rise before the shot  # autoplay-story (stage15): castHeard's hash at the last write
 var _replace_at := 0.0
 var grass: GrassField  # systems/grass: dense meadow grass; --grass=1 in probes (they keep the original picture)
 var trees: TreeGrove  # systems/trees: the Blender trees; --trees=1 in probes (they keep the original picture)
@@ -492,12 +503,20 @@ func _set_journey(j: Dictionary) -> void:
 	if tea_hud:
 		tea_hud.queue_free()
 	tea = Tea.new(journey)  # B10: the camp tea reads and writes the journey's tea fields
-	tea.ended.connect(func(_style: String) -> void: _end_screen("둘을 위한 다실" if journey.get("style") == "quiet" else "문이 없는 다실", _ending(journey)))  # main.js serve: mode 'end'
+	# autoplay-story (stage15): the first shared tea at the hall still sets j.finished (tea.gd) and its cue, but the ending
+	# screen waits for 안개산 8장 (the sixth fire, _sixth_start), as the owner's order ends with 구름문 → 여섯 번째 불.
 	tea_hud = TeaHud.new(tea)  # #ritual through Hud; tea keys and the whisk drag
 	add_child(tea_hud)
 	# ponytail: tea.save_requested (main.js save() after each cup) waits for the journey save (B7).
 	obstacles.restore_trees(journey.get("felled", []))
 	sea.bind(journey)
+	# autoplay-story (stage15): the cast meetings heard live in the journey (a new key "castHeard", id → count;
+	# an old save opens with none) and Cast reads and writes that very dictionary, so a save keeps them.
+	if not journey.get("castHeard") is Dictionary:
+		journey["castHeard"] = {}
+	if cast:
+		cast.progress = journey.castHeard
+		_heard_saved = cast.progress.hash()
 	if journey.get("foes") is Array:
 		Journey.restore_animals(journey)  # main.js load()
 	CombatSpace.scenery = player.solids
@@ -602,7 +621,7 @@ func _serve_guest(id: String, _ware: String) -> void:
 
 ## issue 1 / issue 2: a guest is served or water is drawn: no HUD, no narration, the tour and the stick wait.
 func _held() -> bool:
-	return (guests != null and guests.busy()) or (water != null and water.busy()) or (vista != null and vista.busy()) or (charcoal != null and charcoal.busy()) or (decor != null and decor.busy()) or (night != null and night.busy()) or (rest_spots != null and rest_spots.busy())  # issue 11: the tour's 쉼 (a few breaths on the 평상); issue 8: the tour's 등롱; issue 3: the 찻자리 too; issue 4: the 숯가마; issue 7: 꾸미기
+	return _sixth >= 0.0 or (guests != null and guests.busy()) or (water != null and water.busy()) or (vista != null and vista.busy()) or (charcoal != null and charcoal.busy()) or (decor != null and decor.busy()) or (night != null and night.busy()) or (rest_spots != null and rest_spots.busy())  # issue 11: the tour's 쉼 (a few breaths on the 평상); issue 8: the tour's 등롱; issue 3: the 찻자리 too; issue 4: the 숯가마; issue 7: 꾸미기
 
 
 ## main.js interact() for the tour's "use": the making spots, the fire, the rest through _interact (talks, gathering).
@@ -769,11 +788,73 @@ func _end_screen(title: String, result: String) -> void:
 		print("END %.1f %s｜%s" % [elapsed, title, result.replace("\n", " / ")])
 
 
+## autoplay-story (8장, 안개산 확정 대본): the last screen. Evening; the 다원 in the mist with six lights. A room whose
+## sub was not done (다온, 묵연, 소월) still has the lamp 연이 lit: a camp paper lantern (the night lanterns' own mesh)
+## set at its door. Then the signboard's new line (yeoni.12), then the ending screen.
+func _sixth_start() -> void:
+	_sixth = 0.0
+	_sixth_step = 0
+	_sixth_back = SkyState.nearest(Daylight.hour)
+	_hour_to(SkyState.HOURS[3])
+	if anhaesan:
+		var m0: Variant = anhaesan._mist_mat.get_shader_parameter(&"amount") if anhaesan._mist_mat else null
+		var y0: Node3D = anhaesan.mist[0] if not anhaesan.mist.is_empty() else null
+		_sixth_mist = Vector2(float(m0) if m0 != null else 1.0, y0.position.y - float(y0.get_meta(&"y0")) if y0 and y0.has_meta(&"y0") else 0.0)
+		anhaesan.set_mist(SIXTH_MIST, 0.0)  # the mountain's own mist sheets, thicker, and a few before the 다원 for the shot
+		var fronts := [Vector3(-9.0, 2.0, 14.0), Vector3(8.0, 3.0, 12.0), Vector3(-2.0, 1.0, 19.0), Vector3(12.0, 6.0, 5.0), Vector3(-12.0, 7.0, 5.0)]
+		for i in mini(fronts.size(), anhaesan.mist.size()):
+			var m: MeshInstance3D = anhaesan.mist[i]
+			_sixth_sheets.append([m, m.position, m.scale])
+			m.position = Anhaesan.site() * (fronts[i] as Vector3)
+			m.scale = Vector3(22.0, 6.5, 1.0)
+	var src: MeshInstance3D = null
+	if night:
+		for i: int in [0, 1, 2, 3]:
+			for h: Array in night.hosts(i):
+				if h[0] is MeshInstance3D and is_instance_valid(h[0]):
+					src = h[0]
+					break
+			if src:
+				break
+	if src == null:
+		return
+	var doors := {"daon": Vector3(4.2, 4.0, 3.9), "mukyeon": Vector3(-3.6, 7.4, 3.2), "sowol": Vector3(0.9, 7.4, 3.2)}  # on the gallery at the door
+	var ab := src.get_aabb()
+	var c := src.global_transform * ab.get_center()
+	for id: String in doors:
+		if cast.finished(id):
+			continue
+		var l := src.duplicate() as MeshInstance3D
+		src.get_parent().add_child(l)
+		var want := Anhaesan.site() * (doors[id] as Vector3) + Vector3(0.0, ab.size.y * 0.5 * LAMP_SCALE, 0.0)
+		var b := src.global_transform.basis.scaled(Vector3.ONE * LAMP_SCALE)
+		l.global_transform = Transform3D(b, want - b * (src.global_transform.affine_inverse() * c))
+		_sixth_lamps.append(l)
+
+
+func _sixth_camera() -> void:
+	var xf := Anhaesan.site()
+	cam.global_position = xf * Vector3(-5.0, 5.0, 36.0)
+	cam.look_at(xf * Vector3(0.0, 6.5, 0.0), Vector3.UP)
+
+
 ## main.js $('continue').onclick
 func _continue() -> void:
 	if mode != "end":
 		return
 	mode = "play"
+	if _sixth >= 0.0:  # autoplay-story (8장): back to the hour it was, 연이's lamps put away
+		_sixth = -1.0
+		for l: Node3D in _sixth_lamps:
+			l.queue_free()
+		_sixth_lamps.clear()
+		_hour_to(_sixth_back)
+		if anhaesan:
+			for e: Array in _sixth_sheets:
+				(e[0] as MeshInstance3D).position = e[1]
+				(e[0] as MeshInstance3D).scale = e[2]
+			_sixth_sheets.clear()
+			anhaesan.set_mist(_sixth_mist.x, _sixth_mist.y)  # the mist as it was
 	Hud.put("end", "hidden", true)
 	Hud.put("hud", "hidden", false)
 	if Probe.value("tourlog") == "1":
@@ -876,7 +957,12 @@ func _talk_choice() -> bool:
 
 ## gd-cast: option k of the open choice; its lines go in after it.
 func _choose(k: int) -> void:
+	var who := str(cast._choice.get("id", ""))
 	var more := cast.choose(k)
+	if who == "sixth":  # autoplay-story (8장): melt the sword (the evening bell) or keep it; a new journey key only
+		journey["sword"] = "melted" if k == 0 else "kept"
+		if k == 0:
+			Audio.cue("bell_open")
 	for i in more.size():
 		_talk.insert(_line + i, more[i])
 	_next_line()
@@ -897,6 +983,15 @@ func _bye() -> void:
 		turn.open(turn.due(player.ground))
 	if turn:
 		turn.heard()  # a cast meeting that sends the person to their duel spot (무진 after the 군령장)
+	if _sixth >= 0.0 and _sixth_step == 1:
+		_sixth_step = 2  # the ending screen now, after the sixth fire (stage15)
+		_end_screen("둘을 위한 다실" if journey.get("style") == "quiet" else "문이 없는 다실", _ending(journey))
+	elif cast and journey.has("sword") and not journey.get("sixthSeen", false):
+		journey["sixthSeen"] = true
+		_sixth_start()
+	if cast and cast.progress.hash() != _heard_saved and saved.get("data") is Dictionary and is_same(saved.data.get("j"), journey):
+		_heard_saved = cast.progress.hash()  # autoplay-story (stage15): a meeting heard is kept at once (the journey is this save's j)
+		SaveStore.write(saved.data)
 
 
 ## CombatTurn: a duel's lines (the story room's duel.<id>.* only), spoken like any talk.
@@ -1089,7 +1184,7 @@ func _process(dt: float) -> void:
 		var travel: Variant = null
 		if tour.running and not _talk.is_empty():
 			_line_age += dt
-			if _line_age >= _line_need and not Audio.dialogue_busy():
+			if _line_age >= _line_need and (not Audio.dialogue_busy() or _line_age >= _line_need + LINE_GRACE):  # autoplay-story (stage15): a voice that never reports its end no longer holds the line
 				tour.update(dt, player, journey, "talk")
 		elif tour.running and mode == "end":
 			_end_age += dt
@@ -1128,6 +1223,18 @@ func _process(dt: float) -> void:
 		doors.update(dt, player)
 		if cast:
 			cast.update(dt, player)
+			cast.set_away("rikyu", not cast.cloud_gate(journey))  # autoplay-story: 구름문 (7장) only after 센리큐's name at the 빈 다실
+			cast.set_away("sixth", not cast.finished("rikyu") or cast.finished("sixth"))  # autoplay-story: 8장 only after 구름문, once
+			if not _mungil_lit and int(cast.progress.get("sixth", 0)) > 0 and anhaesan and anhaesan.inn:
+				_mungil_lit = true  # 8장: 문길 lights his own room (kept: the meeting is in castHeard)
+				anhaesan.inn.call("set_mungil_lit", true)
+				if not _talk.is_empty():
+					Audio.cue("spark")
+		if _sixth >= 0.0:
+			_sixth += dt
+			if _sixth_step == 0 and _sixth >= 4.0 and _talk.is_empty() and cast:
+				_sixth_step = 1  # 8장: a new line on the signboard at the door
+				_duel_talk([cast._split(cast.person("sign"), "npc.yeoni.12")], {})
 		if guests and not journey.is_empty():
 			guests.update(dt, t, journey, player)
 		if water and not journey.is_empty():
@@ -1161,7 +1268,9 @@ func _process(dt: float) -> void:
 			hero.rotation.y = player.heading
 		if not brewing and not _tea_hidden.is_empty():
 			_clear_tea_view(Vector3.ZERO, Vector3.ZERO)
-		if garden:
+		if _sixth >= 0.0:
+			_sixth_camera()  # autoplay-story (8장): the 다원 from below in the evening mist, six lights
+		elif garden:
 			garden.set("aspect", aspect)  # GardenMaking / GardenPottery move the camera between their stations
 		elif water and water.busy():
 			water.camera(cam, aspect)  # issue 2: the hands, the bucket and the stream
