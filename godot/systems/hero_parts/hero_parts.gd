@@ -19,6 +19,7 @@ const CHEEKBONE := 0.0  # tune.gd hero.cheekbone default (광대 폭): 0 = as be
 const NAPE_Y := -0.07  # head space: below it the back hair hangs (blender/hero_parts.py NAPE_Y)
 const SWAY_PIVOT := Vector3(0, 0.15, -0.08)
 const Outfit := preload("res://systems/hero_parts/hero_outfit.gd")  # blender/hero_tripo.glb (blender/tripo/)
+const LOOK := 0.0  # tune.gd hero.look default (연이 수준 마감, the owner picks before it is 1): 0 = today's eyes, crown and skin colour, 1 = hero_look.gd
 const OUTFIT := 0.0  # tune.gd hero.outfit default: 0 = today's clothes and hair, 1 = the Tripo clothes, hair and tail
 
 var rig: HeroRig
@@ -35,6 +36,7 @@ var backhair := 1.0   # tune.gd hero.backhair: hanging length x (1 = covers the 
 var _hair_rest := {}  # MeshInstance3D -> [surface arrays]
 var _sway := 0.0
 var outfit: RefCounted  # hero_outfit.gd
+var look: HeroLook
 
 
 func _init(hero_rig: HeroRig, baked: BakedScene) -> void:
@@ -64,6 +66,9 @@ func _init(hero_rig: HeroRig, baked: BakedScene) -> void:
 	for r: Dictionary in baked.manifest.get("rigs", []):
 		if str(r.name) == "palm":
 			_swap_palm(baked.rig_nodes[int(r.root)], parts.get("hand_open") as MeshInstance3D)
+	look = HeroLook.new(rig, self, mat, _load)  # last: it lifts the colour of the back hair added above
+	look.set_dressed(OUTFIT >= 0.5)
+	look.set_on(LOOK)
 
 
 ## Pick each hand's pose from what HeroRig is doing (call after rig.update()).
@@ -147,10 +152,18 @@ func _apply_cheeks() -> void:
 	_rehull(rig._node(int(_skin.node)), mesh)
 
 
+## 연이-level finish on/off (tune.gd hero.look, >= 0.5 = on).
+func set_look(k: float) -> void:
+	if look:
+		look.set_on(k)
+
+
 ## New outfit on/off (tune.gd hero.outfit, >= 0.5 = on).
 func set_outfit(k: float) -> void:
 	if outfit:
 		outfit.call(&"set_on", k)
+	if look:
+		look.set_dressed(k >= 0.5)
 
 
 ## Back hair length (tune.gd hero.backhair): the part below the nape line stretches by k

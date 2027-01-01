@@ -1,0 +1,112 @@
+# New (hero-outfit): 문길 beside 연이 (assets/cast/yeoni.glb), same spot, light and camera, toon on
+extends Node
+##   godot --path . res://systems/hero_parts/hero_yeoni_shots.tscn -- --bake=res://baked/soljae.scn --out=<dir>
+##     [--who=now,new,yeoni] [--views=ref,front,q34,side,body] [--tag=x]
+## now = today's 문길 (hero.look 0), new = hero_look.gd (hero.look 1). Writes <out>/<tag><who>-<view>.png. Each person stands (연이 sits) at 문길's start spot in turn;
+## the camera is placed from that person's eye, so the two frames match. --views=pair puts 연이 beside 문길.
+
+const Parts := preload("res://systems/hero_parts/hero_parts.gd")
+const YEONI_EYE := Vector3(0, 0.91, 0.046)  # yeoni.js head matrix (eyes at head-space y 0)
+
+var view := ThreeView.new()
+var cam := Camera3D.new()
+
+
+func _ready() -> void:
+	add_child(view)
+	var baked := BakedScene.open(Probe.value("bake", "res://baked/soljae.scn"))
+	view.viewport.add_child(baked)
+	view.viewport.add_child(cam)
+	baked.apply_view(cam)
+	cam.current = true
+	var f: Variant = baked.manifest.get("finish")
+	if f is Dictionary:
+		for k: String in ["motion", "tint", "focal", "hero", "strength"]:
+			view.set_finish(StringName(k), baked.value(f[k]))
+	view.set_finish(&"strength", 0.0)
+	var rig := HeroRig.new(baked)
+	var parts: RefCounted = Parts.new(rig, baked)
+	rig.head.scale.y *= float(Probe.value("face", "1"))
+	Toon.install(baked)
+	Toon.set_values(1.0, 1.0, 0.0, 1.0, Color("ffe0e9"), 0.0, 0.45, 14.26, Color("1b1918"))
+	Toon.set_rim(1.3, 0.2, 0.8, Color.WHITE, 0.6, 0.0)
+	Toon.set_face(0.15, Color("f6d0c4"))
+	var yeoni := Node3D.new()
+	yeoni.add_child((load("res://assets/cast/yeoni.glb") as PackedScene).instantiate())
+	baked.get_parent().add_child(yeoni)
+	Cast._dress(yeoni, Cast._living_material(baked))
+	var o := rig.root.global_position
+	var out := Probe.value("out")
+	var tag := Probe.value("tag", "")
+	var t := baked.t0
+	for k in 3:
+		t += 1.0 / 60.0
+		rig.update(t, 1.0 / 60.0, "idle", {"speed": 0.0})
+		parts.call(&"update", "idle")
+	rig.express("", 0.0, 1.0)
+	rig.head.rotation = Vector3.ZERO
+	for who: String in Probe.value("who", "now,new,yeoni").split(","):
+		if who in ["now", "new"]:
+			parts.call(&"set_look", 1.0 if who == "new" else 0.0)
+		for k in 40:  # back to standing still (a motion view before leaves its pose)
+			t += 1.0 / 60.0
+			rig.update(t, 1.0 / 60.0, "idle", {"speed": 0.0})
+			parts.call(&"update", "idle")
+		rig.express("", 0.0, 1.0)
+		rig.head.rotation = Vector3.ZERO
+		rig.root.visible = who != "yeoni"
+		yeoni.visible = who == "yeoni"
+		yeoni.global_transform = Transform3D(rig.root.global_basis, o + rig.root.global_basis * Vector3(0, 0.0, 0))
+		var basis := rig.root.global_basis
+		var eye := rig.head.global_position if who != "yeoni" else yeoni.global_transform * YEONI_EYE
+		for v: String in Probe.value("views", "ref,front,q34,side,body").split(","):
+			if v == "pair":
+				rig.root.visible = true
+				yeoni.visible = true
+				yeoni.global_transform = Transform3D(basis.rotated(Vector3.UP, -0.35), o + basis * Vector3(0.75, 0, 0.1))
+				eye = rig.head.global_position
+			cam.fov = 30.0
+			if v.begins_with("m_"):  # motions: m_run, m_slash, m_swim, m_glide, m_climb, m_drink, m_dodge
+				var st := v.substr(2)
+				var jj := {"speed": 5.0 if st == "run" else 0.0, "slash": 0.15, "drink": 0.5, "dodge": 0.2}
+				for k in 24:
+					t += 1.0 / 60.0
+					rig.update(t, 1.0 / 60.0, st, jj)
+					parts.call(&"update", st)
+				var mid := rig.root.global_position + Vector3(0, 0.8, 0)
+				cam.look_at_from_position(mid + basis * Vector3(2.6, 0.9, 3.0), mid, Vector3.UP)
+			if Probe.args.has("outfit"):
+				parts.call(&"set_outfit", float(Probe.value("outfit")))
+			match v:
+				"ref":  # owner-yeoni-level-ref.png: from above and in front, head and hands
+					cam.look_at_from_position(eye + basis * Vector3(0, 0.95, 1.55), eye + Vector3(0, -0.22, 0), Vector3.UP)
+				"front":
+					cam.look_at_from_position(eye + basis * Vector3(0, 0.02, 1.2), eye, Vector3.UP)
+				"q34":
+					cam.look_at_from_position(eye + basis * Vector3(0.85, 0.05, 0.9), eye, Vector3.UP)
+				"side":
+					cam.look_at_from_position(eye + basis * Vector3(1.5, 0.02, 0.07), eye + basis * Vector3(0, 0, 0.07), Vector3.UP)
+				"body":
+					var mid := Vector3(eye.x, (eye.y + o.y) * 0.5, eye.z)
+					cam.look_at_from_position(mid + basis * Vector3(0.9, 0.3, 4.2), mid, Vector3.UP)
+				"hands", "drink":  # 문길's hands (relaxed, or the cup pose), 연이's hands on the bowl
+					var h := yeoni.global_transform * Vector3(0, 0.4, 0.38)
+					if who != "yeoni":
+						var st := "drink" if v == "drink" else "idle"
+						for k in 30:
+							t += 1.0 / 60.0
+							rig.update(t, 1.0 / 60.0, st, {"speed": 0.0, "drink": 0.5})
+							parts.call(&"update", st)
+						var a: Node3D = rig.limbs[0].arm
+						var b: Node3D = rig.limbs[1].arm
+						h = (a.global_transform * Vector3(0, -0.47, 0) + b.global_transform * Vector3(0, -0.47, 0)) * 0.5
+					cam.look_at_from_position(h + basis * Vector3(0.25, 0.3, 1.1), h, Vector3.UP)
+				"pair":
+					var c := o + basis * Vector3(0.38, 0, 0.05) + Vector3(0, 0.8, 0)
+					cam.look_at_from_position(c + basis * Vector3(0, 0.7, 4.4), c, Vector3.UP)
+			for i in 6:
+				await RenderingServer.frame_post_draw
+			var path := "%s/%s%s-%s.png" % [out, tag, who, v]
+			get_viewport().get_texture().get_image().save_png(path)
+			print("SHOT ", path)
+	get_tree().quit()

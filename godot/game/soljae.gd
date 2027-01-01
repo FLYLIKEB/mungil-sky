@@ -337,7 +337,9 @@ func _on_pressed(id: String) -> void:
 			if _talk.is_empty():
 				_jump()
 		"use":
-			if not (water and water.use(player, journey)):  # issue 2: at a spout, #use draws
+			if guests and tea and garden == null and str(journey.get("phase", "")) == "" and guests.near(player):
+				guests.open(false, journey)  # issue 1: the touch 차 내기 button, like E beside the guest
+			elif not (water and water.use(player, journey)):  # issue 2: at a spout, #use draws
 				_interact()
 		"nextLine":
 			_advance()
