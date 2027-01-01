@@ -129,6 +129,9 @@ func _init(g: Node) -> void:
 	for k: String in Cast.KEYS:  # systems/cast: the people's idle motion and talk reach (gd-cast)
 		var d: Array = Cast.KEYS[k]
 		_key(k, d[0], d[1], d[2], d[3])
+	for k: String in TearoomGuests.KEYS:  # systems/guests: the hall's guests (issue 1)
+		var d: Array = TearoomGuests.KEYS[k]
+		_key(k, d[0], d[1], d[2], d[3])
 	var bk := Biomes.keys()  # systems/biomes: terrain kinds (biome.on 0 = the current picture)
 	for k: String in bk:
 		var d: Array = bk[k]
@@ -155,7 +158,7 @@ func _init(g: Node) -> void:
 	_key("time.warmth", "노을 따뜻함 0~1 (-1 = 원래)", -1, 1, -1.0)
 	_key("combat.turn", "턴제 전투 (켜기: 1 = 턴제 시안, 0 = 지금 실시간 전투)", 0, 1, 0.0)
 	_key("look.new", "새 모습 켜기 (0 = 원본, 1 = 새 모습)", 0, 1, 0.0)
-	_key("goto", "문길 위치: 섬 이름 또는 섬.fire|spring|den|resident, 또는 @x,y,z[,yaw] (솔재 땅 위 좌표)", 0, 0, "")
+	_key("goto", "문길 위치: 섬 이름 또는 섬.fire|spring|den|resident, 또는 @x,y,z[,yaw[,섬 번호]] (좌표, 섬 기본 0 솔재)", 0, 0, "")
 	for n in baked.rig_nodes:
 		if n.name == "문길 꼬리":
 			_tail = n
@@ -295,6 +298,8 @@ func apply(data: Dictionary) -> void:
 		(game.anhaesan as Anhaesan).set_mist(_num("npc.mist"), _num("npc.mistrise"))
 	if groups.has("npc") and game.get("cast"):
 		(game.cast as Cast).tune(_num)
+	if groups.has("guest") and game.get("guests"):
+		(game.guests as TearoomGuests).tune(_num)
 	if groups.has("leaf"):
 		game.baked.set_uniform(&"tune_leaf", _num("leaf.sway"))
 	if groups.has("toon") or groups.has("outline"):
@@ -480,16 +485,18 @@ func _spot() -> void:
 
 
 func _goto(place: String) -> void:
-	if place.begins_with("@"):  # a point on Soljae's ground (the 안개산 ridge included): x,y,z[,heading]
+	if place.begins_with("@"):  # a point: x,y,z[,yaw[,island]] (island 0 = 솔재 and the 안개산 ridge)
 		var v := place.substr(1).split_floats(",")
 		var q: Player = game.player
-		Flight.reset(q, q.stage, 0)
+		Flight.reset(q, q.stage, int(v[4]) if v.size() > 4 else 0)
 		q.x = v[0]; q.y = v[1]; q.z = v[2]
 		if v.size() > 3:
 			q.yaw = v[3]  # the camera sits behind the hero along yaw
 			q.heading = v[3] + PI  # facing away from the camera
 		var inn: Variant = game.get("anhaesan")
 		if inn != null:
+			inn.set("_level", -1e9)  # forget the storey he left (a jump from the 3rd floor to the 2nd)
+			inn.set("_last_y", q.y)
 			inn.stand(q)  # a 다원 storey at this height becomes his floor now, before the next step drops him to the ground
 		return
 	var world: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Tour.WORLD_PATH))

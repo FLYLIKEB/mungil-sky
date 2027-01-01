@@ -73,7 +73,7 @@ var _cb: JavaScriptObject
 func _ready() -> void:
 	JavaScriptBridge.eval(GLUE, true)
 	_ui = JavaScriptBridge.get_interface("mgUi")
-	_ui.css(FileAccess.get_file_as_string("res://ui/web/styles.css") + FileAccess.get_file_as_string("res://ui/web/lily.css") + FileAccess.get_file_as_string("res://ui/web/garden_making.css") + FileAccess.get_file_as_string("res://ui/web/combat_turn.css"))
+	_ui.css(FileAccess.get_file_as_string("res://ui/web/styles.css") + FileAccess.get_file_as_string("res://ui/web/lily.css") + FileAccess.get_file_as_string("res://ui/web/garden_making.css") + FileAccess.get_file_as_string("res://ui/web/combat_turn.css") + FileAccess.get_file_as_string("res://ui/web/guest_tea.css"))
 	_cb = JavaScriptBridge.create_callback(_from_js)
 	_ui.listen(_cb)
 	var hud := get_parent()
@@ -82,7 +82,7 @@ func _ready() -> void:
 
 
 func _on_screen(name: String) -> void:
-	_ui.mount(FileAccess.get_file_as_string("res://ui/web/%s.html" % name) + (FileAccess.get_file_as_string("res://ui/web/garden_making.html") + FileAccess.get_file_as_string("res://ui/web/combat_turn.html") if name == "play" else ""))
+	_ui.mount(FileAccess.get_file_as_string("res://ui/web/%s.html" % name) + (FileAccess.get_file_as_string("res://ui/web/garden_making.html") + FileAccess.get_file_as_string("res://ui/web/combat_turn.html") + FileAccess.get_file_as_string("res://ui/web/guest_tea.html") if name == "play" else ""))
 
 
 func _on_changed(id: String, prop: String, value: Variant) -> void:

@@ -14,10 +14,10 @@ const [logPath, out, fpsArg, scaleArg] = process.argv.slice(2)
 const fps = Number(fpsArg || 30), scale = Number(scaleArg || 2)
 const log = JSON.parse(fs.readFileSync(logPath, 'utf8'))
 const web = path.join(__dirname, '../../ui/web')
-// the play fragments ui/web_layer.gd adds (lily.css, garden_making, combat_turn)
+// the play fragments ui/web_layer.gd adds (lily.css, garden_making, combat_turn, guest_tea)
 const read = (f) => (fs.existsSync(path.join(web, f)) ? fs.readFileSync(path.join(web, f), 'utf8') : '')
-const css = ['styles.css', 'lily.css', 'garden_making.css', 'combat_turn.css'].map(read).join('\n')
-const html = ['play.html', 'garden_making.html', 'combat_turn.html'].map(read).join('\n')
+const css = ['styles.css', 'lily.css', 'garden_making.css', 'combat_turn.css', 'guest_tea.css'].map(read).join('\n')
+const html = ['play.html', 'garden_making.html', 'combat_turn.html', 'guest_tea.html'].map(read).join('\n')
 fs.mkdirSync(out, { recursive: true })
 
 ;(async () => {

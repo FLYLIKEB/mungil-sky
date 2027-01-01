@@ -21,7 +21,7 @@ extends RefCounted
 const CIRCUIT := [0, 4, 0, 1, 2, 3, 2, 5, 2, 1]
 const WORLD_PATH := "res://systems/tour_world.json"
 ## autoplay.js: the place each generic errand walks to and uses.
-const KINDS := {"샘물": "pick", "이야기": "villager", "찻길의 기억": "witness", "답례": "villager", "차 한 잔": "fire", "재건": "fire", "손님": "guest"}
+const KINDS := {"샘물": "pick", "이야기": "villager", "찻길의 기억": "witness", "답례": "villager", "차 한 잔": "fire", "재건": "fire", "손님": "guest", "손님 차": "fire"}  # 손님 차: issue 1 (systems/guests)
 ## Errands with their own behaviour (method names on Tour).
 const HANDLERS := {"바위 굴리기": "_rock", "여우와 친해지기": "_fox", "배 쓰다듬기": "_fox", "여우와 놀기": "_fox", "산길 탐방": "_trail", "길 열기": "_cleared", "출발": "_depart", "벌목": "_fell"}
 
@@ -114,6 +114,7 @@ static func steps() -> Array:
 		[["답례"], func(c: Dictionary) -> bool: return c.quest and c.home == 0],
 		[["차 한 잔"], func(c: Dictionary) -> bool: return c.tea != ""],
 		[["답례"], func(c: Dictionary) -> bool: return c.quest and c.home != 0 and (c.tour.ready(c.j) or c.tea == "oolong" or c.tea == "matcha")],
+		[["손님 차"], func(c: Dictionary) -> bool: return c.home == 3 and TearoomGuests.waiting(c.j) and TearoomGuests.can_brew(c.j)],  # issue 1
 		[["손님"], func(c: Dictionary) -> bool: return c.home == 3 and c.won and not _t(c.j.get("introduced"))],
 		[["찻길의 기억"], func(c: Dictionary) -> bool: return not c.first and world.places[c.home].witness != null and not _flag(c.j, "memories", c.home) and not c.quest],
 		[["산길 탐방"], func(c: Dictionary) -> bool: return not c.first and c.tasks.is_empty()],
