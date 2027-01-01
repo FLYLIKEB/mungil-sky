@@ -17,6 +17,7 @@ var cam := Camera3D.new()
 var baked: BakedScene
 var player := Player.new()
 var rig: HeroRig
+var hero_parts: HeroParts  # Blender back hair and hands (systems/hero_parts)
 var tail: MungilTail
 var hero: Node3D
 var t := 0.0
@@ -99,6 +100,7 @@ func _ready() -> void:
 	obstacles = Obstacles.new(player.solids, (baked.manifest.get("obstacles", {}) as Dictionary).get("pines", []))
 	player.obstacles = obstacles
 	rig = HeroRig.new(baked)
+	hero_parts = HeroParts.new(rig, baked)
 	tail = MungilTail.new(baked)
 	t = baked.t0
 	_steps = [Vector3(0, -100, 0), Vector3(0, -100, 0), Vector3(0, -100, 0), Vector3(0, -100, 0)]
@@ -390,6 +392,7 @@ func _process(dt: float) -> void:
 			narrative.update(dt, player, journey, mode, tour.running)
 		Audio.update(t, dt, _sound_state())
 	rig.update(t, dt, _hero_state(), HeroRig.body(player, _hero_j()))  # b4 HeroRig: character.js update()
+	hero_parts.update(_hero_state())
 	tail.update(t, dt, player)
 	if mode == "play":
 		_update_animals(dt)
