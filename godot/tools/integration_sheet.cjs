@@ -1,5 +1,6 @@
 // Integration sheet: the same autoplay points on every lead build, side by side with the build before.
-// node tools/integration_sheet.cjs <build name, e.g. mungil-034354> [autoplay seconds=480]
+// node tools/integration_sheet.cjs <build name, e.g. mungil-034354> [autoplay seconds=480] [story points=18] [gotos=duel,duel.mujin,duel.rikyu,water,guest]
+// Short pass (low battery): node tools/integration_sheet.cjs <build> 150 6 duel,duel.mujin
 // Wrap it: run-slot.sh node tools/integration_sheet.cjs mungil-XXXXXX
 // Part A: a fresh journey on 50901 (headless Chromium 390x844, no save), the title's ▷ (tour on), and a shot the first
 //   time each speaker talks and each new story caption shows (so the points follow the story, not the clock).
@@ -12,8 +13,8 @@ const ROOT = '/Users/jwp/Developer-Previews/mungil-godot';
 const OUT = ROOT + '/bundles/integration-sheets', LEAD = ROOT + '/live/tune-lead.json';
 const [build, secs] = [process.argv[2], +process.argv[3] || 480];
 if (!build) { console.error('usage: integration_sheet.cjs <build> [seconds]'); process.exit(2) }
-const GOTOS = ['duel', 'duel.mujin', 'duel.rikyu', 'water', 'guest'];
-const MAX_A = 18;  // story points kept from part A
+const GOTOS = (process.argv[5] || 'duel,duel.mujin,duel.rikyu,water,guest').split(',').filter(Boolean);
+const MAX_A = +process.argv[4] || 18;  // story points kept from part A
 const dir = `${OUT}/shots/${build}`;
 fs.mkdirSync(dir, { recursive: true });
 const slug = s => s.replace(/[\s/\\:·「」"'?!.,…]+/g, '_').slice(0, 24);
