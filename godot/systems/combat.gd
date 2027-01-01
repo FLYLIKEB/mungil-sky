@@ -132,6 +132,7 @@ var announce: Callable = func(msg: String) -> void: _hud("toast", "text", msg)
 var cue: Callable = func(_name: String) -> void: pass        # sound.cue
 var chop: Callable = func(_p: Object, _kind: String) -> bool: return false  # world.js pines
 var interact: Callable = func() -> void: pass                # main.js interact() (guest talk)
+var duel: Callable = func() -> bool: return false              # CombatTurn.drawn(): after his name, 센리큐 spars instead of the instant truce
 var fox_spot: Callable = func() -> Variant: return null      # wildlife.spot(j): {island, x, z}
 var touch: Callable = func() -> bool: return _autoload("GameInput") != null and _autoload("GameInput").touch_mode
 var notice_until := -INF
@@ -166,6 +167,8 @@ func press(id: String) -> String:
 	if kind == "":
 		return ""
 	if kind != "dodge" and Tour.near(p, j) == "guest" and j.get("style") == "open":
+		if duel.call():
+			return ""
 		j.truce = "drawn"
 		cue.call("parry")
 		interact.call()

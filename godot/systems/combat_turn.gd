@@ -13,6 +13,11 @@ extends RefCounted
 ## duel.<id>.before|after|lost.<n>); with none the duel is told by the bodies.
 ## Level = 1 + errands done + duels won (read from the save, nothing extra kept
 ## but j.duels[id] = true once won).
+## "mode": "endure" (무진, 확정 대본 §6): no skills, only 회피 / 막기 through his
+## plan; after each blow a short beat shows 베기 alone, and striking first ends it
+## (he lowers his sword). A "cast" duel uses a systems/cast person: after meeting
+## "heard" they wait at foe_at and the duel opens when 문길 comes "near"; the
+## lines are that person's npc.<id>.<n> (before / held / after).
 
 static var on := true  # tune combat.duel
 const DATA := "res://systems/duels.json"
@@ -27,6 +32,7 @@ const STYLE := {"lane": "rush", "fan": "sweep", "ring": "slam"}  # CombatFx tell
 const WIND := 1.15    # s the foe winds up (the last parry_window of it is gold)
 const WIND_DROP := 1.5  # the overhead drop is slower, the sword high
 const MEET := 2.2     # s walking out, the bow, the guard
+const CHANCE := 1.3   # s the endure beat where 베기 alone shows (striking first)
 
 var p: Player
 var j: Dictionary
@@ -59,6 +65,7 @@ var _hero_at := Vector2.ZERO
 var _from := Vector2.ZERO
 var _hero_from := Vector2.ZERO
 var _path: Array[Vector2] = []  # home → its gate → the spot of the bout
+var _hero_path: Array[Vector2] = []  # 문길's walk to his mark ("hero_path": out of a room by its door)
 var _shot := Vector3(4.1, 2.3, 2.6)  # the camera behind 문길: back, side, up (picked clear of walls at open)
 var space: Object = null  # soljae: combat.space (Combat.Field view(): nothing between the eye and the two)
 var _side := Vector3.ZERO
@@ -72,6 +79,14 @@ var _rest := Transform3D.IDENTITY
 var _sword: Node3D
 var _fx: CombatFx
 var _drops: MultiMeshInstance3D
+var cast: Cast  # soljae: systems/cast (a "cast" duel's body and lines)
+var elder: Callable = func() -> Node3D: return null  # soljae: 센리큐 on the long bench ("elder": true)
+var _end := ""      # endure: "held" | "struck"
+var _low := -1.0    # endure win: when he began to lower his sword (-1 = still up)
+var _said_n := 0
+var _wait := 0.0   # s before a lost cast duel opens again
+var _fw := 1.3     # s the foe walks out (longer paths walk longer, not faster)
+var _hw := 0.9     # s 문길 walks to his mark
 var _lean := 0.0
 var _swing := 0.0   # sword pitch (0 = level forward, - = up)
 var _step := 0.0    # m along the facing
@@ -106,13 +121,18 @@ func due(ground: int) -> String:
 	for k: String in duels:
 		var x: Dictionary = duels[k]
 		var won: bool = j.get("duels") is Dictionary and (j.duels as Dictionary).get(k) == true
-		if int(x.island) == ground and Tour._flag(j, "questDone", int(x.after_quest)) and not won:
+		if x.has("after_quest") and int(x.island) == ground and Tour._flag(j, "questDone", int(x.after_quest)) and not won:
 			return k
 	return ""
 
 
 ## Lines of the story room for this duel moment ("before" | "after" | "lost"), [[speaker, line], ...].
 func lines(moment: String) -> Array:
+	if d.has("cast"):
+		return _cast_lines(moment)
+	if d.has("truce") and moment != "before":  # 센리큐: the spar is over, the sword put up: his waiting line (the game's own)
+		j.truce = str(d.truce)
+		return QuestTalk.conversation(j)
 	var out: Array = []
 	for n in range(1, 9):
 		var text := StoryLive.t("%s.%s.%d" % [str(d.lines), moment, n], "")
@@ -129,13 +149,16 @@ func open(which: String) -> bool:
 		return false
 	id = which
 	d = duels[which]
-	_body = _find(_bake, str(d.node)) as Node3D
+	var q := _person()
+	_body = (q.node as Node3D) if not q.is_empty() else (elder.call() as Node3D) if bool(d.get("elder", false)) else (_find(_bake, str(d.get("node", ""))) as Node3D)
 	if _body == null:
-		push_warning("CombatTurn: no baked body " + str(d.node))
+		push_warning("CombatTurn: no body for " + which)
 		return false
+	if not q.is_empty():
+		q.still = true  # Cast.update keeps off the body while the duel moves it
 	_rest = _body.global_transform
-	_foe_at = Vector2(float(d.foe_at[0]), float(d.foe_at[1]))
-	_hero_at = Vector2(float(d.hero_at[0]), float(d.hero_at[1]))
+	_foe_at = _xz(d.foe_at) if d.has("foe_at") else Vector2(_rest.origin.x, _rest.origin.z)  # none: where they sit
+	_hero_at = _xz(d.hero_at)
 	var u := (_hero_at - _foe_at).normalized()
 	_side = Vector3(u.y, 0.0, -u.x)
 	_from = Vector2(_rest.origin.x, _rest.origin.z)
@@ -145,12 +168,27 @@ func open(which: String) -> bool:
 		_path.append(Vector2(float(w[0]), float(w[1])))
 	_path.append(_foe_at)
 	_shot = _pick_shot()
+	var length := 0.0
+	for n in range(1, _path.size()):
+		length += _path[n - 1].distance_to(_path[n])
+	_fw = maxf(1.3, length / 2.4)
+	_hero_path = [_hero_from]
+	for w: Array in d.get("hero_path", []):
+		_hero_path.append(Vector2(float(w[0]), float(w[1])))
+	_hero_path.append(_hero_at)
+	length = 0.0
+	for n in range(1, _hero_path.size()):
+		length += _hero_path[n - 1].distance_to(_hero_path[n])
+	_hw = maxf(0.9, length / 3.5)
 	_dress()
 	level = level_of(j)
 	hp_max = 24.0 + 3.0 * (level - 1)
 	hp = hp_max
-	foe_max = float(d.hp)
+	foe_max = float(d.get("hp", (d.plan as Array).size()))  # endure: the bar is the blows left
 	foe_hp = foe_max
+	_end = ""
+	_low = -1.0
+	_said_n = 0
 	_turn = 0
 	_fire_cool = 0
 	_wind_cool = 0
@@ -158,6 +196,9 @@ func open(which: String) -> bool:
 	_opened = ""
 	_said = false
 	stage = {"type": str(d.name), "hp": 1.0, "active": true, "wind": 0.0, "swing": 0.0, "hit": 0.0, "block": 0.0, "broken": 0.0, "contact": 0.0, "style": "sweep", "reach": 2.4, "angle": 0.0}
+	_place(_from)
+	if bool(d.get("cut_in", false)):
+		_cam = 1.0  # the talk was indoors: cut to the duel shot, no glide through the walls
 	_go("meet")
 	cue.call("select")
 	_hud("act", "hidden", true)
@@ -171,6 +212,77 @@ func open(which: String) -> bool:
 	if not before.is_empty():
 		talk.call(before, {})
 	return true
+
+
+func endure() -> bool:
+	return str(d.get("mode", "")) == "endure"
+
+
+## A "cast" duel's person in systems/cast ({} for a baked resident).
+func _person() -> Dictionary:
+	return cast.person(str(d.cast)) if cast != null and d.has("cast") else {}
+
+
+## [x, z] in the world or {u, v} on the 안개산 spur.
+static func _xz(a: Variant) -> Vector2:
+	if a is Dictionary:
+		return Anhaesan.world(float(a.u), float(a.v))
+	return Vector2(float(a[0]), float(a[1]))
+
+
+## soljae _bye: a cast person whose meeting `heard` just ended goes to their duel spot and waits.
+func heard() -> void:
+	if cast == null or not on:
+		return
+	for k: String in duels:
+		var x: Dictionary = duels[k]
+		if not x.has("cast") or _won(k):
+			continue
+		var q := cast.person(str(x.cast))
+		if not q.is_empty() and int(cast.progress.get(x.cast, 0)) == int(x.heard) and not x.has("_home"):
+			x._home = Transform3D(Basis(Vector3.UP, float(q.angle)), q.at)
+			var at := _xz(x.foe_at)
+			var to := _xz(x.hero_at) - at
+			cast.move(q, Transform3D(Basis(Vector3.UP, atan2(to.x, to.y)), Vector3(at.x, Terrain.height(int(x.island), at.x, at.y), at.y)))
+
+
+## combat.gd press (베기 / 강타 beside the guest): a "drawn" duel opens once its flag is set
+## (센리큐: j.introduced, his name told); true = it opened, no instant truce.
+func drawn() -> bool:
+	if not on or phase != "":
+		return false
+	for k: String in duels:
+		var x: Dictionary = duels[k]
+		if x.has("drawn") and Tour._t(j.get(x.drawn)) and not _won(k) and str(j.get("truce", "")) == "" and p.ground == int(x.island):
+			return open(k)
+	return false
+
+
+func _won(k: String) -> bool:
+	return j.get("duels") is Dictionary and (j.duels as Dictionary).get(k) == true
+
+
+## A waiting cast duel, or one after a memory ("after_memory", its "near_at"), opens when 문길
+## comes near. soljae only runs this with no tea or making open, so the bout never starts
+## under the tour's brewing (the memory talk can end while the tour still has a making open).
+func _watch(dt: float) -> void:
+	_wait = maxf(0.0, _wait - dt)
+	if not on or _wait > 0.0 or talking.call():
+		return
+	for k: String in duels:
+		var x: Dictionary = duels[k]
+		if _won(k) or not (x.has("_home") or (x.has("after_memory") and Tour._flag(j, "memories", int(x.after_memory)))):
+			continue
+		var at := _xz(x.get("near_at", x.foe_at))
+		if Vector2(p.x - at.x, p.z - at.y).length() < float(x.get("near", 4.5)) and p.ground == int(x.island):
+			open(k)
+			return
+
+
+## A cast person's lines npc.<id>.<n> for the duel's "before" / "held" / "after".
+func _cast_lines(key: String) -> Array:
+	var q := _person()
+	return cast._lines(q, d.get(key, []) as Array) if not q.is_empty() and d.has(key) else []
 
 
 static func _find(n: Node, want: String) -> Node:
@@ -189,7 +301,7 @@ static func _find(n: Node, want: String) -> Node:
 func _dress() -> void:
 	if _sword == null or not is_instance_valid(_sword):
 		_sword = Node3D.new()
-		_sword.name = str(d.node) + " 목검"
+		_sword.name = str(d.name) + " 칼"
 		var blade := MeshInstance3D.new()
 		var box := BoxMesh.new()
 		box.size = Vector3(0.05, 0.056, 1.02)
@@ -214,6 +326,11 @@ func _dress() -> void:
 		if _sword.get_parent():
 			_sword.get_parent().remove_child(_sword)
 		_body.add_child(_sword)
+	var steel := str(d.get("blade", ""))  # a real sword's steel; "" = the pale oak 목검
+	((_sword.get_child(0) as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = Color.hex(("%sff" % steel).hex_to_int()) if steel != "" else Color(0.66, 0.5, 0.31)
+	var long := float(d.get("length", 1.02))  # 요괴 다인's staff is longer than a sword
+	((_sword.get_child(0) as MeshInstance3D).mesh as BoxMesh).size = Vector3(0.05, 0.056, long)
+	(_sword.get_child(0) as Node3D).position = Vector3(0.0, 0.0, long * 0.41)
 	var at: Array = d.get("sword", [-0.26, 0.98, 0.16])
 	_sword.position = Vector3(float(at[0]), float(at[1]), float(at[2]))
 	_sword.visible = false
@@ -228,12 +345,12 @@ func _dress() -> void:
 func press(button: String) -> void:
 	if phase == "pick":
 		for s: Array in SKILLS:
-			if s[1] == button and _open(s):
+			if s[1] == button and _open(s) and (not endure() or s[0] == "cut"):
 				_act = s[0]
 				_go("hero")
 				cue.call("select")
 				_hud("tbName", "text", s[3])
-	elif phase == "foe" and ANSWERS.has(button) and _answer == "" and _tell != "" and Journey._n(stage.get("wind")) > 0.0:
+	elif phase == "foe" and ANSWERS.has(button) and not (endure() and button == "tbCounter") and _answer == "" and _tell != "" and Journey._n(stage.get("wind")) > 0.0:
 		var a: String = ANSWERS[button]
 		_answer = "early" if a == "counter" and not _gold() else a
 		if a == "dodge":
@@ -247,6 +364,36 @@ func _open(s: Array) -> bool:
 	return level >= int(s[2]) and not (s[0] == "fire" and _fire_cool > 0) and not (s[0] == "wind" and _wind_cool > 0)
 
 
+## The answer that takes least of this blow (its "take" row, else the tell's).
+func _best() -> String:
+	var m: Dictionary = (d.moves as Dictionary).get(_act, {})
+	if not m.has("take"):
+		return BEST.get(_tell, "")
+	var row: Array = m.take
+	return ["dodge", "block", "counter"][row.find(row.min())]
+
+
+## endure won (held to the end or struck first): the held line, the sword lowered, the after lines, home.
+func _endure_end() -> void:
+	if _said_n == 0:
+		_said_n = 1
+		var held := _cast_lines("held") if _end == "held" else []
+		if not held.is_empty():
+			talk.call(held, _talk_spot())
+			return
+	if _low < 0.0:
+		_low = _t  # the talk is over (update holds while it is open): now he lowers it
+		cue.call("ceramic")
+	if _said_n == 1 and _t - _low > 1.5:
+		_said_n = 2
+		var after := _cast_lines("after")
+		if not after.is_empty():
+			talk.call(after, _talk_spot())
+			return
+	if _said_n == 2 and _t - _low > 1.7:
+		_go("home")
+
+
 func _gold() -> bool:
 	var w := Journey._n(stage.get("wind"))
 	return w > 0.0 and w <= Journey.parry_window(j)  # a drunk 황차 (roast) widens it, as in the real-time fight
@@ -255,30 +402,43 @@ func _gold() -> bool:
 ## One frame. True while the duel owns the frame (no stick, no real-time fight, no tour walk).
 func update(dt: float) -> bool:
 	if phase == "":
+		_watch(dt)
+	if phase == "":
 		return false
 	_t += dt
 	for k: String in ["slash", "dodge", "hurt", "impact", "counter", "combo"]:
 		j[k] = maxf(0.0, Journey._n(j.get(k)) - dt)
 	for k: String in ["hit", "swing", "block"]:
 		stage[k] = maxf(0.0, Journey._n(stage.get(k)) - dt)
+	if p.ground != int(d.island):  # the tour flew off mid-bout (or 문길 fell): no bout, the body home
+		_finish()
+		return false
 	if talking.call():
 		_pose_foe(dt)
 		_ui()
 		return true
 	match phase:
 		"meet":
-			var k := smoothstep(0.0, 1.3, _t)
-			_walk(_hero_from.lerp(_hero_at, smoothstep(0.0, 0.9, _t)))
+			var k := smoothstep(0.0, _fw, _t)
+			_walk(_along(smoothstep(0.0, _hw, _t), _hero_path))
 			_place(_along(k))
-			if _t > MEET:
-				_pick()
+			if _t > maxf(_fw, _hw) + MEET - 1.3:
+				if endure():
+					_foe_turn()
+				else:
+					_pick()
 		"pick":
-			if auto and _t > _auto_at:
+			if endure():
+				if _t > CHANCE:  # he did not strike: the next blow (the tour never strikes first)
+					_foe_turn()
+			elif auto and _t > _auto_at:
 				press(_auto_skill())
 		"hero":
 			_hero_step()
 		"foe":
 			_foe_step()
+		"win" when endure():
+			_endure_end()
 		"win":
 			if _t > 1.0 and not _done:
 				_done = true
@@ -299,38 +459,43 @@ func update(dt: float) -> bool:
 			if _t > 2.6:
 				_go("home")
 		"home":
-			var k := smoothstep(0.0, 1.6, _t)
+			var k := smoothstep(0.0, _fw * 1.2, _t)
 			_place(_along(1.0 - k))
-			if _t > 1.7:
+			if _t > _fw * 1.2 + 0.1:
 				_finish()
 				return false
 	_pose_foe(dt)
 	if phase != "home":
 		p.heading = atan2(_foe_at.x - p.x, _foe_at.y - p.z)
-		var eye := _eye(_shot, p.y)
+		var eye := _eye(_shot, _ground())
 		p.yaw = atan2(eye.x - p.x, eye.z - p.z)  # the orbit camera waits where the duel's shot is: no swing when it hands back
 	_ui()
 	return true
 
 
 ## A point k (0..1) of the way along the walk out, by length.
-func _along(k: float) -> Vector2:
+func _along(k: float, path: Array[Vector2] = _path) -> Vector2:
 	var total := 0.0
-	for n in range(1, _path.size()):
-		total += _path[n - 1].distance_to(_path[n])
+	for n in range(1, path.size()):
+		total += path[n - 1].distance_to(path[n])
 	var left := clampf(k, 0.0, 1.0) * total
-	for n in range(1, _path.size()):
-		var seg := _path[n - 1].distance_to(_path[n])
-		if left <= seg or n == _path.size() - 1:
-			return _path[n - 1].lerp(_path[n], clampf(left / maxf(seg, 0.001), 0.0, 1.0))
+	for n in range(1, path.size()):
+		var seg := path[n - 1].distance_to(path[n])
+		if left <= seg or n == path.size() - 1:
+			return path[n - 1].lerp(path[n], clampf(left / maxf(seg, 0.001), 0.0, 1.0))
 		left -= seg
-	return _foe_at
+	return path[path.size() - 1]
 
 
 ## The first shoulder shot with nothing between the eye and the two (walls, posts, canopies).
 func _pick_shot() -> Vector3:
 	var shots := [Vector3(4.1, 2.3, 2.6), Vector3(4.1, -2.3, 2.6), Vector3(3.6, 3.0, 2.2), Vector3(3.6, -3.0, 2.2), Vector3(3.3, 1.5, 2.5), Vector3(3.3, -1.5, 2.5), Vector3(4.4, 0.9, 3.6), Vector3(4.4, -0.9, 3.6), Vector3(3.0, 0.6, 4.4)]
-	if space == null:
+	if d.has("shots") or d.has("shot"):  # this place's own shoulder shots first (요괴 다인: up over the tall grass)
+		var own: Array = []
+		for v: Array in d.get("shots", [d.get("shot")]):
+			own.append(Vector3(float(v[0]), float(v[1]), float(v[2])))
+		shots = own + shots
+	if space == null or d.has("shot"):  # "shot": this place's one (센리큐 sits inside the hall's fight solids, where view() sees only walls)
 		return shots[0]
 	var g := int(d.island)
 	var a := Vector3(_hero_at.x, Terrain.height(g, _hero_at.x, _hero_at.y) + 0.73, _hero_at.y)
@@ -342,6 +507,11 @@ func _pick_shot() -> Vector3:
 	return shots[shots.size() - 1]
 
 
+## The ground under 문길's mark (the eye is set from it, not from 문길 still walking out of a room).
+func _ground() -> float:
+	return Terrain.height(int(d.island), _hero_at.x, _hero_at.y)
+
+
 func _eye(s: Vector3, ground: float) -> Vector3:
 	var u := (_foe_at - _hero_at).normalized()
 	var e := _hero_at - u * s.x + Vector2(_side.x, _side.z) * s.y
@@ -349,8 +519,11 @@ func _eye(s: Vector3, ground: float) -> Vector3:
 
 
 func _talk_spot() -> Dictionary:
+	if not _person().is_empty():
+		return cast.spot(str(d.cast))  # the person's own eye height (seated 무진)
 	var face := atan2(_hero_at.x - _foe_at.x, _hero_at.y - _foe_at.y)
-	return {"x": _foe_at.x, "z": _foe_at.y, "face": Terrain.height(int(d.island), _foe_at.x, _foe_at.y) + 1.6, "angle": face}
+	var y := _rest.origin.y if d.has("face") else Terrain.height(int(d.island), _foe_at.x, _foe_at.y)
+	return {"x": _foe_at.x, "z": _foe_at.y, "face": y + float(d.get("face", 1.6)), "angle": face}
 
 
 ## The tour's pick: breathe when low, the strongest open skill otherwise.
@@ -399,6 +572,10 @@ func _hero_step() -> void:
 			if _t > 0.34 and not _done:
 				_done = true
 				match _act:
+					"cut" when endure():  # struck first: the cut lands, he lowers his sword
+						stage.hit = 0.24
+						cue.call("slash")
+						cue.call("hit")
 					"cut":
 						_damage_foe(6.0)
 						cue.call("slash")
@@ -417,7 +594,10 @@ func _hero_step() -> void:
 				cue.call("drink")
 	if _t > 1.05:
 		_walk(_hero_at)
-		if foe_hp <= 0.0:
+		if endure():
+			_end = "struck"
+			_win()
+		elif foe_hp <= 0.0:
 			_win()
 		else:
 			_foe_turn()
@@ -433,6 +613,10 @@ func _foe_turn() -> void:
 	_fire_cool = maxi(0, _fire_cool - 1)
 	_wind_cool = maxi(0, _wind_cool - 1)
 	var plan: Array = d.plan
+	if endure() and _turn >= plan.size():  # held to the end
+		_end = "held"
+		_win()
+		return
 	_act = str(plan[_turn % plan.size()])
 	_turn += 1
 	var m: Dictionary = (d.moves as Dictionary).get(_act, {})
@@ -459,7 +643,7 @@ func _foe_step() -> void:
 	stage.style = STYLE[_tell]
 	stage.reach = float(m.get("reach", 2.4))
 	if auto and _answer == "" and _t > 0.35:
-		var best: String = BEST[_tell]
+		var best := _best()
 		if best != "counter" or _gold():
 			press({"dodge": "tbDodge", "block": "tbBlock", "counter": "tbCounter"}[best])
 	if _t < wind:
@@ -469,7 +653,7 @@ func _foe_step() -> void:
 	if not _struck:
 		_struck = true
 		stage.swing = 0.35
-		var row: Array = TAKE[_tell]
+		var row: Array = m.get("take", TAKE[_tell])
 		var share := 1.0
 		match _answer:
 			"dodge": share = row[0]
@@ -493,9 +677,12 @@ func _foe_step() -> void:
 			j.slash = 0.38
 			_damage_foe(float(ANSWER_BACK[_tell]))
 	if _t > wind + 1.0:
+		if endure() and hp > 0.0 and not _done:
+			_done = true
+			foe_hp = maxf(0.0, foe_hp - 1.0)  # one blow fewer to hold
 		if hp <= 0.0:
 			_lose()
-		elif foe_hp <= 0.0:
+		elif foe_hp <= 0.0 and not endure():
 			_win()
 		else:
 			_pick()
@@ -515,12 +702,13 @@ func _pose_foe(dt: float) -> void:
 	match phase:
 		"meet":
 			swing = -1.4
-			if t < 1.3:
-				var next := _along(smoothstep(0.0, 1.3, t + 0.15))
+			if t < _fw:
+				var next := _along(smoothstep(0.0, _fw, t + 0.15))
 				if next.distance_to(Vector2(float(stage.x), float(stage.z))) > 0.02:
 					face = atan2(next.x - float(stage.x), next.y - float(stage.z))
-			if t > 1.35 and t < 1.95:  # the bow before the bout
-				lean = 0.38 * sin(PI * (t - 1.35) / 0.6)
+			var bow := maxf(_fw, _hw) + 0.05
+			if t > bow and t < bow + 0.6:  # the bow before the bout
+				lean = 0.38 * sin(PI * (t - bow) / 0.6)
 				swing = 0.9
 		"foe":
 			match _tell:
@@ -555,6 +743,10 @@ func _pose_foe(dt: float) -> void:
 				"":  # the sip: sword lowered, a tilt back to drink
 					swing = 0.9
 					lean = -0.2 * sin(PI * clampf((t - 0.2) / 1.2, 0.0, 1.0))
+		"win" when endure():  # 무진 lowers his sword once the held line is said, then bows his head
+			var k := 0.0 if _low < 0.0 else smoothstep(0.0, 0.9, t - _low)
+			swing = lerpf(-1.0, 1.1, k)
+			lean = 0.22 * smoothstep(0.9, 1.5, t - _low) if _low >= 0.0 else 0.0
 		"win":  # 문길 won: the sword down, a deep bow, held
 			swing = 1.1
 			lean = 0.5 * smoothstep(0.6, 1.3, t) * (1.0 - smoothstep(3.0, 3.6, t))
@@ -563,8 +755,8 @@ func _pose_foe(dt: float) -> void:
 			lean = 0.2 * sin(PI * clampf((t - 0.4) / 1.0, 0.0, 1.0))
 		"home":
 			swing = 1.1
-			var next := _along(1.0 - smoothstep(0.0, 1.6, t + 0.15))
-			face = atan2(next.x - float(stage.x), next.y - float(stage.z)) if t < 1.4 else _rest.basis.get_euler().y
+			var next := _along(1.0 - smoothstep(0.0, _fw * 1.2, t + 0.15))
+			face = atan2(next.x - float(stage.x), next.y - float(stage.z)) if t < _fw * 1.2 - 0.2 else _rest.basis.get_euler().y
 	if Journey._n(stage.get("hit")) > 0.0:  # struck: a jolt back
 		var r := Journey._n(stage.get("hit")) / 0.24
 		lean -= 0.18 * r
@@ -574,9 +766,10 @@ func _pose_foe(dt: float) -> void:
 	_swing = lerp_angle(_swing, swing, k)
 	_step = lerpf(_step, step, k)
 	var at := Vector3(float(stage.x), 0.0, float(stage.z)) + Vector3(sin(face), 0.0, cos(face)) * _step
-	at.y = Terrain.height(int(d.island), at.x, at.z)
-	if phase == "meet" or phase == "home":
-		at.y += 0.03 * absf(sin(_t * 9.0)) * (1.0 - smoothstep(1.2, 1.35, _t))  # walking
+	at.y = _rest.origin.y if bool(d.get("keep_y", false)) else Terrain.height(int(d.island), at.x, at.z)  # 센리큐 stays on his bench
+	if (phase == "meet" or phase == "home") and _path[0].distance_to(_foe_at) > 0.1:
+		var walk := _fw if phase == "meet" else _fw * 1.2
+		at.y += 0.03 * absf(sin(_t * 9.0)) * (1.0 - smoothstep(walk - 0.1, walk + 0.05, _t))  # walking
 	var sc := _rest.basis.get_scale()
 	_body.global_transform = Transform3D(Basis(Vector3.UP, face + twist) * Basis(Vector3.RIGHT, _lean) * Basis.from_scale(sc), at)
 	_sword.visible = phase != "" and phase != "home"
@@ -594,7 +787,7 @@ func _fx_update() -> void:
 		if _tell == "fan":
 			var m: Dictionary = (d.moves as Dictionary).get(_act, {})
 			var hex := str(m.get("color", "7fb04a")).hex_to_int()
-			CombatFx._tint(_fx._wedge, CombatFx.GOLD if _gold() else hex)
+			CombatFx._tint(_fx._wedge, CombatFx.GOLD if _gold() and not endure() else hex)
 	var throw := phase == "foe" and _tell == "fan" and _t > WIND and _t < WIND + 0.6
 	_drops.visible = throw
 	if throw:
@@ -639,6 +832,14 @@ func _finish() -> void:
 	_tell = ""
 	if _body:
 		_body.global_transform = _rest
+	var q := _person()
+	if not q.is_empty():
+		q.still = false
+		if _won(id):  # the script's next meeting, back home (Cast.update moves him once 문길 is out of sight)
+			cast.progress[str(d.cast)] = int(d.get("after_heard", int(d.heard) + 1))
+			q.later = d.get("_home")
+		else:
+			_wait = 4.0  # lost: he waits where he sits; a breath before he raises his sword again
 	if _sword:
 		_sword.visible = false
 	if _fx:
@@ -657,7 +858,7 @@ func camera(cam: Camera3D, dt: float) -> void:
 	var k := smoothstep(0.0, 1.0, _cam)
 	var me := Vector3(p.x, p.y, p.z)
 	var foe := Vector3(_foe_at.x, p.y, _foe_at.y)
-	var eye := _eye(_shot, p.y)
+	var eye := _eye(_shot, _ground())
 	var look := me.lerp(foe, 0.6) + Vector3.UP * 0.85
 	var ahead := cam.global_position - cam.global_basis.z * eye.distance_to(look)
 	cam.global_position = cam.global_position.lerp(eye, k)
@@ -671,8 +872,12 @@ func _ui() -> void:
 	_hud("tb", "class:me", phase == "pick" or phase == "hero")
 	_hud("tb", "class:foe", phase == "foe")
 	_hud("tbSkills", "class:off", phase != "pick")
-	_hud("tbSkills", "hidden", phase == "foe" or (phase == "win" and not _leveled) or phase == "lost" or phase == "home")
+	_hud("tbSkills", "hidden", phase == "foe" or (phase == "win" and not _leveled) or phase == "lost" or phase == "home" or (endure() and phase == "meet") or talking.call())  # the talk box owns the bottom
+	_hud("tb", "hidden", talking.call())  # the talk box and its speaker name own the screen while someone speaks
+	_hud("tbWin", "hidden", phase != "win" or talking.call())
+	_hud("tbCounter", "hidden", endure())  # 무진: only 회피 and 막기
 	for s: Array in SKILLS:
+		_hud(s[1], "hidden", endure() and s[0] != "cut" and phase != "win")  # endure: 베기 alone, the strike-first choice
 		_hud(s[1], "class:locked", level < int(s[2]))
 		_hud(s[1], "class:cool", (s[0] == "fire" and _fire_cool > 0) or (s[0] == "wind" and _wind_cool > 0))
 		_hud(s[1], "class:on", phase == "hero" and _act == s[0])
@@ -682,7 +887,7 @@ func _ui() -> void:
 	_hud("tbAns", "class:used", _answer != "")
 	for b: String in ANSWERS:
 		var a: String = ANSWERS[b]
-		_hud(b, "class:hint", winding and _answer == "" and BEST.get(_tell, "") == a)  # the fitting answer breathes
+		_hud(b, "class:hint", winding and _answer == "" and _best() == a)  # the fitting answer breathes
 		_hud(b, "class:gold", a == "counter" and winding and _gold())
 		_hud(b, "class:on", _answer == a or (_answer == "early" and a == "counter"))
 

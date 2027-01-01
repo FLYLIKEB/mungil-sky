@@ -19,5 +19,79 @@
       "sip": {"heal": 4}
     },
     "lines": "duel.oribe"
+  },
+  "mujin": {
+    "name": "무진",
+    "island": 0,
+    "cast": "mujin",
+    "heard": 2,
+    "after_heard": 3,
+    "why": "확정 대본 §6 '무진 · 식은 차': 군령장(만남 2) 뒤 고갯마루에서 무진의 칼을 끝까지 막아 내기. 먼저 베면 무진이 칼을 내린다",
+    "mode": "endure",
+    "foe_at": {"u": 116.6, "v": -2.6},
+    "hero_at": {"u": 113.9, "v": -0.4},
+    "near": 5.0,
+    "sword": [-0.3, 0.58, 0.22],
+    "blade": "c9ccc8",
+    "plan": ["iai", "thrust", "drop", "iai", "drop", "thrust"],
+    "moves": {
+      "iai": {"tell": "fan", "reach": 2.9, "hit": 7, "take": [0.0, 0.6], "color": "e8ecef"},
+      "thrust": {"tell": "lane", "reach": 3.0, "hit": 6, "take": [0.6, 0.0]},
+      "drop": {"tell": "ring", "reach": 2.5, "hit": 9, "take": [0.0, 0.55]}
+    },
+    "before": ["3", "4", "5"],
+    "held": ["6"],
+    "after": ["7", "8", "9"]
+  },
+  "yokai": {
+    "name": "요괴 다인",
+    "island": 4,
+    "node": "요괴 다인",
+    "after_memory": 4,
+    "why": "원작 story_b05_c '힘으로 얻은 기억도 네가 책임져야 할 기억이다' · 이 게임 약초섬 기억 '향이 나는 숲'(memories 4) 뒤, 숲의 다실 앞 길목 풀밭",
+    "foe_at": [59.2, 23.0],
+    "hero_at": [60.4, 26.2],
+    "path": [[51.07, 19.71], [55.0, 21.0]],
+    "shots": [[4.2, 2.2, 3.2], [4.2, -2.2, 3.2], [4.4, 1.2, 3.4]],
+    "cut_in": true,
+    "near_at": [53.15, 15.28],
+    "hero_path": [[51.07, 19.71], [55.6, 22.9]],
+    "near": 6.0,
+    "hp": 40,
+    "sword": [-0.26, 0.9, 0.1],
+    "blade": "8a6a44",
+    "length": 1.5,
+    "plan": ["thrust", "sweep", "plant", "scent", "sweep", "thrust", "plant", "thrust"],
+    "moves": {
+      "thrust": {"tell": "lane", "reach": 3.2, "hit": 6},
+      "sweep": {"tell": "fan", "reach": 2.8, "hit": 5, "color": "9bbf6a"},
+      "plant": {"tell": "ring", "reach": 2.6, "hit": 8},
+      "scent": {"heal": 5}
+    },
+    "lines": "duel.yokai"
+  },
+  "rikyu": {
+    "name": "센리큐",
+    "island": 3,
+    "elder": true,
+    "drawn": "introduced",
+    "truce": "waiting",
+    "why": "원작 fin_02 정체 공개 → fin_02_c '전투' 갈래(평화 갈래는 그대로) · 이 게임 솔재 다실: 이름을 밝힌 뒤 문길이 그 앞에서 칼을 뽑을 때. 끝나면 truce waiting → 화로에서 차 다시 우리기 → peace 줄",
+    "hero_at": [-2.2, -143.4],
+    "keep_y": true,
+    "shot": [3.2, -1.8, 2.3],
+    "face": 0.95,
+    "hp": 46,
+    "sword": [-0.22, 0.55, 0.2],
+    "blade": "c8b27a",
+    "length": 0.8,
+    "plan": ["ladle", "steam", "tap", "sip", "steam", "ladle", "tap", "ladle"],
+    "moves": {
+      "ladle": {"tell": "lane", "reach": 2.6, "hit": 6},
+      "steam": {"tell": "fan", "reach": 2.4, "hit": 5, "color": "e8e2cf"},
+      "tap": {"tell": "ring", "reach": 2.2, "hit": 8},
+      "sip": {"heal": 5}
+    },
+    "lines": "duel.rikyu"
   }
 }

@@ -158,10 +158,10 @@ func _init(g: Node) -> void:
 	_key("sky.cloudmesh", "각진 구름 덩어리 (0 = 숨김: 하늘에 그린 구름만, 1 = 보임)", 0, 1, 0.0)
 	_key("night.dark", "밤 어둡기 (0 = 원본 밤, 1 = 아주 캄캄; 등불·화덕은 그대로)", 0, 0.95, 0.6)
 	_key("time.warmth", "노을 따뜻함 0~1 (-1 = 원래)", -1, 1, -1.0)
-	_key("combat.duel", "영역 끝 대결 (1 = 영역 일을 마치면 그 영역 사람과 턴제로 겨룸, 지금은 이슬터 오리베; 0 = 끔. 동물은 늘 실시간)", 0, 1, 1.0)
+	_key("combat.duel", "영역 끝 대결 (1 = 영역 일을 마치면 그 영역 사람과 턴제로 겨룸, 이슬터 오리베·안개산 무진·약초섬 요괴 다인·솔재 센리큐; 0 = 끔. 동물은 늘 실시간)", 0, 1, 1.0)
 	_key("combat.duel_show", "대결 바로 보기 (켜면 이슬터 의뢰를 마친 상태로 오리베 앞에 서서 대련 시작)", 0, 1, 0.0)
 	_key("look.new", "새 모습 켜기 (0 = 원본, 1 = 새 모습)", 0, 1, 0.0)
-	_key("goto", "문길 위치: 섬 이름 또는 섬.fire|spring|den|resident, 또는 @x,y,z[,yaw[,섬 번호]] (좌표, 섬 기본 0 솔재), guest·guest.menu (다실 손님 시험), duel (오리베 대련 바로 보기), water (돌샘 물 긷는 자리)", 0, 0, "")
+	_key("goto", "문길 위치: 섬 이름 또는 섬.fire|spring|den|resident, 또는 @x,y,z[,yaw[,섬 번호]] (좌표, 섬 기본 0 솔재), guest·guest.menu (다실 손님 시험), duel (오리베 대련 바로 보기), duel.mujin · duel.yokai · duel.rikyu (그 대련 바로 보기), water (돌샘 물 긷는 자리)", 0, 0, "")
 	for n in baked.rig_nodes:
 		if n.name == "문길 꼬리":
 			_tail = n
@@ -494,6 +494,34 @@ func _spot() -> void:
 
 
 func _goto(place: String) -> void:
+	if place in ["duel.mujin", "duel.yokai", "duel.rikyu"] and game.get("turn"):  # 3차 대련 바로 보기: 그 판이 열리기 직전 상태로
+		CombatTurn.on = true
+		var dt: CombatTurn = game.turn
+		var which := place.substr(5)
+		var j: Dictionary = game.journey
+		if j.get("duels") is Dictionary:
+			(j.duels as Dictionary).erase(which)
+		match which:
+			"mujin":  # 군령장을 들은 뒤: 무진은 고갯마루, 문길은 그 아래 길
+				var cast: Cast = game.get("cast")
+				if cast == null:
+					return
+				cast.progress["mujin"] = 2
+				dt.heard()
+				var w := Anhaesan.world(110.0, 0.0)
+				_goto("@%f,%f,%f,%f,0" % [w.x, Terrain.height(0, w.x, w.y) + 0.6, w.y, 0.0])
+			"yokai":  # 기억 4를 들은 뒤, 숲의 다실 앞
+				for key: String in ["memories", "questDone"]:
+					if not j.get(key) is Dictionary:
+						j[key] = {}
+				(j.memories as Dictionary)["4"] = true
+				_goto("@52.6,35.0,17.6,0.0,4")
+			"rikyu":  # 정체를 밝힌 뒤, 평상 앞에서 칼을 뽑음
+				j.merge({"build": 3, "style": "open", "finished": true, "introduced": true, "sharedTea": true, "promise": 3, "phase": "", "truce": ""}, true)
+				var gs := Tour.guest_spot(j)
+				_goto("@%f,32.4,%f,0.0,3" % [float(gs.x) + 0.2, float(gs.z) + 1.3])
+				dt.drawn()
+		return
 	if place == "water":  # issue 2 captures: 문길 in front of 돌샘's bamboo spout (island 5)
 		var t := WaterDraw.source("stone")
 		var at := t * Vector3(0, 0, 0.75)

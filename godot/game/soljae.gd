@@ -454,6 +454,9 @@ func _set_journey(j: Dictionary) -> void:
 	turn.cue = Audio.cue
 	turn.talk = _duel_talk
 	turn.space = combat.space
+	turn.cast = cast  # 무진 (and the 안개산 people): a cast person's duel
+	turn.elder = func() -> Node3D: return _elder  # 센리큐 on the long bench
+	combat.duel = turn.drawn
 	turn.talking = func() -> bool: return not _talk.is_empty()
 	_show_pines()
 
@@ -786,6 +789,8 @@ func _bye() -> void:
 	Hud.put("hud", "hidden", false)
 	if turn and turn.phase == "" and Tour.near(player, journey) == "villager":  # the area's errand is done: its duel opens
 		turn.open(turn.due(player.ground))
+	if turn:
+		turn.heard()  # a cast meeting that sends the person to their duel spot (무진 after the 군령장)
 
 
 ## CombatTurn: a duel's lines (the story room's duel.<id>.* only), spoken like any talk.
