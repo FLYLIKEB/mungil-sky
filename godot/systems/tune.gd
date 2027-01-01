@@ -110,6 +110,9 @@ func _init(g: Node) -> void:
 	for k: String in SeaLook.KEYS:  # render/sea: the new underwater view (sea.new 0 = the current picture)
 		var d: Array = SeaLook.KEYS[k]
 		_key(k, d[0], d[1], d[2], d[3])
+	for k: String in MountainRange.KEYS:  # systems/mountains: the snowy far ranges (mountain.new 0 = the original peaks)
+		var d: Array = MountainRange.KEYS[k]
+		_key(k, d[0], d[1], d[2], d[3])
 	var bk := Biomes.keys()  # systems/biomes: terrain kinds (biome.on 0 = the current picture)
 	for k: String in bk:
 		var d: Array = bk[k]
@@ -264,6 +267,8 @@ func apply(data: Dictionary) -> void:
 		(game.biomes as Biomes).configure(bv)
 	if groups.has("sea"):
 		_sea.configure(_num("sea.new") >= 0.5, _num("sea.shafts"), _num("sea.caustics"), _num("sea.depthfog"), _color("sea.color"), _color("sea.shallow"), _num("sea.plants"), _num("sea.sway"), _num("sea.fish"), _num("sea.motes"))
+	if groups.has("mountain") and game.get("mountains"):
+		(game.mountains as MountainRange).configure(_num("mountain.new") >= 0.5, _num("mountain.snow"), _num("mountain.haze"))
 	if groups.has("leaf"):
 		game.baked.set_uniform(&"tune_leaf", _num("leaf.sway"))
 	if groups.has("toon") or groups.has("outline"):

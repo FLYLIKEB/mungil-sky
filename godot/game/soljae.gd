@@ -33,6 +33,7 @@ var saved: Dictionary = {}  # SaveStore.read(): {raw, data} or {} when damaged
 var _replace_at := 0.0
 var grass: GrassField  # systems/grass: dense meadow grass; --grass=1 in probes (they keep the original picture)
 var trees: TreeGrove  # systems/trees: the Blender trees; --trees=1 in probes (they keep the original picture)
+var mountains: MountainRange  # systems/mountains: the snowy far ranges; --mountains=1 in probes (they keep the original picture)
 var biomes: Biomes  # systems/biomes: forest, wheat, snow, flower kinds (tune biome.on); --biomes=1 in probes
 var sea := SeaQuests.new()  # design/sea.md S1·S3: sea errands, their things and floats (j.sea)
 var fish_ring := FishRing.new()  # design/sea.md S2
@@ -89,6 +90,8 @@ func _ready() -> void:
 		grass = GrassField.attach(baked)
 	if Probe.value("trees", "0" if Probe.active else "1") == "1":
 		trees = TreeGrove.attach(baked)  # before Tune: Toon, Komorebi and Tune patch its program too
+	if Probe.value("mountains", "0" if Probe.active else "1") == "1":
+		mountains = MountainRange.attach(baked)  # before Biomes (it skips this program) and Tune
 	if Probe.value("biomes", "0" if Probe.active else "1") == "1":
 		biomes = Biomes.attach(self)  # after grass and trees (it patches their programs), before Tune
 	cam.current = true
