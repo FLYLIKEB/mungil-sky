@@ -288,16 +288,11 @@ func _spout(k: String) -> void:
 	n.add_child(spray)
 	for mi: Node in n.find_children("*", "MeshInstance3D", true, false):
 		MakingStage.no_shadow(mi)
+	TeaTools.make("yoke", n, Vector3(0.12, 0.66, -0.34), Vector3(0, 0, 1.15))  # issue 9: the 물지게 leant on the spout's post, ropes hanging
 
 
 func _make_bucket(n: Node3D, water: MeshInstance3D) -> void:
-	var wood := Color(0.55, 0.38, 0.22)
-	_part(n, _cyl(0.15, 0.125, 0.24, 14), wood, Vector3(0, 0.12, 0))
-	for y: float in [0.05, 0.19]:
-		_part(n, _cyl(0.153 - y * 0.1, 0.15 - y * 0.1, 0.018, 14), Color(0.3, 0.3, 0.3), Vector3(0, y, 0))  # hoops
-	_part(n, _box(Vector3(0.32, 0.03, 0.03)), Color(0.32, 0.22, 0.14), Vector3(0, 0.34, 0))  # the handle bar
-	for x: float in [-0.145, 0.145]:
-		_part(n, _box(Vector3(0.02, 0.12, 0.02)), Color(0.32, 0.22, 0.14), Vector3(x, 0.28, 0))
+	TeaTools.make("bucket", n)  # issue 9: the stave bucket (Blender), same size and bar as before (his hands hold the bar)
 	water.mesh = _cyl(0.138, 0.138, 0.006, 18)
 	n.add_child(water)
 	MakingStage.no_shadow(water)

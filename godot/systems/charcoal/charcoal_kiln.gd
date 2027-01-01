@@ -172,14 +172,8 @@ func _ready() -> void:
 	var kiln := Node3D.new()
 	kiln.transform = _at
 	add_child(kiln)
-	var earth := Color(0.52, 0.38, 0.27)
-	var dark := Color(0.08, 0.07, 0.07)
-	_part(kiln, _sphere(1.05, 1.5), _m(earth), Vector3(0, 0.15, 0), Vector3.ZERO, Vector3(1, 0.85, 1))  # the earthen dome
-	_part(kiln, WaterDraw._cyl(1.12, 1.18, 0.22, 16), _m(Color(0.45, 0.42, 0.38)), Vector3(0, 0.11, 0))  # its stone footing
-	_part(kiln, WaterDraw._cyl(0.13, 0.16, 0.55, 8), _m(earth), Vector3(0, 0.0, -0.75) + Vector3(0, 0.95, 0))  # the chimney at the back
-	_part(kiln, _box(0.62, 0.52, 0.3), _m(Color(0.42, 0.3, 0.22)), Vector3(0, 0.3, 0.88))  # the mouth's frame
-	_part(kiln, _box(0.44, 0.38, 0.05), _m(dark), Vector3(0, 0.3, 1.02))  # the mouth (dark inside)
-	_mouth_glow = _part(kiln, _box(0.4, 0.34, 0.04), _m(Color(0.2, 0.05, 0.02), 2.2), Vector3(0, 0.29, 1.03))
+	TeaTools.make("kiln", kiln)  # issue 9: the earthen dome, stone footing, chimney and stone-framed mouth (Blender)
+	_mouth_glow = _part(kiln, _box(0.4, 0.34, 0.04), _m(Color(0.2, 0.05, 0.02), 2.2), Vector3(0, 0.29, 1.05))  # issue 9: just in front of the model's dark opening
 	_mouth_glow.visible = false
 	_door = Node3D.new()
 	kiln.add_child(_door)
@@ -225,7 +219,7 @@ func _ready() -> void:
 	_basket.position = Vector3(1.0, 0.42, 1.3)
 	kiln.add_child(_basket)
 	_part(kiln, WaterDraw._cyl(0.2, 0.23, 0.42, 9), _m(Color(0.4, 0.29, 0.19)), Vector3(1.0, 0.21, 1.3))  # a stump, the basket on it above the grass
-	_part(_basket, WaterDraw._cyl(0.2, 0.15, 0.18, 12), _m(Color(0.66, 0.55, 0.33)), Vector3(0, 0.09, 0))  # the basket (대바구니)
+	TeaTools.make("basket", _basket)  # issue 9: the woven bamboo basket (Blender), same size as before
 	for i in 9:
 		var l := _part(_basket, _box(0.09, 0.06, 0.07), _m(Color(0.05, 0.05, 0.06)), Vector3(((i % 3) - 1) * 0.09, 0.19 + (i / 3) * 0.045, ((i / 3) % 2) * 0.05 - 0.03), Vector3(0, i * 0.7, 0.2))
 		_lumps.append(l)

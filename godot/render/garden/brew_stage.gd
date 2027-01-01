@@ -22,6 +22,7 @@ var water_c := MeshInstance3D.new()  # liquid in the cup
 var stream := MeshInstance3D.new()
 var steam := CPUParticles3D.new()
 var hand_r: Node3D
+var whisk: Node3D  # issue 9: the bamboo 차솔 (TeaTools), in his right hand while he whisks matcha
 var hand_l: Node3D
 var hidden: Array[Node3D] = []
 var _ware_mat := ShaderMaterial.new()
@@ -73,6 +74,8 @@ func _ready() -> void:
 	add_child(hand_l)
 	var soot: Array[ShaderMaterial] = []
 	MakingStage.relight(self, soot)
+	whisk = TeaTools.make("whisk", self)
+	whisk.visible = false
 	for n: Node3D in [hand_r, hand_l, stream, water_g, water_c]:
 		MakingStage.no_shadow(n)
 	set_ware({})
@@ -294,6 +297,9 @@ func update(j: Dictionary, dt: float, body_from: Vector3, side: Vector3) -> void
 	hand_r.visible = true
 	hand_l.visible = true
 	hand_r.transform = _hr
+	whisk.visible = phase == "whisk"
+	if whisk.visible:
+		whisk.transform = Transform3D(Basis.IDENTITY, right)  # upright on the point his hand circles over the bowl: the handle at his fingers, the tines 6 cm into the tea
 	hand_l.transform = Transform3D(_hl.basis * Basis.from_scale(Vector3(-1, 1, 1)), _hl.origin)
 
 

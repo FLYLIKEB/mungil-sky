@@ -195,8 +195,6 @@ func _box(x: float, y: float, z: float) -> BoxMesh:
 
 func _ready() -> void:
 	var reed := Color(0.78, 0.68, 0.45)
-	var iron := Color(0.2, 0.19, 0.18)
-	var clay := Color(0.55, 0.36, 0.24)
 	var cup := Color(0.86, 0.83, 0.74)
 	_scene = Node3D.new()
 	_scene.visible = false
@@ -207,20 +205,15 @@ func _ready() -> void:
 	_part(_mat, _box(1.3, 0.02, 0.95), reed, Vector3.ZERO)
 	for x: float in [-0.6, 0.6]:
 		_part(_mat, _box(0.05, 0.024, 0.95), Color(0.36, 0.42, 0.3), Vector3(x, 0, 0))  # the mat's cloth edges
-	_part(_scene, WaterDraw._cyl(0.1, 0.13, 0.3, 10), clay, Vector3(0.48, 0.15, 0.55))  # the stove (풍로): tall enough to stand over the grass
-	_part(_scene, WaterDraw._cyl(0.085, 0.085, 0.01, 10), Color(0.95, 0.45, 0.2), Vector3(0.48, 0.305, 0.55))  # its embers
+	TeaTools.make("brazier", _scene, Vector3(0.48, 0.0, 0.55), Vector3(0, PI, 0))  # issue 9: the clay 풍로 (Blender), its fire window towards the mat
+	_part(_scene, WaterDraw._cyl(0.07, 0.07, 0.01, 10), Color(0.95, 0.45, 0.2), Vector3(0.48, 0.265, 0.55))  # its embers, inside the top
 	_part(_scene, _box(0.44, 0.03, 0.3), Color(0.42, 0.27, 0.16), Vector3(0.02, 0.2, 0.55))  # the low tray (소반)
 	for c: Vector2 in [Vector2(-0.16, 0.43), Vector2(0.2, 0.43), Vector2(-0.16, 0.67), Vector2(0.2, 0.67)]:
 		_part(_scene, _box(0.03, 0.19, 0.03), Color(0.36, 0.23, 0.14), Vector3(c.x, 0.095, c.y))
 	_kettle = Node3D.new()
 	_kettle.position = Vector3(0.48, 0.39, 0.55)
 	_scene.add_child(_kettle)
-	var body := SphereMesh.new()
-	body.radius = 0.1
-	body.height = 0.17
-	_part(_kettle, body, iron, Vector3.ZERO)
-	_part(_kettle, WaterDraw._cyl(0.013, 0.022, 0.13, 6), iron, Vector3(-0.11, 0.03, 0), Vector3(0, 0, 1.0))  # spout (towards the cup)
-	_part(_kettle, WaterDraw._cyl(0.022, 0.022, 0.025, 6), iron, Vector3(0, 0.09, 0))  # lid knob
+	TeaTools.make("kettle", _kettle)  # issue 9: the iron kettle (Blender): body, spout to the cup (-X), bail handle
 	_cup = Node3D.new()
 	_cup.position = Vector3(0.12, 0.24, 0.55)  # on the tray, in line with the kettle's spout
 	_scene.add_child(_cup)

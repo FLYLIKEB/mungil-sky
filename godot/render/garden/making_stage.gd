@@ -15,6 +15,7 @@ const STATION := {"pick": "bush", "spread": "tray", "fix": "pan", "roll": "mat",
 const STAND := 0.445  # the tray and the mat sit on low wooden stands (tea_stand.glb), above the grass
 const SURFACE := {"bush": 0.82, "tray": 0.03 + STAND, "pan": 0.6, "mat": 0.03 + STAND, "can": 0.2 + STAND}  # leaf height above the ground
 const LEAVES := 64
+const TOOLS := [["basket", Vector2(33.8, -2.8), 0.4], ["seedling", Vector2(32.4, -2.3), 0.0], ["seedling", Vector2(31.9, -2.55), 1.9], ["seedling", Vector2(31.4, -2.8), 4.1]]  # issue 9
 const PROP_SHADER := preload("res://render/garden/prop.gdshader")
 
 var props := {}  # name -> Node3D
@@ -52,6 +53,9 @@ func _ready() -> void:
 	(props.tray as Node3D).rotation.y = 0.3
 	(props.mat as Node3D).rotation.y = -0.25
 	flush = (props.bush as Node3D).find_child("flush", true, false)
+	for t: Array in TOOLS:  # issue 9: the picking basket by the bush and a row of young plants (TeaTools, Blender)
+		var at: Vector2 = t[1]
+		TeaTools.make(str(t[0]), self, Vector3(at.x, Terrain.height(ISLAND, at.x, at.y), at.y), Vector3(0, float(t[2]), 0))
 	_setup_leaves()
 	_setup_steam()
 	var hand: PackedScene = load("res://assets/garden/hand.glb")
