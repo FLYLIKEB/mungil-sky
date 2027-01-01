@@ -817,7 +817,8 @@ func _process(dt: float) -> void:
 				Tea.tick_phase(journey, dt)
 			if str(journey.get("phase", "")) != "":
 				tea.brew(maxi(0, player.ground))  # autoplay-story: the tour brews at every island's fire
-			tea_hud.show()  # main.js showCamp() every frame (Hud.put drops unchanged values)
+			if garden == null:  # autoplay-story: a making keeps #hud hidden (showCamp would show it again every frame)
+				tea_hud.show()  # main.js showCamp() every frame (Hud.put drops unchanged values)
 		player.diving = Input.is_action_pressed("jump") and not brewing  # main.js keys.has('Space')
 		pressed.clear()
 		var turning: bool = turn != null and garden == null and not brewing and not tour.running and turn.update(dt)
@@ -996,6 +997,17 @@ func _keys() -> void:
 
 
 ## main.js loop order: wildlife, petting, bond, fish (after the hero's pose).
+## autoplay-story: while a making is open the fox (the companion or a wild one near) sits a step behind and to the left of the camera, facing the
+## work, so it never walks through the hands' shot. ponytail: the seat is not checked against rocks (out of shot).
+func _making_seat() -> Dictionary:
+	if garden == null:
+		return {}
+	var f := -cam.global_transform.basis.z
+	f = Vector3(f.x, 0.0, f.z).normalized()
+	var s := cam.global_position - f * 1.4 - Vector3(-f.z, 0.0, f.x) * 0.7
+	return {"x": s.x, "z": s.z, "yaw": atan2(f.x, f.z)}
+
+
 func _update_animals(frame_dt: float) -> void:
 	var j := _jj()
 	var at := t
@@ -1036,6 +1048,7 @@ func _update_animals(frame_dt: float) -> void:
 	var us := Time.get_ticks_usec()
 	space.calls = 0
 	petting.update_call(at, p, j, true)
+	wildlife.making_seat = _making_seat()
 	wildlife.update(at, p, null, j)
 	# design #1 (main.js bond gate): the tour lets bond run only during its 교감 errands.
 	petting.update(at, dt, p, j, cam, float(view.viewport.size.x) / maxf(1.0, float(view.viewport.size.y)), not tour.running or tour.bonding)

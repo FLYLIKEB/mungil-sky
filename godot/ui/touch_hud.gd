@@ -13,6 +13,7 @@ const KNOB_TRAVEL := 35.0
 const JUMP_RADIUS := 33.0
 
 var controls := not OS.has_feature("web")
+var _hidden := false  # the DOM #hud is hidden (making, tea, talk): the stand-in stick and jump hide with it
 var stamp := ""
 var _stick_finger := -1
 var _stick_at := Vector2.ZERO
@@ -23,6 +24,16 @@ var _knob := Vector2.ZERO
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_PASS
+
+
+func _ready() -> void:
+	Hud.changed.connect(func(id: String, prop: String, value: Variant) -> void:
+		if id == "hud" and prop == "hidden" and bool(value) != _hidden:
+			_hidden = bool(value)
+			_stick_finger = -1
+			_knob = Vector2.ZERO
+			GameInput.touch_move = Vector2.ZERO
+			queue_redraw())
 
 
 func _stick_center() -> Vector2:
@@ -38,9 +49,9 @@ func _input(e: InputEvent) -> void:
 		var t := e as InputEventScreenTouch
 		var p := t.position  # already CSS px (Window.content_scale_factor)
 		if t.pressed:
-			if controls and p.distance_to(_jump_center()) < JUMP_RADIUS + 12.0:
+			if controls and not _hidden and p.distance_to(_jump_center()) < JUMP_RADIUS + 12.0:
 				jump.emit()
-			elif controls and p.distance_to(_stick_center()) < STICK_RADIUS + 30.0 and _stick_finger < 0:
+			elif controls and not _hidden and p.distance_to(_stick_center()) < STICK_RADIUS + 30.0 and _stick_finger < 0:
 				_stick_finger = t.index
 				_move_stick(p)
 			elif _look_finger < 0:
@@ -72,7 +83,7 @@ func _move_stick(p: Vector2) -> void:
 func _draw() -> void:
 	if stamp != "":
 		draw_string(get_theme_default_font(), Vector2(size.x - 60.0, 14.0), stamp, HORIZONTAL_ALIGNMENT_RIGHT, 54.0, 10, Color(1, 1, 1, 0.6))
-	if not controls:
+	if not controls or _hidden:
 		return
 	var c := _stick_center()
 	draw_circle(c, STICK_RADIUS, Color(0.06, 0.15, 0.17, 0.35))

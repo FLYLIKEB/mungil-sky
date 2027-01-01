@@ -94,6 +94,7 @@ var friend: Animal
 var space: FoxSpace
 var called_by: Object = null     # wildlife.calledBy
 var observing := false           # wildlife.observing
+var making_seat := {}            # autoplay-story: {x, z, yaw} while tea, wheel or kiln making is open: the companion (or a fox close by) sits there and waits
 ## combat-space.js guardFox(space, i, pos, next, yaw, p, q, foe) for B9; until
 ## then the companion takes the plain step while a foe is active.
 var guard_fox: Callable
@@ -301,7 +302,7 @@ func update(t: float, p: Object, q: Object, j: Dictionary, bird_seat: Variant = 
 		# follower takes over from this spot as soon as the ceremony ends.
 		var tea: bool = companion and truthy(j.get("phase")) and j.get("phase") != "build" and \
 			leader.ground == a.island and p.ground == a.island
-		var seat := space.tea_seat(a.island, at(leader)) if tea else {}
+		var seat := space.tea_seat(a.island, at(leader)) if tea else making_seat if (companion or a.fox) and leader.ground == a.island and close < 12.0 else {}
 		if tea and seat.is_empty():
 			root.visible = false
 			continue
