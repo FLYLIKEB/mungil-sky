@@ -21,6 +21,7 @@ const MOON_LABELS := {"soljae": "달맞이 · 솔재 벼랑", "herb": "달맞이
 const MOON_BACK := 4.0  # m behind him, straight away from the moon (the portrait frame is only ~23 deg wide)
 const MOON_UP := 0.6
 const MOON_SIDE := 1.2  # m to his right: past the 솔재 pine's crown (three rims seen clear at night, 390x844)
+const MOON_SIDES := {"stone": -0.7}  # 돌샘: a crown stands at his left there, the lens goes over his left shoulder
 const REACH := 1.6  # m from the mat's centre
 const SIT := Vector3(0, 0, -0.15)  # where he kneels, in the spot's frame (+Z looks out)
 const FOX := Vector3(-0.85, 0, -0.05)  # the fox's place, at his left
@@ -443,7 +444,7 @@ func camera(cam: Camera3D, aspect: float) -> void:
 			var sky: Vector3 = NightPlay.day().moon_dir
 			var him := _at * Vector3(-0.3, MOON_UP, SIT.z)
 			var away := Vector3(sky.x, 0.0, sky.z).normalized()
-			var e := him - away * MOON_BACK - away.cross(Vector3.UP) * MOON_SIDE
+			var e := him - away * MOON_BACK - away.cross(Vector3.UP) * float(MOON_SIDES.get(id, MOON_SIDE))
 			eye = eye.lerp(e, k)
 			look = look.lerp(e + ((him - e).normalized() + sky).normalized() * 4.0, k)
 		else:
