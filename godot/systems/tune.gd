@@ -82,6 +82,9 @@ func _init(g: Node) -> void:
 	for k: String in Toon.KEYS:  # render/toon: toon shading and the common ink line (0 = the current picture)
 		var d: Array = Toon.KEYS[k]
 		_key(k, d[0], d[1], d[2], d[3])
+	for k: String in BuildingTex.KEYS:  # systems/building_tex: wood, stone, roof tile, plaster, paper (0 = the current picture)
+		var d: Array = BuildingTex.KEYS[k]
+		_key(k, d[0], d[1], d[2], d[3])
 	_key("grass.height", "풀 키 (배수)", 0, 4, 1.0)
 	_key("grass.sway", "풀 흔들림 (배수)", 0, 5, 1.0)
 	_key("grass.color", "풀 색 곱하기", 0, 0, "ffffff")
@@ -132,6 +135,7 @@ func _init(g: Node) -> void:
 	Komorebi.install(baked)  # before the first frame: later changes are uniforms only
 	Glow.install(baked)  # one screen pass, hidden when every value is 0
 	_patch_shaders()
+	BuildingTex.install(baked)  # before the first frame: later changes are uniforms only
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval(POLL, true)
 		JavaScriptBridge.eval("mgTune.keys=%s" % JSON.stringify(_keys), true)  # studio: {key: [desc, min, max, default]} of this build
@@ -207,6 +211,8 @@ func apply(data: Dictionary) -> void:
 		Toon.set_face(_num("toon.face"), _color("toon.skin"))
 	if groups.has("rim"):
 		Toon.set_rim(_num("rim.strength"), _num("rim.width"), _num("rim.sharp"), _color("rim.color"), _num("rim.glow"), _num("rim.world"))
+	if groups.has("building"):
+		BuildingTex.set_values(_num("building.texture"), _num("building.scale"), _num("building.far"))
 	if groups.has("sun"):
 		game.baked.set_uniform(&"tune_shaft", _num("sun.shafts"))
 	if groups.has("water"):
