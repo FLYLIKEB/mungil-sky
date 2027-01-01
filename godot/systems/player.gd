@@ -73,7 +73,8 @@ func action() -> void:
 
 ## main.js play loop: keys/stick → direction relative to the camera (or the
 ## porch), stepped at 1/120 s. Returns the first flight event, like the loop.
-func update(dt: float, move: Vector2) -> String:
+## travel: main.js tour vector, already in world x/z (used as is, never turned by the camera or porch).
+func update(dt: float, move: Vector2, travel: Variant = null) -> String:
 	clock += dt
 	if swim and diving and dive > 0.0:
 		dive = maxf(0.58, dive)
@@ -90,7 +91,7 @@ func update(dt: float, move: Vector2) -> String:
 	var d := dt
 	while d > 0.0:
 		var open := glide
-		event = Flight.step(self, minf(d, 1.0 / 120.0), (ix * c + iz * s) / n, (iz * c - ix * s) / n)
+		event = Flight.step(self, minf(d, 1.0 / 120.0), float(travel.x) if travel != null else (ix * c + iz * s) / n, float(travel.z) if travel != null else (iz * c - ix * s) / n)
 		_boundaries()
 		if not open and glide:
 			open_at = clock

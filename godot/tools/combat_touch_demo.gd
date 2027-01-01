@@ -1,6 +1,9 @@
 # 390x844 touch fight with Soljae's wolf: the touch stick and the #cut/#roll buttons (no original function)
 extends SceneTree
-## timeout 200 godot --fixed-fps 60 --resolution 390x844 --write-movie /tmp/b9fx/wolf.avi --path . --script res://tools/combat_touch_demo.gd -- --mode=play --size=390x844
+## timeout 300 godot --fixed-fps 30 --path . --script res://tools/combat_touch_demo.gd -- --mode=play --size=390x844 --foe=호랑이 --frames_dir=/tmp/b9fx/tiger
+##   --foe: the camp's species (default the save's, 늑대). --frames_dir: every 2nd frame as a 390x844 PNG
+##   (Movie Maker records the project window size instead). ffmpeg -framerate 15 -i f%04d.png out.mp4
+## Each cut logs d (centre gap) and muzzle (the head node's xz gap to 문길's body edge, r 0.29).
 ## Screen touches walk Mungil to the den with the TouchHud stick. The buttons go
 ## through Hud.press(id), the path the HTML #cut/#roll buttons take on the web:
 ## gold (parry window) → cut, a rush about to land → roll, otherwise slash when
@@ -16,6 +19,8 @@ var _next_cut := 0.0
 var _last_hp := -1.0
 var _done_at := -1.0
 var _log: Array[String] = []
+var _frame := 0
+var _min_muzzle := INF
 
 
 func _initialize() -> void:
@@ -63,7 +68,22 @@ func _say(what: String) -> void:
 
 func _tap(id: String) -> void:
 	_bus.call("press", id)
-	_say(id)
+	var f := _combat.foe()
+	_say("%s d=%.2f muzzle=%.2f" % [id, Vector2(float(f.x) - _player.x, float(f.z) - _player.z).length(), _muzzle()])
+
+
+## The shown model's head node: its xz gap to 문길's body edge (negative = inside).
+func _muzzle() -> float:
+	for c: Dictionary in _combat.get("_animals"):
+		var m: Variant = (c.models as Dictionary).get(c.current)
+		if int(c.island) == _player.ground and m is Dictionary and m.has("head"):
+			var h: Vector3 = (m.head as Node3D).global_position
+			return Vector2(h.x - _player.x, h.z - _player.z).length() - 0.29
+	return INF
+
+
+func Probe_value(k: String) -> String:
+	return str(root.get_node("Probe").call("value", k))
 
 
 func _process(_dt: float) -> bool:
@@ -75,6 +95,15 @@ func _process(_dt: float) -> bool:
 		_hud = found[0] as Control
 		_bus = root.get_node("Hud")
 		_player = _game.get("player")
+		var sp := str(Probe_value("foe"))
+		if sp != "":
+			(_combat.j.foes[0] as Dictionary).type = sp  # b9-combat-fx dress() swaps the model by type
+	var dir := str(Probe_value("frames_dir"))
+	_frame += 1
+	if dir != "" and _frame % 2 == 0:
+		DirAccess.make_dir_recursive_absolute(dir)
+		root.get_viewport().get_texture().get_image().save_png("%s/f%04d.png" % [dir, _frame / 2])
+	_min_muzzle = minf(_min_muzzle, _muzzle())
 	var now := float(_game.get("elapsed"))
 	var f := _combat.foe()
 	var p := _player
@@ -105,6 +134,6 @@ func _process(_dt: float) -> bool:
 			_done_at = now
 	_steer(w)
 	if _done_at >= 0.0 and now > _done_at + 2.5:
-		print("COMBAT DEMO ", " | ".join(_log))
+		print("COMBAT DEMO min_muzzle=%.2f " % _min_muzzle, " | ".join(_log))
 		return true
 	return now > 40.0

@@ -354,7 +354,7 @@ func _process(dt: float) -> void:
 			# main.js: actionLabel($('tour'), 'Ⅱ ' + tour.label + ' · ', 'P ', '멈춤')
 			var full := "Ⅱ " + tour.label + " · P 멈춤"
 			Hud.put("tour", "html", '<span class="actionLabel" data-full="%s"><span>Ⅱ %s · <span>P </span>멈춤</span></span>' % [full, tour.label])
-		player.update(dt, Tour.stick(travel, player.yaw) if travel != null else GameInput.move_vector())
+		player.update(dt, Vector2.ZERO if travel != null else GameInput.move_vector(), travel)  # main.js: travel?.x ?? stick
 		if combat:
 			combat.status()
 			if t > combat.notice_until and combat.notice_until > -INF:  # main.js: t > noticeUntil
