@@ -24,9 +24,13 @@ const SEA := -16.0
 const DATA := "res://systems/cast/anhaesan.json"
 const WALK := "res://data/dawon_walk.json"  # bundles/dawon-inn: the 다원's floors, stairs and walls
 const INN_CODE := "res://systems/dawon/dawon_inn.gd"  # bundles/dawon-inn: DawonInn draws the 다원 (this only places it)
-const ROOM_BOOM := 2.6  # metres across: the walking camera's reach under a storey of the 다원 (about the gallery's edge)
-const TOWER := [8.0, 10.8, -1.8, 4.2]  # the stair tower in the 다원 frame (LAYOUT: x 8.2..10.6, z -1.6..4.0): a 1.5 m boom there
-const ROOM_LIFT := 0.9  # metres over 문길's eyes at most there (the pent roof above the gallery)
+# The 다원's indoor views (clear_camera), LAYOUT 넷째 판 in the 다원 frame: [x0, x1, z0, z1, floor y]
+const ROOMS := [[-8.0, -3.0, -6.0, 4.5, 0.6], [-3.0, 8.0, -6.0, 4.5, 0.6],   # 부엌, 마루
+	[-7.0, -2.33, -4.5, 3.0, 4.0], [-2.33, 2.33, -4.5, 3.0, 4.0], [2.33, 7.0, -4.5, 3.0, 4.0],   # 산하, 무진, 다온
+	[-6.0, -2.0, -3.5, 2.0, 7.4], [-2.0, 2.0, -3.5, 2.0, 7.4], [2.0, 6.0, -3.5, 2.0, 7.4]]   # 묵연, 소월, 빈 방
+const GALLERIES := [[-8.0, 8.0, 4.5, 6.0, 0.6], [-7.0, 8.2, 3.0, 5.0, 4.0], [-6.0, 8.2, 2.0, 4.0, 7.4],   # 툇마루·회랑 and their bridges
+	[-3.0, 8.2, -2.8, 3.0, 10.8]]   # the lookout and its bridge
+const TOWER := [8.2, 12.2, -3.3, 5.0]  # the stair tower, open on the north, east and south
 # Tune keys: [description, min, max, default].
 const KEYS := {
 	"npc.mist": ["안개산 안개 (산허리에 걸린 안개의 짙기, 0 = 없음)", 0.0, 2.0, 1.0],
@@ -43,6 +47,7 @@ var inn: RefCounted = null  # DawonInn, when bundles/dawon-inn is in (set_mungil
 var floors: Array = []   # [x0, x1, z0, z1, y at z0, y at z1] in the 다원 frame (data/dawon_walk.json)
 var _frame_inv := Transform3D()
 var _level := -1e9
+var _room_side := 1.0  # clear_camera: the room corner in use (-1 west, 1 east)
 var _last_y := -1e9
 var nodes: Array[Node3D] = []
 var mist: Array[MeshInstance3D] = []
@@ -504,6 +509,11 @@ func _load_layout(root: Node3D, mat: ShaderMaterial) -> void:
 		root.add_child(n)
 		_dress(n, mat)
 		nodes.append(n)
+		if pr.has("solid"):  # [half length, half depth, top]: a box Obstacles and the camera see
+			var sb: Array = pr.solid
+			var a := xf.basis.get_euler().y
+			solids.append({"x": xf.origin.x, "z": xf.origin.z, "c": cos(a), "s": sin(a), "w": float(sb[0]), "d": float(sb[1]),
+				"bottom": xf.origin.y - 0.3, "top": xf.origin.y + float(sb[2])})
 	if has_walk:  # bundles/dawon-inn make_dawon.py: [name, x0, x1, z0, z1, y0, y1, axis] and [name, x0, x1, z0, z1, bottom, top]
 		var walk: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(WALK))
 		var ang := frame.basis.get_euler().y
@@ -656,34 +666,54 @@ func _inn(b: BakedScene) -> void:
 		return
 	inn = (load(INN_CODE) as GDScript).call("attach", b, site(), false)
 
-## After Player.place_camera(): while 문길 stands on a roofed storey of the 다원 (a floor or the roof above him),
-## keep the walking camera over his own gallery: the boom is at most ROOM_BOOM across and no
-## higher than ROOM_LIFT over his eyes, below the pent roof between storeys that would otherwise
-## hide the room (dawon-inn REPORT: past the gallery, the storey above covers it). Shortening
-## only moves the camera toward him, so it never crosses a wall (Player._avoid_scenery already
-## stopped the boom at walls). Camera only: nothing joins the walker's solids.
+## After Player.place_camera(): the 다원's indoor views, like the houses' room camera (Player.place_camera's
+## porch branch). In a room: high in the corner across from 문길, looking down at him and the room
+## (the seated person at the back); at the door, from the back corner. On a front gallery or its bridge:
+## from the open air in front, above his head. In the stair tower: from the open east side.
+## The talk portrait is not this (soljae.gd's talk branch comes first).
 func clear_camera(cam: Camera3D, p: Variant) -> void:
 	if floors.is_empty():
 		return
-	var me := _frame_inv * Vector3(float(p.x), float(p.y), float(p.z))  # the 다원 frame: y from the plinth's ground
-	var covered := false
-	for f: Array in floors:  # a storey's own flat floor (1F maru 0.6, 2F 4.0, 3F 7.4 under the roof; not the ground or the open lookout)
-		var y := float(f[4])
-		if (absf(y - float(f[5])) < 0.05 or me.x > TOWER[0]) and y > 0.3 and y < 9.0 and absf(me.y - y) < 1.8 \
-				and me.x > float(f[0]) and me.x < float(f[1]) and me.z > float(f[2]) and me.z < float(f[3]):
-			covered = true
+	var me := _frame_inv * Vector3(float(p.x), float(p.y), float(p.z))  # the 다원 frame
+	var frame := _frame_inv.affine_inverse()
+	var eye := Vector3.INF
+	var aim := Vector3(me.x, me.y + 1.0, me.z)
+	for r: Array in ROOMS:
+		if me.x > r[0] and me.x < r[1] and me.z > r[2] and me.z < r[3] and absf(me.y - float(r[4])) < 1.0:
+			var cx := (float(r[0]) + float(r[1])) * 0.5
+			# the front corner that keeps 문길 and the room's person (at the back, about the middle) apart on screen
+			var who := Vector2(cx, float(r[2]) + 1.2)
+			var best := -1.0
+			for side: float in [-1.0, 1.0]:
+				var c := Vector2(cx + side * ((float(r[1]) - float(r[0])) * 0.5 - 0.35), float(r[3]) - 0.3)
+				var apart := absf((Vector2(me.x, me.z) - c).angle_to(who - c)) + (0.14 if side == _room_side else 0.0)
+				if apart > best:
+					best = apart
+					eye = Vector3(c.x, float(r[4]) + 2.6, c.y)
+					_room_side = side
+			aim = Vector3(lerpf(who.x, me.x, 0.7), float(r[4]) + 0.85, lerpf(who.y, me.z, 0.7))
+			var vp := cam.get_viewport().get_visible_rect().size if cam.get_viewport() else Vector2(390, 844)
+			cam.fov = 68.0 if vp.x / maxf(1.0, vp.y) < 0.85 else 58.0
 			break
-	if not covered:
+	if eye == Vector3.INF:
+		if me.x > TOWER[0] and me.x < TOWER[1] and me.z > TOWER[2] and me.z < TOWER[3] and me.y > 0.4 and me.y < 11.0:
+			# a flight is seen from the end it climbs away from, over the landing below him: the west lane
+			# (climbing south) and the north landings from the open north face, the rest from the south
+			var ex := me.x + (1.5 * signf(me.x - 10.2 + 0.001) if absf(me.x - 10.2) < 0.8 else 0.0)  # off the north face's middle post
+			if me.z < TOWER[2] + 2.0 or (me.x < 10.2 and me.z < 1.0):
+				eye = Vector3(ex, me.y + 1.2, TOWER[2] - 2.4)
+			else:
+				eye = Vector3(me.x, me.y + 1.2, minf(TOWER[3] + 2.4, me.z + 5.0))
+			aim = Vector3(me.x, me.y + 0.9, me.z)
+		else:
+			for g: Array in GALLERIES:
+				if me.x > g[0] and me.x < g[1] and me.z > g[2] and me.z < g[3] and absf(me.y - float(g[4])) < 1.0:
+					if float(g[4]) > 10.0 and me.x < 3.0:  # on the lookout: inside its front rail, under its roof (posts stand outside)
+						eye = Vector3(minf(me.x + 2.0, 2.7), me.y + 1.9, minf(me.z + 2.0, 2.7))
+						cam.fov = 66.0
+					else:
+						eye = Vector3(me.x, me.y + 2.4, float(g[3]) + 2.8)
+					break
+	if eye == Vector3.INF:
 		return
-	var tower := me.x > TOWER[0] and me.x < TOWER[1] and me.z > TOWER[2] and me.z < TOWER[3]
-	var look := Vector3(float(p.x), float(p.y) + 1.15, float(p.z))
-	var e := cam.global_position
-	var flat := Vector2(e.x - look.x, e.z - look.z).limit_length(1.5 if tower else ROOM_BOOM)
-	e = Vector3(look.x + flat.x, clampf(e.y, look.y + 0.15, look.y + (0.5 if tower else ROOM_LIFT)), look.z + flat.y)
-	if tower:  # inside the stair tower's own walls (the 1F pent roof runs just outside them)
-		# ponytail: along the tower's long side from the far end, in 문길's own lane; flights above can still cut in
-		var fz := me.z + 2.0 if me.z < (TOWER[2] + TOWER[3]) * 0.5 else me.z - 2.0
-		var fe := Vector3(clampf(me.x, TOWER[0] + 0.45, TOWER[1] - 0.45), me.y + 1.55, clampf(fz, TOWER[2] + 0.45, TOWER[3] - 0.45))
-		e = _frame_inv.affine_inverse() * fe
-	cam.global_position = e
-	cam.look_at(look, Vector3.UP)
+	cam.look_at_from_position(frame * eye, frame * aim, Vector3.UP)

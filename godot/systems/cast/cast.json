@@ -1,16 +1,5 @@
 {
  "_note": "gd-cast. x, y, z, angle in world metres (+Z forward like the bake); site: true = the 다원 frame (LAYOUT.md, Anhaesan.site()); u, v = along and across the 안개산 spur, y above the ground. inn: true = only when the 다원 is in (data/dawon_walk.json exists), false = its stand-in outside. model = assets/cast/<model>.glb, \"\" = a talk spot only. talk = meetings in order (line numbers of npc.<lines or id>.<n> in lines.json; a choice is {options: [[label line, [lines]]]}), the last one repeats.",
- "unplaced": [
-  {
-   "id": "elder",
-   "name": "백국 노인",
-   "model": "elder",
-   "place": "확인 필요",
-   "_where": "백국(서막 폐허). 지도 자리 확인 필요라 세우지 않음",
-   "skip": true,
-   "radius": 0.42
-  }
- ],
  "people": [
   {
    "id": "potter",
@@ -156,7 +145,8 @@
     ]
    ],
    "_where": "다원 문 서쪽 기둥 곁 (LAYOUT). 8장 줄(yeoni.12)은 결말 코드가 고른다",
-   "radius": 0.42
+   "radius": 0.42,
+   "portrait": false
   },
   {
    "id": "sanha",
@@ -539,6 +529,28 @@
    ],
    "_where": "안개산 오르는 길가 찻집",
    "radius": 0.42
+  },
+  {
+   "id": "elder",
+   "name": "백국 노인",
+   "model": "elder",
+   "x": -8.226,
+   "y": 30.0,
+   "z": 4.569,
+   "angle": 2.3,
+   "seated": true,
+   "talk": [
+    [
+     "1",
+     "2"
+    ],
+    [
+     "3"
+    ]
+   ],
+   "_where": "솔재 시작 자리(백국의 빈집에서 깨어나는 곳) 서쪽, 상인 집으로 가는 길(자동 투어 길) 남쪽 2 m 길가. 무너진 담(anhaesan.json) 낮은 끝에 앉아 길과 시작 화덕 쪽을 본다. 시작 카메라 화면 밖 (총괄 결정 2027-01-01)",
+   "radius": 0.42,
+   "face": 1.3
   }
  ]
 }

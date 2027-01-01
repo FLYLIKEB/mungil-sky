@@ -1,6 +1,7 @@
 extends Node
 ## gd-cast: walk 문길 from 솔재 up the 안개산 spur, over the 다원's bridge, through the yard, up the
-## east stair tower to the 2nd floor and into 무진's room, with the touch stick only (as a player).
+## east stair tower to the 2nd floor and into 무진's room, back out and up to 소월's room on the 3rd floor
+## and over the lookout bridge to the lookout, with the touch stick only (as a player).
 ##   godot_quiet.sh --path . --resolution 390x844 res://tools/cast_walk.tscn -- --tune=<tune.json> [--out=<dir>]
 ## Prints one line per waypoint (reached or not, seconds, height over the 다원's ground) and
 ## "CAST WALK ok" or "CAST WALK FAIL"; with --out, a game-camera frame at the named stops.
@@ -28,6 +29,31 @@ var legs := [
 	["2F gallery", Vector3(4.0, 4.0, 3.8), true],
 	["mujin's door", Vector3(0.8, 4.0, 3.0), false],
 	["mujin's room", Vector3(0.9, 4.0, -0.4), true],
+	# back out to the tower, up to the 3rd floor (소월's room), then up to the lookout (LAYOUT 넷째 판)
+	["mujin's door out", Vector3(0.8, 4.0, 3.2), false],
+	["2F gallery east", Vector3(5.5, 4.0, 4.1), false],
+	["2F bridge back", Vector3(7.6, 4.0, 4.0), false],
+	["landing 2 east", Vector3(10.0, 4.0, 3.0), false],
+	["stair 3 foot", Vector3(11.15, 4.0, 1.3), false],
+	["stair 3 middle", Vector3(11.15, 4.74, 0.0), false],
+	["landing 2 north", Vector3(11.15, 5.7, -2.3), false],
+	["landing 2 north west", Vector3(9.25, 5.7, -2.3), false],
+	["stair 4 middle", Vector3(9.25, 6.66, 0.0), true],
+	["landing 3", Vector3(9.25, 7.4, 3.0), false],
+	["3F bridge", Vector3(7.1, 7.4, 2.8), true],  # between its rails (z 2.0, 4.0) and the gallery's (z 3.6)
+	["3F gallery", Vector3(3.0, 7.4, 2.8), true],
+	["sowol's room", Vector3(0.0, 7.4, 0.3), true],
+	["3F gallery back", Vector3(3.0, 7.4, 2.8), false],
+	["3F bridge back", Vector3(7.1, 7.4, 2.8), false],
+	["landing 3 east", Vector3(10.0, 7.4, 3.0), false],
+	["stair 5 foot", Vector3(11.15, 7.4, 1.3), false],
+	["stair 5 middle", Vector3(11.15, 8.14, 0.0), true],
+	["landing 3 north", Vector3(11.15, 9.1, -2.3), false],
+	["landing 3 north west", Vector3(9.25, 9.1, -2.3), false],
+	["stair 6 middle", Vector3(9.25, 10.06, 0.0), false],
+	["landing 4", Vector3(9.25, 10.8, 2.0), false],
+	["lookout bridge", Vector3(5.5, 10.8, 2.0), true],  # between its rails (z 1.0, 3.0)
+	["lookout", Vector3(0.6, 10.8, -1.6), true],  # by the stool (7장 시작 0, -2.0); the centre post (0, 0.1) has no wall yet
 ]
 var game: Node
 var out := ""

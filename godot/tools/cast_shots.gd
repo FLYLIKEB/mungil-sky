@@ -3,6 +3,7 @@ extends Node
 ##   --path . --resolution 390x844 res://tools/cast_shots.tscn -- --mode=play --tune=<json> --out=<dir> [--only=potter,monk]
 ## Per person in cast.json (and --baked=<name> for a baked resident): front, three-quarter and
 ## the place (the game camera standing 4 m away).
+## --spots=name:x,y,z[:turn];... (the 다원 frame): 문길 stands there facing the back (-Z, turned by turn radians) with the game's own camera.
 
 var game: Node
 var out := ""
@@ -22,7 +23,7 @@ func _ready() -> void:
 	var c: Cast = game.cast
 	for q: Dictionary in c.people:
 		if only.is_empty() or only.has(q.id):
-			list.append({"id": q.id, "at": q.at, "angle": q.angle, "h": 1.5 * float(q.scale) * (0.62 if q.seated else 1.0), "node": q.node})
+			list.append({"id": q.id, "at": q.at, "angle": q.angle, "h": float(q.face) * float(q.scale) * 1.5 / 1.55, "node": q.node})
 	for n: String in Probe.value("baked").split(",", false):
 		var node := _find(game.baked, n)
 		if node:
@@ -75,6 +76,22 @@ func _ready() -> void:
 		p.z = e[2] + back.y
 		p.y = Terrain.height(0, p.x, p.z)
 		await _frames(14)
+		_save("%s/%s.png" % [out, parts[0]])
+	for v: String in Probe.value("spots").split(";", false):  # name:x,y,z[:turn] in the 다원 frame: 문길 there, the game's camera
+		var parts := v.split(":")
+		var at := parts[1].split_floats(",")
+		var site := Anhaesan.site()
+		var w := site * Vector3(at[0], at[1], at[2])
+		var p: Player = game.player
+		p.x = w.x
+		p.y = w.y
+		p.z = w.z
+		if game.get("anhaesan"):
+			(game.anhaesan as Anhaesan)._level = w.y
+		var face := site.basis * Vector3(0, 0, -1).rotated(Vector3.UP, float(parts[2]) if parts.size() > 2 else 0.0)  # toward the back (-Z) by default
+		p.yaw = atan2(-face.x, -face.z)
+		_override = false
+		await _frames(45)
 		_save("%s/%s.png" % [out, parts[0]])
 	print("CAST SHOTS DONE")
 	get_tree().quit()

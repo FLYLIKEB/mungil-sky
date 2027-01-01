@@ -64,7 +64,8 @@ static func attach(b: BakedScene) -> Cast:
 		c.people.append({"id": str(p.id), "name": str(p.name), "node": body, "angle": angle, "talk": p.get("talk", []), "lines": str(p.get("lines", p.id)),
 			"still": str(p.get("model", "")) == "",
 			"phase": float(people_hash(str(p.id))), "at": at, "seated": bool(p.get("seated", false)),
-			"scale": float(p.get("scale", 1.0)), "radius": float(p.get("radius", 0.42))})
+			"scale": float(p.get("scale", 1.0)), "radius": float(p.get("radius", 0.42)), "portrait": bool(p.get("portrait", true)),
+			"face": float(p.get("face", 1.05 if bool(p.get("seated", false)) else 1.55))})  # eye height (m): the talk portrait
 	print("Cast ", c.people.size(), " people")
 	return c
 
@@ -123,11 +124,11 @@ func person(id: String) -> Dictionary:
 ## soljae.gd _talk_at for the talk portrait ({x, z, face, angle}); {} = the follow camera.
 func spot(id: String) -> Dictionary:
 	var q := person(id)
-	if q.is_empty():
+	if q.is_empty() or not q.portrait:  # a signboard: the follow camera (문길 reads it)
 		return {}
 	var at: Vector3 = q.at
 	var n: Node3D = q.node
-	return {"x": at.x, "z": at.z, "face": at.y + (1.05 if q.seated else 1.55) * float(q.scale), "angle": n.rotation.y}
+	return {"x": at.x, "z": at.z, "face": at.y + float(q.face) * float(q.scale), "angle": n.rotation.y}
 
 
 ## [[speaker, line], ...] for the talk box (soljae.gd _talk). A choice is ["선택", [labels], id].
