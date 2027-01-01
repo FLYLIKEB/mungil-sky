@@ -224,6 +224,7 @@ func _patch_grass() -> void:
 			.replace("float tall=abs(root.w)*farFade;", "float tall=abs(root.w)*farFade*tune_grass.x;") \
 			.replace("offset+=wind*h*h*", "offset+=wind*tune_grass.y*h*h*") \
 			.replace("bladeTone=mix(pigment*", "bladeTone=tune_grass_tint*mix(pigment*")
+	print("tune: grass materials %d, programs %d" % [_grass.size(), done.size()])
 
 
 func _goto(place: String) -> void:
