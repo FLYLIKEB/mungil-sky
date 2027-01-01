@@ -9,11 +9,20 @@ extends Node
 ## (Node.duplicate shares meshes and materials, so Toon's ink hull, toon bands and hero.* shapes show as in
 ## play) to one stage high above 솔재, in front of one backdrop, and shot twice: body and face.
 ## A talk spot without its own model (the signboard) is shot where it stands.
-## Writes <out>/<id>-body.jpg, <out>/<id>-face.jpg and <out>/gallery.json.
+## Writes <out>/<id>-body.jpg, -face.jpg, -back.jpg and <out>/gallery.json; 문길 also mungil-dye-<dye>.jpg per wardrobe dye.
+## --duo=<bake dir> (tools/ref/bake.cjs with DUO=1): the original's 지우 (companion.js), who is not in the game's own
+## bake; without it 지우 is listed as missing ("아직 모델 없음").
 
 const STAGE := Vector3(0.0, 140.0, 200.0)
 const BACKDROP := Color("cfc8b8")
 const SIZE := 640
+# character.js dyes (setOutfit): cut and the coat, pants and inner colours. The button names come from ui/web/title.html #wardrobe.
+const DYES := {
+	"ink": ["ink", 0x172839, 0x101d30, 0x263749], "rust": ["rust", 0xb4452c, 0x333037, 0xe4d7bd], "moss": ["rust", 0x516438, 0x2b342a, 0xe1d6b6],
+	"snow": ["ink", 0xe7e4d6, 0xbabdb8, 0xd5d6cb], "plum": ["rust", 0x78364f, 0x342735, 0xe4d2c7], "ash": ["ink", 0x37383a, 0x202124, 0x494948],
+	"river": ["river", 0x203752, 0x162537, 0xe0ddcc], "ember": ["ember", 0x9d3b29, 0x211f21, 0xdcd3b9],
+}
+const OBI := 0x403830
 const SEA_NAMES := {"fish_jack": "전갱이", "fish_perch": "돌돔", "fish_damsel": "자리돔", "fish_blue": "파랑돔", "fish_butterfly": "나비고기"}  # tools/blender/sea_life.py; a new kind shows by its key
 
 var game: Node
@@ -57,8 +66,12 @@ func _ready() -> void:
 		if ok:
 			row.body = "%s-body.jpg" % e.id
 			row.face = "%s-face.jpg" % e.id
+			row.back = "%s-back.jpg" % e.id
+			if e.has("dyes"):
+				row.dyes = e.dyes
 		else:
 			row.missing = true
+			row.note = "아직 모델 없음"
 		rows.append(row)
 	var f := FileAccess.open(out.path_join("gallery.json"), FileAccess.WRITE)
 	f.store_string(JSON.stringify({"made": Time.get_datetime_string_from_system(), "build": FileAccess.get_file_as_string("res://build_stamp.txt").strip_edges(),
@@ -79,7 +92,13 @@ func _list() -> Array[Dictionary]:
 			var rig: HeroRig = game.rig if i == 0 else HeroRig.new(b, i)
 			var root: Node3D = b.rig_nodes[int(r.root)]
 			out_list.append({"id": "mungil" if i == 0 else "jiwoo", "name": "문길" if i == 0 else "지우", "group": "주인공", "model": "구운 장면 (character.js)",
-				"node": root, "head": rig.head, "goto": _go(root.global_position, root.global_rotation.y)})
+				"node": root, "head": rig.head, "goto": _go(root.global_position, root.global_rotation.y), "torso": rig.torso if i == 0 else null})
+	if not out_list.any(func(x: Dictionary) -> bool: return x.id == "jiwoo"):
+		var jiwoo := {"id": "jiwoo", "name": "지우", "group": "주인공", "model": "없음"}
+		var duo: Variant = _duo()
+		if duo:
+			jiwoo.merge({"node": duo.root, "head": duo.head, "model": "두 사람 구운 장면 (companion.js, bake.cjs DUO=1)"}, true)
+		out_list.append(jiwoo)
 	var seen := {}
 	for q: Dictionary in (game.cast as Cast).people:
 		if seen.has(q.id):
@@ -190,6 +209,12 @@ func _shoot(e: Dictionary, wall: MeshInstance3D) -> bool:
 	_aim(c, side, r * 1.18)
 	await _frames(12)
 	_save(out.path_join("%s-body.jpg" % e.id))
+	var back := -front.rotated(Vector3.UP, 0.4)
+	wall.global_transform = Transform3D(Basis(Vector3.UP, atan2(back.x, back.z)), c - back * 6.0)
+	_aim(c, back, r * 1.18)
+	await _frames(12)
+	_save(out.path_join("%s-back.jpg" % e.id))
+	wall.global_transform = Transform3D(Basis(Vector3.UP, atan2(side.x, side.z)), c - side * 6.0)
 	var head: Variant = e.get("head")
 	var hc: Vector3
 	var hr: float
@@ -221,10 +246,92 @@ func _shoot(e: Dictionary, wall: MeshInstance3D) -> bool:
 	_aim(hc, front.rotated(Vector3.UP, 0.25), hr)
 	await _frames(12)
 	_save(out.path_join("%s-face.jpg" % e.id))
+	if e.get("torso") is Node3D and subject:  # 문길's wardrobe: every dye, the body shot again
+		var torso := subject.get_node((e.node as Node3D).get_path_to(e.torso as Node3D)) as Node3D
+		var names := _dye_names()
+		var dyes: Array = []
+		var keep := {}
+		for id: String in DYES:
+			_dye(subject, torso, id, keep)
+			_aim(c, side, r * 1.18)
+			await _frames(8)
+			_save(out.path_join("mungil-dye-%s.jpg" % id))
+			dyes.append({"id": id, "name": names.get(id, id), "img": "mungil-dye-%s.jpg" % id})
+		_dye(subject, torso, "ink", keep)
+		e.dyes = dyes
 	if subject:
 		subject.queue_free()
 	return true
 
+
+## character.js setOutfit(id) on a copy of 문길: the cut's layers shown, the cut's three cloth colours set to the dye,
+## the obi only with the ink and rust cuts. The materials are shared with the game's 문길 (a throwaway run); `keep`
+## remembers each material's baked colour so every dye starts from the bake.
+func _dye(hero: Node3D, torso: Node3D, id: String, keep: Dictionary) -> void:
+	var d: Array = DYES[id]
+	for mi: Node in hero.find_children("*", "GeometryInstance3D", true, false):
+		if str(mi.name) == "toon hull":
+			continue
+		for m: ShaderMaterial in Toon._materials(mi as GeometryInstance3D):
+			if not keep.has(m):
+				keep[m] = m.get_shader_parameter(&"diffuse")
+			var hex := _hex(keep[m])
+			var cut := ""
+			var slot := -1
+			for k: String in ["ink", "rust", "river", "ember"]:
+				var o: Array = DYES[k]
+				if o[0] == k and [o[1], o[2], o[3]].has(hex):
+					cut = k
+					slot = [o[1], o[2], o[3]].find(hex)
+			if cut != "":
+				(mi as Node3D).visible = cut == d[0]
+				var p := (mi as Node3D).get_parent() as Node3D
+				while p and p != hero:
+					p.visible = true  # the layer groups of the cuts the bake hid
+					p = p.get_parent() as Node3D
+				m.set_shader_parameter(&"diffuse", _color_like(keep[m], d[1 + slot]) if cut == d[0] else keep[m])
+			elif hex == OBI and (mi as Node3D).get_parent() == torso:
+				(mi as Node3D).visible = d[0] == "ink" or d[0] == "rust"
+
+
+func _hex(v: Variant) -> int:
+	var c := Color(v.x, v.y, v.z) if v is Vector3 else (v as Color) if v is Color else Color.BLACK
+	return c.linear_to_srgb().to_rgba32() >> 8
+
+
+func _color_like(v: Variant, hex: int) -> Variant:
+	var c := Color.hex((hex << 8) | 0xff).srgb_to_linear()
+	return Vector3(c.r, c.g, c.b) if v is Vector3 else c
+
+
+func _dye_names() -> Dictionary:
+	var names := {}
+	var html := FileAccess.get_file_as_string("res://ui/web/title.html")
+	var re := RegEx.create_from_string('<button id="(\\w+)" aria-pressed="\\w+">([^<]+)</button>')
+	for m: RegExMatch in re.search_all(html):
+		names[m.get_string(1)] = m.get_string(2)
+	return names
+
+
+## 지우 from a two-player bake (--duo): the bake is opened beside the game, its programs get Toon's bands and ink, and
+## everything but 지우's rig stays hidden. {root, head} or null.
+func _duo() -> Variant:
+	var dir := Probe.value("duo")
+	if dir == "" or not FileAccess.file_exists(dir.path_join("manifest.json")):
+		return null
+	var duo := BakedScene.open(dir)
+	(game.view as ThreeView).viewport.add_child(duo)
+	Toon.install(duo)
+	var rigs: Array = duo.manifest.get("rigs", [])
+	for i in rigs.size():
+		if str((rigs[i] as Dictionary).get("name")) == "지우":
+			var root: Node3D = duo.rig_nodes[int(rigs[i].root)]
+			for k: Node in duo.find_children("*", "VisualInstance3D", true, false):
+				if not root.is_ancestor_of(k):
+					(k as VisualInstance3D).visible = false
+			return {"root": root, "head": HeroRig.new(duo, i).head}
+	duo.queue_free()
+	return null
 
 func _copy(e: Dictionary) -> Node3D:
 	if e.has("node"):

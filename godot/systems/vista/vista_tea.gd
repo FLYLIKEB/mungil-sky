@@ -1,0 +1,368 @@
+# issue 3: 야외 찻자리 (no original: new feature). A fixed spot at the rim of three islands where 문길 rolls
+# out a mat, kneels, brews over a small brazier, pours, drinks and looks out; the companion fox comes to sit
+# beside him. A visited spot keeps its rolled mat and three stones (the record, no words), and the lotus
+# menu's root shows one stamp per spot.
+class_name VistaTea
+extends Node3D
+## attach(parent) once. Per frame: update(dt, player, journey), pose(rig) after the rig, camera(cam, aspect)
+## while busy(). use(player, journey) on E / #use / the tour's "use": true when it took the press.
+## Rules are static (no nodes): spots, near, spot (the tour's stop), can_sit, record, stamps.
+
+const SPOTS := [  # [id, island, facing (rad, +Z = (sin, cos)), metres in from the rim]: the flat core's cliff, open sky ahead (tools/vista_check.gd: clear and flat)
+	["soljae", 0, 0.79, 2.0],  # south-east: clear of the creek and the tallest grass
+	["herb", 4, 0.0, 2.0],
+	["stone", 5, 6.11, 2.0],
+]
+const LABELS := {"soljae": "찻자리 · 솔재 벼랑", "herb": "찻자리 · 약초섬 끝", "stone": "찻자리 · 돌샘 벼랑"}
+const REACH := 1.6  # m from the mat's centre
+const SIT := Vector3(0, 0, -0.15)  # where he kneels, in the spot's frame (+Z looks out)
+const FOX := Vector3(-0.85, 0, -0.05)  # the fox's place, at his left
+## the scene's beats (s): lay the mat, kneel, brew (steam), pour, drink, look out, done
+const LAY := 1.2
+const KNEEL := 2.2
+const POUR := 4.6
+const DRINK := 6.6
+const VIEW := 9.6
+const DONE := 13.5
+
+var stage := ""  # "" | sit
+var id := ""
+var _age := 0.0
+var _at := Transform3D()
+var _scene: Node3D  # the mat and the teaware, moved to the spot being used
+var _mat: Node3D
+var _kettle: Node3D
+var _cup: Node3D
+var _stream: MeshInstance3D
+var _steam: CPUParticles3D
+var _marks := {}  # id -> the rolled mat left at a visited spot
+var _mats := {}
+
+
+## The spot's frame: on the island's flat core, `inset` m in from the cliff, +Z out over the edge.
+static var _frames := {}
+static func frame(k: String) -> Transform3D:
+	if _frames.has(k):
+		return _frames[k]
+	for s: Array in SPOTS:
+		if s[0] == k:
+			var i := int(s[1])
+			var a := Terrain.island(i)
+			var yaw := float(s[2])
+			var dir := Vector2(sin(yaw), cos(yaw))
+			var r := 0.0
+			while Terrain.gap(i, a.x + dir.x * r, a.z + dir.y * r) < 0.0 and r < 80.0:
+				r += 0.25  # out to the rim (Terrain.gap's own angle convention)
+			var x := a.x + dir.x * (r - float(s[3]))
+			var z := a.z + dir.y * (r - float(s[3]))
+			_frames[k] = Transform3D(Basis(Vector3.UP, yaw), Vector3(x, Terrain.height(i, x, z), z))
+			return _frames[k]
+	return Transform3D()
+
+
+static func island_of(k: String) -> int:
+	for s: Array in SPOTS:
+		if s[0] == k:
+			return int(s[1])
+	return -1
+
+
+## The spot he stands at, or "".
+static func near(p: Object) -> String:
+	for s: Array in SPOTS:
+		if int(p.get("ground")) != int(s[1]):
+			continue
+		var at := frame(str(s[0])).origin
+		if Vector2(float(p.get("x")) - at.x, float(p.get("z")) - at.z).length() < REACH and absf(float(p.get("y")) - at.y) < 2.0:
+			return str(s[0])
+	return ""
+
+
+## A cup needs a leaf and water (the guests' rule).
+static func can_sit(j: Dictionary) -> bool:
+	return not j.is_empty() and str(j.get("phase", "")) == "" and TearoomGuests.can_brew(j)
+
+
+static func visited(j: Dictionary) -> Dictionary:
+	if not j.get("vistas") is Dictionary:
+		j.vistas = {}
+	return j.vistas
+
+
+## The cup itself: a leaf and the jar's best water, and the spot is kept.
+static func record(j: Dictionary, k: String) -> void:
+	j.leaves = int(j.get("leaves", 0)) - 1
+	WaterDraw.take(j)
+	j.water = int(j.get("water", 0)) - 1
+	visited(j)[k] = true
+
+
+## The tour's stop for "찻자리 · …": an unvisited spot on this island, if a cup can be made.
+static func spot(j: Dictionary, home: int, label: String) -> Variant:
+	for k: String in LABELS:
+		if LABELS[k] == label and island_of(k) == home and not visited(j).has(k) and can_sit(j):
+			var at := frame(k) * SIT
+			return {"x": at.x, "z": at.z, "act": "use", "kind": k}
+	return null
+
+
+## The lotus menu's root line: one stamp per spot, filled once he has sat there (no words).
+static func stamps(j: Dictionary) -> String:
+	var v := visited(j)
+	var out := '<span class="vistaStamps" aria-label="찻자리 %d / %d">' % [v.size(), SPOTS.size()]
+	for s: Array in SPOTS:
+		var on := v.has(str(s[0]))
+		out += '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="%s" stroke="currentColor" stroke-width="1.4"><circle cx="12" cy="12" r="9" fill="none"/>%s</svg>' % [
+			"currentColor" if on else "none", '<path d="M6 15h12l-1.5-3h-9ZM9.5 11q2.5-4 5 0M12 5v3" fill="none"/>' if on else ""]
+	return out + "</span>"
+
+
+# ---- nodes -----------------------------------------------------------------
+
+static func attach(parent: Node) -> VistaTea:
+	var v := VistaTea.new()
+	v.name = "야외 찻자리 (issue 3)"
+	parent.add_child(v)
+	return v
+
+
+func _m(c: Color) -> ShaderMaterial:
+	var key := c.to_html()
+	if not _mats.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = MakingStage.PROP_SHADER
+		m.set_shader_parameter("albedo", c)
+		_mats[key] = m
+	return _mats[key]
+
+
+func _part(parent: Node3D, mesh: Mesh, c: Color, at: Vector3, rot := Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = _m(c)
+	mi.position = at
+	mi.rotation = rot
+	parent.add_child(mi)
+	return mi
+
+
+func _box(x: float, y: float, z: float) -> BoxMesh:
+	var b := BoxMesh.new()
+	b.size = Vector3(x, y, z)
+	return b
+
+
+func _ready() -> void:
+	var reed := Color(0.78, 0.68, 0.45)
+	var iron := Color(0.2, 0.19, 0.18)
+	var clay := Color(0.55, 0.36, 0.24)
+	var cup := Color(0.86, 0.83, 0.74)
+	_scene = Node3D.new()
+	_scene.visible = false
+	add_child(_scene)
+	_mat = Node3D.new()
+	_mat.position = Vector3(0, 0.012, 0.02)
+	_scene.add_child(_mat)
+	_part(_mat, _box(1.3, 0.02, 0.95), reed, Vector3.ZERO)
+	for x: float in [-0.6, 0.6]:
+		_part(_mat, _box(0.05, 0.024, 0.95), Color(0.36, 0.42, 0.3), Vector3(x, 0, 0))  # the mat's cloth edges
+	_part(_scene, WaterDraw._cyl(0.1, 0.13, 0.3, 10), clay, Vector3(0.48, 0.15, 0.55))  # the stove (풍로): tall enough to stand over the grass
+	_part(_scene, WaterDraw._cyl(0.085, 0.085, 0.01, 10), Color(0.95, 0.45, 0.2), Vector3(0.48, 0.305, 0.55))  # its embers
+	_part(_scene, _box(0.44, 0.03, 0.3), Color(0.42, 0.27, 0.16), Vector3(0.02, 0.2, 0.55))  # the low tray (소반)
+	for c: Vector2 in [Vector2(-0.16, 0.43), Vector2(0.2, 0.43), Vector2(-0.16, 0.67), Vector2(0.2, 0.67)]:
+		_part(_scene, _box(0.03, 0.19, 0.03), Color(0.36, 0.23, 0.14), Vector3(c.x, 0.095, c.y))
+	_kettle = Node3D.new()
+	_kettle.position = Vector3(0.48, 0.39, 0.55)
+	_scene.add_child(_kettle)
+	var body := SphereMesh.new()
+	body.radius = 0.1
+	body.height = 0.17
+	_part(_kettle, body, iron, Vector3.ZERO)
+	_part(_kettle, WaterDraw._cyl(0.013, 0.022, 0.13, 6), iron, Vector3(-0.11, 0.03, 0), Vector3(0, 0, 1.0))  # spout (towards the cup)
+	_part(_kettle, WaterDraw._cyl(0.022, 0.022, 0.025, 6), iron, Vector3(0, 0.09, 0))  # lid knob
+	_cup = Node3D.new()
+	_cup.position = Vector3(0.12, 0.24, 0.55)  # on the tray, in line with the kettle's spout
+	_scene.add_child(_cup)
+	_part(_cup, WaterDraw._cyl(0.045, 0.032, 0.05, 12), cup, Vector3(0, 0.0, 0))
+	var tea := MeshInstance3D.new()
+	tea.mesh = WaterDraw._cyl(0.04, 0.04, 0.004, 12)
+	tea.material_override = WaterDraw.water_mat(Color(0.62, 0.7, 0.3), true)
+	tea.position = Vector3(0, 0.02, 0)
+	tea.name = "tea"
+	_cup.add_child(tea)
+	_stream = MeshInstance3D.new()
+	_stream.mesh = WaterDraw._cyl(0.008, 0.006, 1.0, 8)
+	_stream.material_override = WaterDraw.water_mat(Color(0.7, 0.72, 0.4), false)
+	_stream.visible = false
+	_scene.add_child(_stream)
+	_steam = CPUParticles3D.new()
+	_steam.amount = 14
+	_steam.lifetime = 1.6
+	_steam.emitting = false
+	var q := QuadMesh.new()
+	q.size = Vector2(0.06, 0.06)
+	var sm := StandardMaterial3D.new()
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	sm.vertex_color_use_as_albedo = true
+	q.material = sm
+	_steam.mesh = q
+	_steam.direction = Vector3.UP
+	_steam.spread = 12.0
+	_steam.gravity = Vector3(0, 0.25, 0)
+	_steam.initial_velocity_min = 0.12
+	_steam.initial_velocity_max = 0.22
+	_steam.scale_amount_min = 0.8
+	_steam.scale_amount_max = 2.2
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1, 1, 1, 0.55))
+	ramp.set_color(1, Color(1, 1, 1, 0.0))
+	_steam.color_ramp = ramp
+	_steam.position = Vector3(0, 0.1, 0)
+	_kettle.add_child(_steam)
+
+
+## A rolled mat and three stones where he has sat (the record, drawn).
+func _mark(k: String) -> void:
+	if _marks.has(k):
+		return
+	var n := Node3D.new()
+	n.transform = frame(k)
+	add_child(n)
+	_part(n, WaterDraw._cyl(0.07, 0.07, 0.9, 10), Color(0.78, 0.68, 0.45), Vector3(0.0, 0.07, -0.55), Vector3(0, 0, PI / 2))
+	var stone := Color(0.55, 0.55, 0.52)
+	var y := 0.0
+	for i in 4:  # a small cairn, taller than the grass
+		var s := SphereMesh.new()
+		s.radius = 0.17 - i * 0.035
+		s.height = s.radius * 1.1
+		y += s.height * 0.5
+		_part(n, s, stone, Vector3(0.75, y, -0.35))
+		y += s.height * 0.42
+	_marks[k] = n
+
+
+func busy() -> bool:
+	return stage != ""
+
+
+func use(p: Object, j: Dictionary) -> bool:
+	if stage != "" or not can_sit(j):
+		return stage != ""
+	var k := near(p)
+	if k == "":
+		return false
+	id = k
+	stage = "sit"
+	_age = 0.0
+	_at = frame(k)
+	_scene.transform = _at
+	_scene.visible = true
+	_cup.get_node("tea").visible = false
+	_cup.visible = true
+	_mat.scale = Vector3(1, 1, 0.02)
+	_kettle.rotation = Vector3.ZERO
+	_stand(p)
+	return true
+
+
+func _stand(p: Object) -> void:
+	var at := _at * SIT
+	p.set("x", at.x)
+	p.set("z", at.z)
+	p.set("vx", 0.0)
+	p.set("vz", 0.0)
+	p.set("heading", _at.basis.get_euler().y)  # looking out (+Z)
+
+
+func update(dt: float, p: Object, j: Dictionary) -> void:
+	for k: String in visited(j) if not j.is_empty() else {}:
+		if k != id or stage == "":
+			_mark(k)
+	if stage == "":
+		return
+	_stand(p)
+	_age += dt
+	_mat.scale = Vector3(1, 1, clampf(_age / LAY, 0.02, 1.0))  # the mat rolls out towards the edge
+	_steam.emitting = _age > KNEEL and _age < DRINK
+	var pour := _age > POUR and _age < DRINK - 0.4
+	_kettle.rotation.z = lerpf(_kettle.rotation.z, 0.75 if pour else 0.0, minf(1.0, dt * 5.0))
+	var lip := _at * (_kettle.position + Basis(Vector3(0, 0, 1), _kettle.rotation.z) * Vector3(-0.2, 0.06, 0))
+	var into := _at * (_cup.position + Vector3(0, 0.03, 0))
+	_stream.visible = pour and _kettle.rotation.z > 0.5
+	if _stream.visible:
+		var d := into - lip
+		_stream.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())).scaled(Vector3(1, d.length(), 1)), lip + d * 0.5)
+	if _age > POUR + 0.5:
+		_cup.get_node("tea").visible = true
+	_cup.visible = _age < DRINK or _age > VIEW - 0.4  # in his hand (the rig's cup) while he drinks
+	if _age >= DRINK and _age - dt < DRINK:
+		record(j, id)
+		j.drink = 1.6
+		_cue(p, "drink")
+	if _age >= DONE:
+		stage = ""
+		_scene.visible = false
+		_steam.emitting = false
+		_mark(id)
+		id = ""
+
+
+func _cue(_p: Object, name: String) -> void:
+	var audio := get_tree().root.get_node_or_null("Audio") if is_inside_tree() else null
+	if audio:
+		audio.call("cue", name)
+
+
+## Kneeling on the mat (seiza), hands on the knees; the cup at his mouth while he drinks.
+func pose(rig: HeroRig) -> void:
+	if stage == "" or rig == null or rig.pivot == null:
+		return
+	var b := clampf((_age - LAY) / (KNEEL - LAY), 0.0, 1.0) * clampf((DONE - _age) / 0.8, 0.0, 1.0)
+	b = b * b * (3.0 - 2.0 * b)
+	rig.pivot.position.y = lerpf(rig.pivot.position.y, 0.36, b)
+	rig.pivot.rotation.x = lerpf(rig.pivot.rotation.x, 0.0, b)
+	var drinking := _age > DRINK and _age < VIEW - 0.4
+	var sip := clampf(minf(_age - DRINK, VIEW - 0.4 - _age) / 0.5, 0.0, 1.0)
+	for l: Dictionary in rig.limbs:
+		var s := float(l.s)
+		(l.leg as Node3D).rotation = (l.leg as Node3D).rotation.lerp(Vector3(-1.5, 0, s * 0.12), b)
+		(l.knee as Node3D).rotation = (l.knee as Node3D).rotation.lerp(Vector3(2.75, 0, 0), b)
+		var arm := l.arm as Node3D
+		var rest := Vector3(-0.55, 0, s * 0.18)
+		if drinking and s > 0.0:
+			rest = rest.lerp(Vector3(-1.72, 0, -s * 0.46), sip)
+		arm.rotation = arm.rotation.lerp(rest, b)
+	rig.cup.visible = drinking and sip > 0.3
+	if drinking:
+		rig.head.rotation.x = lerpf(rig.head.rotation.x, 0.18, sip)
+
+
+## The companion's place: at his left on the mat's edge, looking out with him.
+func fox_seat() -> Dictionary:
+	var at := _at * FOX
+	return {"x": at.x, "z": at.z, "yaw": _at.basis.get_euler().y}
+
+
+func focus() -> Vector3:
+	return _at * Vector3(-0.3, 0.0, 0.0)
+
+
+## Brewing and drinking: him, the fox and the teaware from the front-left. Then from behind, over the
+## mat, the view he came for.
+func camera(cam: Camera3D, aspect: float) -> void:
+	var portrait := aspect < 1.0
+	var eye := _at * (Vector3(-2.3, 2.05, 3.3) if portrait else Vector3(-2.2, 1.2, 2.5))  # portrait: far enough for the fox, him and the stove across the narrow width
+	var look := _at * Vector3(-0.15, 0.4, 0.25)
+	if _age > VIEW:
+		var k := clampf((_age - VIEW) / 1.6, 0.0, 1.0)
+		k = k * k * (3.0 - 2.0 * k)
+		eye = eye.lerp(_at * Vector3(-0.4, 1.9, -3.0 if portrait else -2.5), k)  # behind the two of them
+		look = look.lerp(_at * Vector3(-0.4, 0.3, 4.0), k)
+	cam.global_position = eye
+	cam.look_at(look, Vector3.UP)
+
+
+func state() -> Dictionary:
+	return {"stage": stage, "id": id, "age": snappedf(_age, 0.01)}

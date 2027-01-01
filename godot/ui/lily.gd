@@ -39,6 +39,7 @@ const PAGES := {
 	"options": [["hour", "낮", "sun"], ["sound", "소리 켬", "sound"], ["music", "음악 켬", "music"], ["home", "처음으로", "home"], ["help", "조작법", "book"]],
 }
 const TITLES := {"root": "", "nearby": "주변", "travel": "비행", "options": "설정", "life": "여정"}
+static var note := ""  # issue 3: the root page's line (VistaTea.stamps: the 찻자리 he has sat at, pictures only)
 # lily.js keys: the key hint under a petal (desktop)
 const KEYS := {"use": "E", "pet": "G", "jump": "␣", "guide": "F", "cut": "J", "roll": "K", "heavy": "L", "bond": "1", "tour": "P", "route": "Q", "trail": "M", "back": "R", "journal": "B", "animals": "Z", "hour": "T", "change": "C"}
 # Button ids game/soljae.gd answers today (its _on_pressed). Add an id here when its action is ported.
@@ -133,7 +134,7 @@ func _show(kind: String) -> void:
 		for it: Array in PAGES[kind]:
 			var label: Variant = Hud.state.get(str(it[0]) + "|text")
 			items.append([it[0], (str(label).replace("배경음악", "음악") if label is String and it[0] in ["hour", "sound", "music"] else it[1]), it[2]])
-	var html := '<button id="petalsBack" aria-label="닫기"></button><div id="lilyNotes"><div id="lilyInfo">%s</div><div id="lilyHelp">왼쪽 이동 · 빈 곳을 끌어 시점 변경<br>WASD 이동　Space 점프　E 행동<br>J 베기　K 회피　L 강공　P 자동 여행</div></div><div id="dial">' % TITLES.get(kind, "")
+	var html := '<button id="petalsBack" aria-label="닫기"></button><div id="lilyNotes"><div id="lilyInfo">%s</div><div id="lilyHelp">왼쪽 이동 · 빈 곳을 끌어 시점 변경<br>WASD 이동　Space 점프　E 행동<br>J 베기　K 회피　L 강공　P 자동 여행</div></div><div id="dial">' % (note if kind == "root" else TITLES.get(kind, ""))
 	html += '<button id="heart" aria-label="%s">%s</button>' % ["닫기" if kind == "root" else "이전", glyph("close" if kind == "root" else "back")]
 	for i in items.size():
 		var it: Array = items[i]

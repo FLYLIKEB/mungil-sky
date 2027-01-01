@@ -284,6 +284,8 @@ const STEPS := {"다원 · 따기": ["tea:pick"], "다원 · 따기 · 재래종
 func craft(j: Dictionary, home: int, label: String) -> Variant:
 	if label.begins_with("물 긷기"):
 		return WaterDraw.spot(j, home, label) if game != null else null  # issue 2: one press at the spout, the draw plays itself
+	if label.begins_with("찻자리"):
+		return VistaTea.spot(j, home, label) if game != null else null  # issue 3: one press on the rim, the cup plays itself
 	var kind := "clay" if label == "흙 · 흰 흙" else "tea" if label in ["다원 · 따기", "다원 · 따기 · 재래종", "제다 · 이어 하기", "제다 · 녹차"] \
 			else "pot" if label.begins_with("흙") or label.begins_with("물레") or label.begins_with("가마") else ""
 	if kind == "" or game == null or home != {"tea": 4, "pot": PotteryStage.ISLAND, "clay": PotteryStage.WHITE_ISLAND}[kind]:

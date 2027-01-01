@@ -92,6 +92,7 @@ var pottery_stage := PotteryStage.new()  # G2: the 솔바람뜰 wheel, shelf, tu
 var _garden_use := false                 # interact held last frame
 var guests: TearoomGuests  # issue 1: residents visit the rebuilt hall and are served tea (systems/guests)
 var water: WaterDraw  # issue 2: 물 긷기, a bucket from a source to the hall's jar (systems/water)
+var vista: VistaTea  # issue 3: 야외 찻자리, tea on a mat at three island rims (systems/vista)
 var _actor := Wildlife.Actor.new()  # --replay=<animals.cjs trace>: the original's player, frame by frame
 
 func _ready() -> void:
@@ -215,6 +216,7 @@ func _ready() -> void:
 	guests = TearoomGuests.attach(baked, Vector3(float(hall.x), float(hall.y), float(hall.z)))  # issue 1
 	guests.serve.connect(_serve_guest)
 	water = WaterDraw.attach(baked.get_parent(), Vector3(float(hall.x), float(hall.y), float(hall.z)))  # issue 2
+	vista = VistaTea.attach(baked.get_parent())  # issue 3
 	RenderingServer.global_shader_parameter_set(&"three_canopy_fade", float(Probe.value("canopy", "0" if Probe.active else "1")))  # tour-bond: probes keep the original picture
 	if OS.has_feature("web") or Probe.args.has("tune"):
 		add_child(Tune.new(self))  # tune.py live values (dev only, never saved)
@@ -339,7 +341,7 @@ func _on_pressed(id: String) -> void:
 		"use":
 			if guests and tea and garden == null and str(journey.get("phase", "")) == "" and guests.near(player):
 				guests.open(false, journey)  # issue 1: the touch 차 내기 button, like E beside the guest
-			elif not (water and water.use(player, journey)):  # issue 2: at a spout, #use draws
+			elif not (water and water.use(player, journey)) and not (vista and vista.use(player, journey)):  # issue 2: at a spout, #use draws; issue 3: at a 찻자리, sits
 				_interact()
 		"nextLine":
 			_advance()
@@ -541,13 +543,15 @@ func _serve_guest(id: String, _ware: String) -> void:
 
 ## issue 1 / issue 2: a guest is served or water is drawn: no HUD, no narration, the tour and the stick wait.
 func _held() -> bool:
-	return (guests != null and guests.busy()) or (water != null and water.busy())
+	return (guests != null and guests.busy()) or (water != null and water.busy()) or (vista != null and vista.busy())  # issue 3: the 찻자리 too
 
 
 ## main.js interact() for the tour's "use": the making spots, the fire, the rest through _interact (talks, gathering).
 func _use() -> void:
 	if water and (water.busy() or water.use(player, journey)):
 		return  # issue 2: the tour's 물 긷기 at a spout (or a pour still running)
+	if vista and (vista.busy() or vista.use(player, journey)):
+		return  # issue 3: the tour's 찻자리
 	if _open_garden(true):
 		return
 	if Tour.near(player, journey) == "fire":
@@ -821,8 +825,13 @@ func _sea_hud() -> void:
 	var giver := (sea.near(player) != "" or (cast != null and cast.near(player) != "")) and _talk.is_empty()
 	var host := guests != null and guests.near(player) and _talk.is_empty() and str(journey.get("phase", "")) == ""
 	var well := water != null and not water.busy() and str(journey.get("bucket", "")) == "" and str(journey.get("phase", "")) == "" and WaterDraw.near_source(player, journey) != ""
-	Hud.put("use", "hidden", not giver and not host and not well)
-	if well and not host:  # issue 2: a bucket picture, no words
+	var seat := vista != null and not vista.busy() and not well and not host and VistaTea.near(player) != "" and VistaTea.can_sit(journey)  # issue 3
+	Hud.put("use", "hidden", not giver and not host and not well and not seat)
+	if not journey.is_empty():
+		Lily.note = VistaTea.stamps(journey)  # issue 3: the lotus root shows the 찻자리 stamps
+	if seat:  # issue 3: a cup picture, no words
+		Hud.put("use", "html", '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 11h18q-1 8-9 8t-9-8Zm5 10h8M8 8c-3-3 2-3 0-6m5 6c-3-3 2-3 0-6m5 6c-3-3 2-3 0-6"/></svg>')
+	elif well and not host:  # issue 2: a bucket picture, no words
 		Hud.put("use", "html", '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 9h14l-2 11H7ZM5 9q7-7 14 0M12 2v4"/></svg>')
 	elif host:  # issue 1: a cup picture, no words
 		Hud.put("use", "html", '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 11h18q-1 8-9 8t-9-8Zm5 10h8M8 8c-3-3 2-3 0-6m5 6c-3-3 2-3 0-6m5 6c-3-3 2-3 0-6"/></svg>')
@@ -832,12 +841,13 @@ func _sea_hud() -> void:
 	if petting.label != "":
 		Hud.put("bond", "text", petting.label)
 	Hud.put("bondPlay", "hidden", petting.trust < 2 or petting.target_name() == "")
-	if giver or host or well:  # issue 2: the web HUD draws only #act buttons with a slot (styles.css); #bond keeps "action"
-		var mark: String = "M7 12H25L22 27H10ZM7 12Q16 3 25 12M16 3V8" if well and not host else "M4 15H28Q27 25 16 25T4 15ZM11 29H21M11 11C7 7 14 7 11 3M17 11C13 7 20 7 17 3M23 11C19 7 26 7 23 3" if host else Lily.STROKES["eye"]
+	if giver or host or well or seat:  # issue 2: the web HUD draws only #act buttons with a slot (styles.css); #bond keeps "action"
+		var mark: String = "M7 12H25L22 27H10ZM7 12Q16 3 25 12M16 3V8" if well and not host else "M4 15H28Q27 25 16 25T4 15ZM11 29H21M11 11C7 7 14 7 11 3M17 11C13 7 20 7 17 3M23 11C19 7 26 7 23 3" if host or seat else Lily.STROKES["eye"]
+		var verb := "긷기" if well and not host else "차 내기" if host else "찻자리" if seat else "이야기"
 		Hud.put("use", "attr:data-slot", "action" if petting.label == "" else "side")
 		Hud.put("use", "attr:data-key", "E")
-		Hud.put("use", "attr:data-short", "긷기" if well and not host else "차 내기" if host else "이야기")
-		Hud.put("use", "attr:aria-label", "긷기" if well and not host else "차 내기" if host else "이야기")
+		Hud.put("use", "attr:data-short", verb)
+		Hud.put("use", "attr:aria-label", verb)
 		Hud.put("use", "style:--mark", 'url("data:image/svg+xml,%s")' % ('<svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="black" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 32 32" stroke-width="1.7"><path d="%s"/></svg>' % mark).uri_encode())
 	if _notice > 0.0:
 		_notice -= get_process_delta_time()
@@ -909,7 +919,8 @@ func _process(dt: float) -> void:
 		if guests and tea and garden == null and use and not _garden_use and str(journey.get("phase", "")) == "" and guests.near(player):
 			guests.open(false, journey)  # issue 1: E / #use beside the guest opens the cup pictures
 		if water and garden == null and use and not _garden_use:
-			water.use(player, journey)  # issue 2: E at a spout draws
+			if not water.use(player, journey) and vista:  # issue 2: E at a spout draws
+				vista.use(player, journey)  # issue 3: E at a 찻자리 sits
 		# B10: main.js interact() at the fire (2.6 m; ponytail: the spring's 2.35 m check comes with its port),
 		# then journey tick (tea timers, tea clock) and brew().
 		if tea and garden == null and use and not _garden_use and str(journey.get("phase", "")) == "" \
@@ -983,6 +994,8 @@ func _process(dt: float) -> void:
 			guests.update(dt, t, journey, player)
 		if water and not journey.is_empty():
 			water.update(dt, player, journey, hero != null and hero.visible, not (guests and guests.busy()))
+		if vista and not journey.is_empty():
+			vista.update(dt, player, journey)  # issue 3
 		if anhaesan:
 			anhaesan.update(dt, player)
 		if not journey.is_empty():
@@ -1000,6 +1013,8 @@ func _process(dt: float) -> void:
 			garden.set("aspect", aspect)  # GardenMaking / GardenPottery move the camera between their stations
 		elif water and water.busy():
 			water.camera(cam, aspect)  # issue 2: the hands, the bucket and the stream
+		elif vista and vista.busy():
+			vista.camera(cam, aspect)  # issue 3: him, the fox and the teaware, then the view
 		elif guests and guests.framing():
 			guests.camera(cam, aspect)  # issue 1: the guest while choosing, brewing for them and reacting
 		elif brewing:
@@ -1039,6 +1054,8 @@ func _process(dt: float) -> void:
 	rig.update(t, dt, _hero_state(), HeroRig.body(player, _hero_j()))  # b4 HeroRig: character.js update()
 	if water:
 		water.pose(rig)  # issue 2: his arms reach for the bucket and the stream
+	if vista:
+		vista.pose(rig)  # issue 3: kneeling on the mat
 	hero_parts.update(_hero_state())
 	tail.update(t, dt, player)
 	if mode == "play":
@@ -1128,6 +1145,8 @@ func _keys() -> void:
 ## autoplay-story: while a making is open the fox (the companion or a wild one near) sits a step behind and to the left of the camera, facing the
 ## work, so it never walks through the hands' shot. ponytail: the seat is not checked against rocks (out of shot).
 func _making_seat() -> Dictionary:
+	if vista and vista.busy():
+		return vista.fox_seat()  # issue 3: at his left on the mat
 	if garden == null and not (water and water.busy()):  # issue 2: drawing and pouring water too
 		return {}
 	var f := -cam.global_transform.basis.z
@@ -1387,7 +1406,7 @@ func _clear_crowns() -> void:
 			for tr: Dictionary in g.trees:
 				_crowns.append({"x": float(tr.x), "y": float(tr.y), "z": float(tr.z), "r": float(tr.r), "h": float(tr.h), "hidden": false})
 	var eye := cam.global_position
-	var me := water.focus() if water and water.busy() else guests.focus() if guests and guests.framing() else Vector3(player.x, player.y, player.z)  # issue 1: the guest or the table; issue 2: the spout
+	var me := water.focus() if water and water.busy() else vista.focus() if vista and vista.busy() else guests.focus() if guests and guests.framing() else Vector3(player.x, player.y, player.z)  # issue 1: the guest or the table; issue 2: the spout
 	var dx := eye.x - me.x
 	var dy := eye.y - me.y - 1.05
 	var dz := eye.z - me.z

@@ -1,6 +1,7 @@
 // node tools/ref/bake.cjs <state: title|prologue|play> <outdir> [sha]
 // env SIZE=390x844 TOUCH=1 bakes the phone view (default 1280x800, mouse).
 // env HOUR=6.7|12|18.28|20.1 bakes that hour (main.js setTime, the T key's hours).
+// env DUO=1 bakes with the second player (지우) on.
 // Export what the original actually renders: raw geometry (geo/*.bin), instance
 // tables, textures as uploaded, the final compiled GLSL of every material, the
 // PMREM environment, and the lights/fog/camera/materials in manifest.json.
@@ -14,6 +15,8 @@ fs.mkdirSync(out + '/programs', { recursive: true })
   const [width, height] = (process.env.SIZE || '1280x800').split('x').map(Number), touch = !!process.env.TOUCH
   const s = await open({ sha, width, height, touch })
   await reach(s, state)
+  // env DUO=1: two players on (main.js partyToggle), so companion.js 지우 is in the scene and becomes a rig too.
+  if (process.env.DUO) { await s.page.evaluate(() => document.getElementById('partyToggle').click()); await s.step(1500) }
   if (process.env.HOUR) { await s.page.evaluate((h) => window.__mg.setHour(h), Number(process.env.HOUR)); await s.step(500) }
   await s.page.screenshot({ path: `${out}/ref-${width}x${height}.png` }) // the original, same frame as the bake
   const t0 = Date.now()
