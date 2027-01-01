@@ -84,6 +84,7 @@ func _init(g: Node) -> void:
 	for n in baked.rig_nodes:
 		if n.name == "문길 꼬리":
 			_tail = n
+	_patch_grass()  # before the first frame: a later patch recompiles the meadow (~14 s hitch in WebKit)
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval(POLL, true)
 	else:
@@ -214,7 +215,7 @@ func _patch_grass() -> void:
 	var done := {}
 	for m in (game.baked as BakedScene)._all:
 		var sh := m.shader
-		if not sh.code.contains("float tall=abs(root.w)*farFade;"):
+		if not sh.code.contains("float tall=abs(root.w)*farFade"):  # also matches once patched (shared shaders)
 			continue
 		_grass.append(m)
 		if done.has(sh):
