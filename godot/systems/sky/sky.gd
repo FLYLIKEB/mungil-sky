@@ -26,8 +26,8 @@ var night := 0.0
 var warmth := 0.0
 var noon := 0.0  # daylight.midsummer
 var sun_dir := Vector3.UP
-var moon_dir := Vector3.UP  # issue 8: the night's crescent, the sun's bearing but never lower than MOON_MIN (a house template's sun.height can lay the sun on the horizon)
-const MOON_MIN := deg_to_rad(30.0)
+var moon_dir := Vector3.UP  # issue 8: the night's crescent: the hour's bearing, never lower than MOON_MIN (a house template's sun.angle / sun.height would lay it on the horizon behind the trees)
+const MOON_MIN := deg_to_rad(34.0)
 var sun_offset := Vector3.UP  # solarOffset(): sun position minus target, length 60
 var horizon := Vector3.ZERO
 var zenith := Vector3.ZERO
@@ -114,8 +114,9 @@ func compute(eye_y: float = 0.0, compact: bool = true) -> void:
 		var az := atan2(sun_offset.x, sun_offset.z) + deg_to_rad(turn.x)
 		sun_offset = Vector3(sin(az) * cos(el), sin(el), cos(az) * cos(el)) * 60.0
 	sun_dir = sun_offset.normalized()
-	var mf := Vector2(sun_dir.x, sun_dir.z)
-	var mel := maxf(atan2(sun_dir.y, mf.length()), MOON_MIN)
+	var md := solar_offset(h).normalized()  # the hour's own bearing: sun.angle turns the daylight, not the moon over the rims
+	var mf := Vector2(md.x, md.z)
+	var mel := maxf(atan2(md.y, mf.length()), MOON_MIN)
 	mf = mf.normalized() if mf.length() > 0.001 else Vector2(0.0, -1.0)
 	moon_dir = Vector3(mf.x * cos(mel), sin(mel), mf.y * cos(mel))
 	horizon = _grade("e4f7ec", "ffbd83", "514677").lerp(lin("a9e4fa"), noon)
@@ -247,7 +248,7 @@ func _upload(view: ThreeView, ground: int) -> void:
 		b.set_uniform(k, warmth)
 	for k: StringName in [&"midsummer", &"leafNoon", &"meadowNoon"]:
 		b.set_uniform(k, noon)
-	b.set_uniform(&"sunDir", sun_dir)
+	b.set_uniform(&"sunDir", sun_dir.slerp(moon_dir, night))  # issue 8: the sky draws its crescent at sunDir after dark: the moon, clear of the horizon
 	b.set_uniform(&"meadowSun", sun_dir)
 	b.set_uniform(&"horizon", horizon)
 	b.set_uniform(&"zenith", zenith)
