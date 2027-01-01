@@ -103,6 +103,9 @@ func _init(g: Node) -> void:
 	_key("grass.width", "새 풀 잎 폭 (배수, 1 = 얇은 기본)", 0.2, 3, 1.0)
 	_key("grass.pastel", "새 풀 파스텔 (0 = 선명, 1 = 부드럽게)", 0, 1, 0.5)
 	_key("grass.tip", "새 풀 끝 밝기·노란 강조 (0 = 없음, 1 = 원래 풀)", 0, 1, 0.25)
+	for k: String in TreeGrove.KEYS:  # systems/trees: the Blender trees (trees.new 0 = the original trees)
+		var d: Array = TreeGrove.KEYS[k]
+		_key(k, d[0], d[1], d[2], d[3])
 	_key("camera.distance", "카메라 거리 (배수)", 0.2, 4, 1.0)
 	_key("camera.height", "카메라 높이 더하기 (m)", -3, 6, 0.0)
 	_key("camera.fov", "시야각 (도, 0 = 원래)", 0, 120, 0.0)
@@ -242,6 +245,8 @@ func apply(data: Dictionary) -> void:
 		game.baked.set_uniform(&"grass_tip", _num("grass.tip"))
 		if game.grass:
 			(game.grass as GrassField).configure(_num("grass.density"), _num("grass.distance"))
+	if groups.has("trees") and game.get("trees"):
+		(game.trees as TreeGrove).configure(_num("trees.new") >= 0.5, _num("trees.sway"), _num("trees.flutter"), _num("trees.leaf"), _num("trees.cut"), _num("trees.detail"))
 	if groups.has("leaf"):
 		game.baked.set_uniform(&"tune_leaf", _num("leaf.sway"))
 	if groups.has("toon") or groups.has("outline"):

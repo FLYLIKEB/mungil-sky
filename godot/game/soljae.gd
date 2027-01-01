@@ -32,6 +32,7 @@ var spin := 0.0       # main.js spin (intro turntable)
 var saved: Dictionary = {}  # SaveStore.read(): {raw, data} or {} when damaged
 var _replace_at := 0.0
 var grass: GrassField  # systems/grass: dense meadow grass; --grass=1 in probes (they keep the original picture)
+var trees: TreeGrove  # systems/trees: the Blender trees; --trees=1 in probes (they keep the original picture)
 var sea := SeaQuests.new()  # design/sea.md S1·S3: sea errands, their things and floats (j.sea)
 var fish_ring := FishRing.new()  # design/sea.md S2
 var _talk: Array = []  # main.js lines: [[speaker, line], ...] while mode is 'talk'
@@ -85,6 +86,8 @@ func _ready() -> void:
 	baked.apply_view(cam)
 	if Probe.value("grass", "0" if Probe.active else "1") == "1":
 		grass = GrassField.attach(baked)
+	if Probe.value("trees", "0" if Probe.active else "1") == "1":
+		trees = TreeGrove.attach(baked)  # before Tune: Toon, Komorebi and Tune patch its program too
 	cam.current = true
 	LookLayer.apply(view, baked, cam)  # render/look: does nothing on the "original" profile
 	var f: Variant = baked.manifest.get("finish")
