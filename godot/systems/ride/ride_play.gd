@@ -238,7 +238,7 @@ func use(p: Player) -> bool:
 	giant.call_to(Vector3(p.x, p.y, p.z))
 	_rose = false
 	_scene = ""
-	Audio.cue("ride_call")
+	_cue("ride_call")
 	return true
 
 
@@ -265,11 +265,11 @@ func _leave(p: Player) -> void:
 	p.ride_glide = true
 	p.yaw = p.heading + PI  # the game camera picks up from behind him
 	p.pitch = 0.25
-	Audio.cue("ride_leap")
+	_cue("ride_leap")
 
 
 func _mounted() -> void:
-	Audio.cue("ride_mount")
+	_cue("ride_mount")
 	if not opened():  # the first ride, off the rim: from now on it comes when called
 		var r := _record()
 		r["opened"] = true
@@ -291,7 +291,9 @@ func _dismounted() -> void:
 func _save() -> void:
 	var saved: Dictionary = game.get("saved")
 	if saved.get("data") is Dictionary and (saved.data as Dictionary).get("j") == _journey():
-		SaveStore.write(saved.data)  # SaveStore never overwrites a save changed under it
+		var store := get_node_or_null(^"/root/SaveStore")  # autoload, looked up at run time (see _cue)
+		if store:
+			store.call(&"write", saved.data)  # SaveStore never overwrites a save changed under it
 
 
 # ---------------------------------------------------------------- frame
@@ -306,7 +308,8 @@ func _process(dt: float) -> void:
 		if (_auto == "ride" and tour.running) or _scene == "gate":
 			_auto_steer(p, dt)
 		else:
-			giant.steer = GameInput.move_vector()
+			var gi := get_node_or_null(^"/root/GameInput")  # autoload, looked up at run time (see _cue)
+			giant.steer = gi.call(&"move_vector") if gi else Vector2.ZERO
 	else:
 		giant.steer = Vector2.ZERO
 		if not _journey().is_empty():
@@ -396,7 +399,7 @@ func _sounds(p: Player, dt: float) -> void:
 		_rose = _rose and giant.state == "swim"
 	if (giant.state == "come" or giant.state == "swim") and not _rose and giant.head.y > CloudSea.TOP - 1.0 and giant.head.distance_to(Vector3(p.x, p.y, p.z)) < 140.0:
 		_rose = true
-		Audio.cue("ride_rise")  # it breaks the clouds
+		_cue("ride_rise")  # it breaks the clouds
 	if giant.state == "rest":
 		_rose = false
 		_glimpse_seen = 0.0
@@ -404,7 +407,7 @@ func _sounds(p: Player, dt: float) -> void:
 		_wind_t -= dt
 		if _wind_t <= 0.0:
 			_wind_t = 2.1
-			Audio.cue("ride_wind")
+			_cue("ride_wind")
 
 
 # ---------------------------------------------------------------- tour
@@ -542,3 +545,10 @@ func _material() -> Material:
 		.replace("directLight.color *= komorebi_block(t3_komorebi);", "").replace("komorebi_open(t3_komorebi, ", "(")  # it flies far above the crowns: no leaf pools or crown shade (render/komorebi projects them down through any height)
 	m.shader = sh
 	return m
+
+
+## Audio is an autoload: looked up at run time so tool scripts (--script, no autoload names) still compile.
+func _cue(n: String) -> void:
+	var au := get_node_or_null(^"/root/Audio")
+	if au:
+		au.call(&"cue", n)
