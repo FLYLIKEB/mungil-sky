@@ -536,6 +536,12 @@ func _goto(place: String) -> void:
 		var isl := 5 if at.z < -60.0 and at.x < 0.0 else 0  # 돌샘 (the rower, the monk) or 솔재 and the 안개산 ridge
 		_goto("@%f,%f,%f,%f,%d" % [at.x + sin(a) * 1.4, at.y + 0.6, at.z + cos(a) * 1.4, a, isl])  # yaw a: the camera behind him looks at the person
 		return
+	if place == "charcoal":  # issue 4 captures: 문길 at the 숯가마 with spare timber (the 숯 button shows)
+		game.journey.merge({"timber": int(game.journey.get("timber", 0)) + 4, "phase": ""}, true)
+		var kf := CharcoalKiln.frame()
+		var ks := kf * CharcoalKiln.STAND
+		_goto("@%f,%f,%f,%f,0" % [ks.x, ks.y + 0.6, ks.z, kf.basis.get_euler().y])
+		return
 	if place == "vista":  # issue 3 captures: 문길 on 솔재's 찻자리, a leaf and water in hand (the use button shows)
 		game.journey.merge({"leaves": 6, "water": 6, "phase": ""}, true)
 		var f := VistaTea.frame("soljae")
