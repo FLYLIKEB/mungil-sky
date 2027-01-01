@@ -527,6 +527,15 @@ func _goto(place: String) -> void:
 		var at := t * Vector3(0, 0, 0.75)
 		_goto("@%f,%f,%f,%f,5" % [at.x, at.y + 0.6, at.z, t.basis.get_euler().y + PI])
 		return
+	if place.begins_with("cast.") and game.get("cast"):  # cast captures: 문길 1.4 m in front of that person, facing them (#use talks)
+		var q: Dictionary = (game.cast as Cast).person(place.substr(5))
+		if q.is_empty():
+			return
+		var at: Vector3 = q.at
+		var a := float((q.node as Node3D).global_rotation.y) if q.get("node") is Node3D else 0.0
+		var isl := 5 if at.z < -60.0 and at.x < 0.0 else 0  # 돌샘 (the rower, the monk) or 솔재 and the 안개산 ridge
+		_goto("@%f,%f,%f,%f,%d" % [at.x + sin(a) * 1.4, at.y + 0.6, at.z + cos(a) * 1.4, a + PI, isl])
+		return
 	if place == "vista":  # issue 3 captures: 문길 on 솔재's 찻자리, a leaf and water in hand (the use button shows)
 		game.journey.merge({"leaves": 6, "water": 6, "phase": ""}, true)
 		var f := VistaTea.frame("soljae")
