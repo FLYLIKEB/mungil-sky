@@ -765,6 +765,8 @@ func _pose_foe(dt: float) -> void:
 		var r := Journey._n(stage.get("hit")) / 0.24
 		lean -= 0.18 * r
 		step -= 0.12 * r
+	var reach := float(d.get("length", 1.02)) * 0.82  # autoplay-story: the blade's tip from the hand
+	swing = minf(swing, asin(clampf((_sword.position.y - 0.02) / reach, 0.0, 1.0)))  # lowered, the tip rests on the floor (a seated hand holds it at the knee)
 	var k := 1.0 - exp(-14.0 * dt)
 	_lean = lerpf(_lean, lean, k)
 	_swing = lerp_angle(_swing, swing, k)
@@ -778,6 +780,8 @@ func _pose_foe(dt: float) -> void:
 	_body.global_transform = Transform3D(Basis(Vector3.UP, face + twist) * Basis(Vector3.RIGHT, _lean) * Basis.from_scale(sc), at)
 	_sword.visible = phase != "" and phase != "home"
 	_sword.rotation = Vector3(_swing, -0.35, 0.0)  # a little out from the body, so it is seen beside the coat
+	if d.has("tilt"):  # autoplay-story: a seated hand at the knee: the raised blade leans out past the face (duels.json "tilt", rad)
+		_sword.basis = Basis(Vector3.BACK, float(d.tilt)) * _sword.basis
 	_fx_update()
 
 

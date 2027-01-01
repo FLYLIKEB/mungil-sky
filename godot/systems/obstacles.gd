@@ -10,6 +10,7 @@ extends RefCounted
 
 var pines: Array = []  # world.js trees {id, x, z, felled} (bake manifest.obstacles.pines)
 var solids: Array = []  # scenery.js oriented boxes (bake manifest.solids)
+var far: Array = []  # issue 11: boxes away from the house (the kiln, issue 10's poles and cairn, the 평상): resolved anywhere on the islands
 var streams: Array = []  # environment.js streams {spring, length, dx, dz}
 var zones: Array = []  # j.environment
 var _session: Dictionary = {}
@@ -79,6 +80,7 @@ func boundaries(q: Object) -> void:
 	if site != null and dist(q, site) < 5.0:
 		resolve_scenery(solids, q)
 		q.y = Tour.walk_height(site, q, Terrain.height(g, q.x, q.z))
+	resolve_scenery(far, q)  # issue 11: the same push-out as the house's, for what stands elsewhere
 	for t: Dictionary in pines:
 		if not t.felled and int(t.id) / 2 == g:
 			_repel(q, t, 0.62)

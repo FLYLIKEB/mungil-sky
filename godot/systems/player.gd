@@ -169,7 +169,22 @@ func place_camera(cam: Camera3D, aspect: float) -> void:
 		if y < -16.6:
 			eye.y = y + 1.15 + sin(clampf(pit, -0.12, 0.24)) * 1.8
 	eye = _clear_view(eye, focus)
+	var near := minf(NEAR, r * cos(pit) * 0.6)  # a short zoom is his own choice, not a wall
+	if not swim and Vector2(eye.x - x, eye.z - z).length() < near:
+		# autoplay-story: a wall or the slope right behind pulled the boom into his body (after a duel the yaw is
+		# the duel's shot, not the walk): swing round to the nearest clear side and keep that yaw.
+		var back := heading + PI  # behind the way he faces first, then round from there
+		for k: int in [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6]:
+			var a := back + k * 0.5
+			var e2 := _clear_view(Vector3(x + r * sin(a) * cos(pit), focus + r * sin(pit) + Tune.cam_height, z + r * cos(a) * cos(pit)), focus)
+			if Vector2(e2.x - x, e2.z - z).length() >= near:
+				yaw = a
+				eye = e2
+				break
 	cam.look_at_from_position(eye, Vector3(x, focus, z), Vector3.UP)
+
+
+const NEAR := 1.1  # m: the boom never ends closer to him than this (level), or it sits inside his coat
 
 
 ## main.js clearView(): raise the boom over a hillside, shorten it at a cliff.
