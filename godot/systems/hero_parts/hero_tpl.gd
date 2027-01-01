@@ -15,6 +15,7 @@ const REST_CHEEK := 1.0  # tune.gd hero.cheek value the template face was made a
 const CUFF := 0.8        # the cuff ends this far along shoulder -> hand ball
 const FOOT_UP := 0.24     # m above the ground (root space): a sandal higher than this would show outside the hakama
 const SIT_FOLD := 0.55   # how far the hakama shortens when both thighs are level
+const HEAD_K := 1.08     # the template head (with its hair and eyes) grows this much about the chin: today's short, baby head-to-body ratio
 const FACE_TOON := 0.5   # how much of the toon step the face skin takes (toon.face gives 0.15 to everyone else)
 
 var rig: HeroRig
@@ -45,6 +46,11 @@ func _init(hero_rig: HeroRig, parts: RefCounted, mat: Material, load_glb: Callab
 	for l: Dictionary in rig.limbs:
 		hang["arm_left" if float(l.s) > 0.0 else "arm_right"] = l.arm
 	var root_inv := rig.root.global_transform.affine_inverse()
+	var grow := Transform3D.IDENTITY  # HEAD_K about the chin (root space), on head, hair and eyes
+	if got.has("head"):
+		var box := (got.head as MeshInstance3D).get_aabb()
+		var chin := Vector3(0.0, box.position.y, box.get_center().z)
+		grow = Transform3D(Basis.from_scale(Vector3.ONE * HEAD_K), chin - chin * HEAD_K)
 	for key: String in got:
 		var mi := got[key] as MeshInstance3D
 		var at: Node3D = hang.get(key)
@@ -58,6 +64,8 @@ func _init(hero_rig: HeroRig, parts: RefCounted, mat: Material, load_glb: Callab
 		at.add_child(mi)
 		var rest := root_inv * at.global_transform
 		mi.transform = rest.affine_inverse()  # rest pose: the part lands at its root-space place
+		if at == rig.head:
+			mi.transform = mi.transform * grow
 		if key.begins_with("arm_") and axes.has(key):
 			mi.transform = rest.affine_inverse() * _on_arm(rest, axes[key])
 		_parts[key] = mi
