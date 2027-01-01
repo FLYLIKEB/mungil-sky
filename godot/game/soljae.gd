@@ -395,6 +395,7 @@ func _process(dt: float) -> void:
 		_keys()
 	_meadow(dt)
 	baked.set_clock(t)
+	_save_seq()
 	if _track != "":
 		var foe_now: Dictionary = combat.foe() if combat else {}
 		_trace.append([snappedf(elapsed, 0.001), player.x, player.y, player.z, cam.global_position.x, cam.global_position.y, cam.global_position.z, tour.label if tour.running else "", " ".join(pressed),
@@ -558,8 +559,6 @@ var _log_skips := 0
 
 ## --tourlog=1: print each label change and skip record (checks of the live tour rows).
 func _tour_log() -> void:
-	if Probe.value("camlog") == "1" and fmod(elapsed, 0.5) < 0.017:
-		print("CAM %.1f %s p=%.2f,%.2f,%.2f cam=%.2f,%.2f,%.2f porch=%s" % [elapsed, tour.label, player.x, player.y, player.z, cam.global_position.x, cam.global_position.y, cam.global_position.z, Flight.porch(Flight.home(player.ground), player)])
 	if tour.label != _log_label:
 		_log_label = tour.label
 		print("TOUR %.1f %s home=%d at %.1f,%.1f bonded=%s trust=%s" % [elapsed, tour.label, tour.home, player.x, player.z, JSON.stringify(tour.ext.bonded.keys()) if tour.ext else "", JSON.stringify(_jj().get("animalTrust", {}))])
@@ -672,3 +671,12 @@ func _hero_j() -> Dictionary:
 	for k: String in ["slash", "dodge", "hurt", "drink", "harvest", "combo", "counter", "bright"]:
 		out[k] = journey.get(k, 0)
 	return out
+
+
+## --seq=<dir> [--every=N]: every N-th frame as a jpg (A2; ffmpeg joins them).
+func _save_seq() -> void:
+	if not Probe.args.has("seq") or Engine.get_process_frames() % int(Probe.value("every", "6")) != 0:
+		return
+	var dir := Probe.value("seq")
+	DirAccess.make_dir_recursive_absolute(dir)
+	get_viewport().get_texture().get_image().save_jpg("%s/%06d.jpg" % [dir, Engine.get_process_frames()], 0.8)
