@@ -130,7 +130,15 @@ func _build(baked: Node3D) -> void:
 	var mill := Node3D.new()
 	mill.transform = site * Transform3D(Basis(Vector3.UP, PI / 2), MILL + Vector3(0, WATER + 0.55, 0))
 	add_child(mill)
-	make("mill_frame", mill)
+	var frame := make("mill_frame", mill)
+	var flowing := WaterDraw.water_mat(Color(0.62, 0.84, 0.9), false)  # the flume's water and the falling sheet move (the stream shader, by position: the glb has no UVs)
+	flowing.set_shader_parameter("by_pos", 1)
+	for mi: Node in frame.find_children("*", "MeshInstance3D", true, false):
+		var m := (mi as MeshInstance3D).mesh
+		for i: int in (m.get_surface_count() if m else 0):
+			var src := m.surface_get_material(i)
+			if src and src.resource_name == "water":
+				(mi as MeshInstance3D).set_surface_override_material(i, flowing)
 	_wheel = make("mill_wheel", mill)
 	_boat = make("boat", self)
 	_boat.transform = site * Transform3D(Basis(Vector3.UP, 0.08), BOAT + Vector3(0, WATER, 0))
