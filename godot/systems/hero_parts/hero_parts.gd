@@ -110,12 +110,16 @@ func _apply_cheeks() -> void:
 				_skin = f
 		if _skin.is_empty():
 			return
-		_skin_rest = (_skin.rest as PackedVector3Array).duplicate()
-		_skin_normal = ((_skin.arrays as Array)[Mesh.ARRAY_NORMAL] as PackedVector3Array).duplicate()
+		var m0: ArrayMesh = _skin.mesh  # the baked mesh is shared: a later rig (a new game) reads it back already pushed, so keep the pre-cheek face on it
+		if not m0.has_meta("cheek_rest"):
+			m0.set_meta("cheek_rest", (_skin.rest as PackedVector3Array).duplicate())
+			m0.set_meta("cheek_normal", ((_skin.arrays as Array)[Mesh.ARRAY_NORMAL] as PackedVector3Array).duplicate())
+		_skin_rest = (m0.get_meta("cheek_rest") as PackedVector3Array).duplicate()
+		_skin_normal = (m0.get_meta("cheek_normal") as PackedVector3Array).duplicate()
 		for n in Cheek.IDX.size():  # another face (not the character.js grid): leave it alone
 			var i: int = Cheek.IDX[n]
 			if _skin_rest[i].distance_to(Vector3(Cheek.BASE[n * 3], Cheek.BASE[n * 3 + 1], Cheek.BASE[n * 3 + 2])) > 1e-3:
-				push_warning("HeroParts: face skin differs from hero_cheek_data, cheek off DBG n=%d i=%d got=%s want=%s faces=%d" % [n, i, _skin_rest[i], Vector3(Cheek.BASE[n * 3], Cheek.BASE[n * 3 + 1], Cheek.BASE[n * 3 + 2]), rig._faces.size()])
+				push_warning("HeroParts: face skin differs from hero_cheek_data, cheek off")
 				_skin = {}
 				_skin_rest = PackedVector3Array()
 				return
