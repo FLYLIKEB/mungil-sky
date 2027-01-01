@@ -1,6 +1,6 @@
 // Integration sheet: the same autoplay points on every lead build, side by side with the build before.
-// node tools/integration_sheet.cjs <build name, e.g. mungil-034354> [autoplay seconds=480] [story points=18] [gotos=duel,duel.mujin,duel.rikyu,water,guest]
-// Short pass (low battery): node tools/integration_sheet.cjs <build> 150 6 duel,duel.mujin
+// node tools/integration_sheet.cjs <build name, e.g. mungil-034354> [autoplay seconds=480] [story points=18] [gotos=a|b|label=@x,y,z,yaw,island]
+// Short pass (low battery): node tools/integration_sheet.cjs <build> 150 6 "duel|duel.mujin"
 // Wrap it: run-slot.sh node tools/integration_sheet.cjs mungil-XXXXXX
 // Part A: a fresh journey on 50901 (headless Chromium 390x844, no save), the title's ▷ (tour on), and a shot the first
 //   time each speaker talks and each new story caption shows (so the points follow the story, not the clock).
@@ -13,7 +13,7 @@ const ROOT = '/Users/jwp/Developer-Previews/mungil-godot';
 const OUT = ROOT + '/bundles/integration-sheets', LEAD = ROOT + '/live/tune-lead.json';
 const [build, secs] = [process.argv[2], +process.argv[3] || 480];
 if (!build) { console.error('usage: integration_sheet.cjs <build> [seconds]'); process.exit(2) }
-const GOTOS = (process.argv[5] || 'vista,cast.elder,cast.merchant,cast.sanha,water,duel.mujin,duel,duel.rikyu,guest,cast.sixth').split(',').filter(Boolean);
+const GOTOS = (process.argv[5] || 'vista|cast.elder|cast.merchant|cast.sanha|water|duel.mujin|duel|duel.rikyu|guest|cast.sixth|끊긴_다리_다리목에서=@-30.87,29.6,-20.66,-2.4435,0').split(/\|/).filter(Boolean);  // | between points (an @ point has commas); a label=goto names the shot
 const MAX_A = +process.argv[4] || 18;  // story points kept from part A
 const dir = `${OUT}/shots/${build}`;
 fs.mkdirSync(dir, { recursive: true });
@@ -59,10 +59,11 @@ const slug = s => s.replace(/[\s/\\:·「」"'?!.,…]+/g, '_').slice(0, 24);
   for (let i = 0; i < 160 && !(await q.evaluate(() => !!document.getElementById('ruinsSkip'))); i++) await q.waitForTimeout(250);
   await q.waitForTimeout(3000); await q.evaluate(() => { const e = document.getElementById('ruinsSkip'); if (e) e.click() });
   await q.waitForTimeout(8000);
-  for (const g of GOTOS) {
+  for (const e of GOTOS) {
+    const [g, name] = e.includes('=') ? e.split('=').reverse() : [e, 'goto_' + e];  // label=goto, e.g. 끊긴_다리=@x,y,z,yaw,island
     fs.writeFileSync(LEAD, JSON.stringify({ ...tpl, goto: g + '#' + Date.now() }));
     await q.waitForTimeout(7000);
-    await shot(q, 'goto_' + g);
+    await shot(q, name);
   }
   fs.writeFileSync(LEAD, '{}');
   await q.close();
