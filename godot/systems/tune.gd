@@ -99,6 +99,7 @@ func _init(g: Node) -> void:
 	_key("ui.text", "글자 크기 (배수)", 0.4, 3, 1.0)
 	_key("sound.volume", "전체 소리 (0~1)", 0, 1, 1.0)
 	_key("time.night", "밤 정도 0~1 (-1 = 원래)", -1, 1, -1.0)
+	_key("night.dark", "밤 어둡기 (0 = 원본 밤, 1 = 아주 캄캄; 등불·화덕은 그대로)", 0, 0.95, 0.6)
 	_key("time.warmth", "노을 따뜻함 0~1 (-1 = 원래)", -1, 1, -1.0)
 	_key("look.new", "새 모습 켜기 (0 = 원본, 1 = 새 모습)", 0, 1, 0.0)
 	_key("goto", "문길 위치: 섬 이름 또는 섬.fire|spring|den|resident", 0, 0, "")
@@ -162,7 +163,7 @@ func apply(data: Dictionary) -> void:
 	var groups := {}
 	for k: String in changed:
 		groups[k.get_slice(".", 0)] = true
-	if groups.has("sun") or groups.has("ambient") or groups.has("fog") or groups.has("sky") or groups.has("time"):
+	if groups.has("sun") or groups.has("ambient") or groups.has("fog") or groups.has("sky") or groups.has("time") or groups.has("night"):
 		_day.turn = Vector2(_num("sun.angle"), _num("sun.height"))
 		_day.force_warmth = _num("time.warmth")
 		_day.force_night = _num("time.night")
@@ -249,12 +250,11 @@ func _day_num(k: String, hour_value: float) -> float:
 ## sun.angle / sun.height go through Daylight.turn (sun, sky sunDir, shadow, leaf slope together);
 ## time.warmth / time.night through Daylight.force_* (sky, fog, sun, fill, clouds, lanterns).
 func _overlay() -> void:
-	if _applied.is_empty():
-		return
 	var rs := RenderingServer
 	var d := _day
-	rs.global_shader_parameter_set(&"three_sun_color", _day_of("sun.color", d.sun_color) * d.sun_intensity * _num("sun.energy"))
-	var e := d.hemi_intensity * _num("ambient.energy")
+	var dark := 1.0 - _num("night.dark") * clampf(d.night, 0.0, 1.0)  # moonlight: land, trees, people; lanterns and fires glow on their own
+	rs.global_shader_parameter_set(&"three_sun_color", _day_of("sun.color", d.sun_color) * d.sun_intensity * _num("sun.energy") * dark)
+	var e := d.hemi_intensity * _num("ambient.energy") * dark
 	rs.global_shader_parameter_set(&"three_hemi_sky", _day_of("ambient.sky", d.hemi_sky) * e)
 	rs.global_shader_parameter_set(&"three_hemi_ground", _day_of("ambient.ground", d.hemi_ground) * e)
 	if _moved("fog.color"):
