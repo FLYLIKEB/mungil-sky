@@ -150,6 +150,12 @@ func _process(_d: float) -> bool:
 			var moon_at: Vector3 = cam.global_position + _day().moon_dir * 150.0
 			var him := Vector3(g.player.x, g.player.y + 0.6, g.player.z)
 			ok(cam.is_position_in_frustum(moon_at) and cam.is_position_in_frustum(him), "the last shot holds him and the moon")
+			var was: Vector2 = _day().turn
+			_day().turn = Vector2(70.0, -27.0)  # the owner's house template (sun.angle 70, sun.height -27)
+			_day().compute()
+			ok(_day().moon_dir.y >= sin(SkyState.MOON_MIN) - 0.01 and _day().moon_dir.is_equal_approx(_day().moon_dir.normalized()), "a template's sun turn leaves the moon high (%.2f)" % _day().moon_dir.y)
+			_day().turn = was
+			_day().compute()
 			step = 8
 			at = n + int((VistaTea.DONE - VistaTea.VIEW) * 60)
 		8:
