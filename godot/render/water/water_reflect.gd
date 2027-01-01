@@ -143,6 +143,7 @@ func _find_planes() -> void:
 		var mi := n as MeshInstance3D
 		if mi.mesh == null:
 			continue
+		if mi.mesh.get_surface_count() == 0: print("DBG empty planes ", mi.get_path())
 		var sm := mi.mesh.surface_get_material(0) as ShaderMaterial
 		if sm == null or not _streams.has(sm):
 			continue
@@ -191,6 +192,7 @@ func _main_only(g: GeometryInstance3D) -> bool:
 		return true
 	var m: Material = g.material_override
 	if m == null and g is MeshInstance3D and (g as MeshInstance3D).mesh:
+		if (g as MeshInstance3D).mesh.get_surface_count() == 0: print("DBG empty ", g.get_path(), " ", (g as MeshInstance3D).mesh)
 		m = (g as MeshInstance3D).mesh.surface_get_material(0)
 	elif m == null and g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh and (g as MultiMeshInstance3D).multimesh.mesh:
 		m = (g as MultiMeshInstance3D).multimesh.mesh.surface_get_material(0)
