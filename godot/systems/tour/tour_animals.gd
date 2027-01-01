@@ -141,3 +141,26 @@ func _alone(home: int, st: Vector3, self_a: Variant) -> bool:
 		if gap < minf(4.1, mine + 0.3) and not (o.knees.size() > 0 and gap > 2.6) and not space.fox.pose(home, st, o.root.position, "back").is_empty():
 			return false
 	return true
+
+
+## autoplay-story (TourExt.systems.cliff_edge): the n-th nearest rim spot the
+## walker can reach in a straight line, with the outward direction to step off.
+## high (빈 다실): only spots near the summit lobe. null = no reachable rim.
+func cliff_edge(home: int, n: int, high: bool) -> Variant:
+	if player == null:
+		return null
+	var c := Terrain.island(home)
+	var me := Wildlife.at(player)
+	var spots: Array = []
+	for k in 24:
+		var ang := k * TAU / 24.0
+		if high and absf(wrapf(ang - float(Terrain.PLANS[home][2]) * Terrain.RAD, -PI, PI)) > PI / 3.0:
+			continue
+		var r := Terrain.radius(home, ang) - 1.0
+		var st := Vector3(c.x + r * cos(ang), me.y, c.z + r * sin(ang))
+		if space.fox.safe(home, st) and space.fox.clear(home, me, st):
+			spots.append({"x": st.x, "z": st.z, "ox": cos(ang), "oz": sin(ang), "d": FoxSpace.distance(me, st)})
+	if spots.is_empty():
+		return null
+	spots.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.d < b.d)
+	return spots[n % spots.size()]

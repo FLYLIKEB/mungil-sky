@@ -39,6 +39,9 @@ var sea := SeaQuests.new()  # design/sea.md S1·S3: sea errands, their things an
 var fish_ring := FishRing.new()  # design/sea.md S2
 var _talk: Array = []  # main.js lines: [[speaker, line], ...] while mode is 'talk'
 var _line := 0
+var _reading: Dictionary = {}  # autoplay-story: the voiced talk line
+var _line_age := 0.0
+var _line_need := 0.0
 var _notice := 0.0  # main.js noticeUntil (#toast)
 var tour: Tour
 var lily := Lily.new()  # lily.js: the lotus dial, goal peek (ui/lily.gd)
@@ -187,7 +190,13 @@ func _ready() -> void:
 	if ext_on:
 		tour.wildlife = tour_animals
 		tour.ext = TourExt.new(tour_animals)
+		tour.ext.landings = int(Probe.value("landings", "0"))  # autoplay-story: --landings=4 puts the free swim on the first landing
 	tour.can_parry = Journey.can_parry
+	if get_tree().root.get_meta(&"mg_tour", false):  # autoplay-story: the prologue was on ▷ 자동
+		get_tree().root.remove_meta(&"mg_tour")
+		_toggle_tour(true)
+	if mode == "intro" and Probe.value("autoplay") == "1":
+		_on_pressed.call_deferred("start")  # --autoplay=1: the title's 시작 without a hand (captures)
 	if Probe.args.has("tour"):
 		var start: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Probe.value("tour")))
 		_set_journey(start.j)
@@ -211,6 +220,9 @@ func _ready() -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	# autoplay-story: a touch or click on the game hands control back (main.js pointerdown stops the tour).
+	if tour.running and mode == "play" and (e is InputEventScreenTouch or e is InputEventMouseButton) and e.is_pressed():
+		_toggle_tour(false)
 	if garden:
 		return  # GardenMaking takes the touches
 	if tea and str(journey.get("phase", "")) != "":
@@ -273,6 +285,8 @@ func _show_launch() -> void:
 func _on_pressed(id: String) -> void:
 	if mode == "play" and lily.press(id):
 		return
+	if tour.running and mode == "play" and not id in ["tour", "stopTrip"]:
+		_toggle_tour(false)  # main.js pointerdown on any button but #tour/#stopTrip
 	match id:
 		"hour":  # main.js $('hour').onclick: next hour, then save()
 			if mode == "play":
@@ -412,12 +426,70 @@ func _press(id: String) -> void:
 		_jump()
 	if combat and id in ["cut", "heavy", "roll"]:
 		combat.press(id)
+	# autoplay-story: the rest of main.js's buttons the tour presses (autoplay.js phase/talk branches).
+	match id:
+		"use":
+			_use()
+		"nextLine":
+			_next_line()
+		"leave":
+			if tea:
+				tea.leave()
+		"openHall", "quietHall":
+			_repair("open" if id == "openHall" else "quiet")
+		_:
+			if tea and Tea.TEAS.has(id):
+				tea.pick(id)
+
+
+## main.js interact() for the tour's "use": gather at the spring, the fire, a sea talk.
+## ponytail: questTalk / witness memories / guest conversation are not ported (B7); those stops only pass.
+func _use() -> void:
+	match Tour.near(player, journey):
+		"pick":
+			_gather()
+		"fire":
+			if tea:
+				tea.open_fire(player.ground, player.won)
+		_:
+			_interact(true)
+
+
+## journey.js gather() + main.js interact 'pick': announce, cue.
+func _gather() -> void:
+	var g := player.ground
+	journey.herbs = bool(journey.get("herbs", false)) or g == 4
+	journey.spring = bool(journey.get("spring", false)) or g == 5
+	var regrow: Array = journey.get("regrow", [])
+	if g < regrow.size():
+		regrow[g] = 9.0
+	journey.harvest = 0.65
+	journey.leaves = int(journey.get("leaves", 0)) + (3 if g == 4 else 1)
+	journey.water = int(journey.get("water", 0)) + (4 if g == 5 else 1)
+	_announce("약초섬 · 세 묶음을 얻었다" if g == 4 else "돌샘 · 샘물 네 병을 채웠다" if g == 5 else "찻잎 한 묶음과 맑은 샘물을 얻었다")
+	Audio.cue("pick")
+
+
+## story.js repair() + main.js openHall/quietHall.
+func _repair(style: String) -> void:
+	if str(journey.get("phase", "")) != "build" or int(journey.get("build", 0)) >= 3 or int(journey.get("timber", 0)) <= 0:
+		return
+	var felled: Array = journey.get("felled", []) if journey.get("felled") is Array else []
+	if felled.size() > int(journey.get("pineUsed", 0)):
+		journey.pineUsed = int(journey.get("pineUsed", 0)) + 1
+	journey.timber = int(journey.timber) - 1
+	journey.build = int(journey.get("build", 0)) + 1
+	if journey.build == 3:
+		journey.style = style
+		journey.phase = ""
+		_announce("등불이 켜졌다 · 화로에서 차를 우리세요")
+	Audio.cue("build")
 
 
 ## main.js interact(): talk to the villager when a sea errand is theirs (design/sea.md §3).
 ## ponytail: only the sea errands talk here; B7 ports interact()/questTalk for the rest.
-func _interact() -> void:
-	if not _talk.is_empty() or tour.running:
+func _interact(by_tour := false) -> void:
+	if not _talk.is_empty() or (tour.running and not by_tour):
 		return
 	var lines := sea.talk(sea.near(player), player)
 	if lines.is_empty():
@@ -428,6 +500,14 @@ func _interact() -> void:
 	Hud.put("talk", "hidden", false)
 	Hud.put("hud", "hidden", true)
 	_next_line()
+
+
+## journey.js places[ground].fire (the camp fire when in the air).
+func _fire() -> Vector3:
+	if player.ground <= 0 or Tour.world.is_empty():
+		return FIRE
+	var f: Dictionary = Tour.world.places[player.ground].fire
+	return Vector3(float(f.x), float(f.y), float(f.z))
 
 
 ## main.js nextLine()
@@ -442,10 +522,18 @@ func _next_line() -> void:
 	Hud.put("line", "text", str(entry[1]))
 	Hud.label("nextLine", "마치기" if _line == _talk.size() else "다음", " · E")
 	Audio.cue("book")
+	# autoplay-story: every line is voiced (AI voice, live when no clip); a new line stops the old one.
+	Audio.pause(_reading)
+	_line_age = 0.0
+	_line_need = minf(7.0, maxf(2.4, 1.4 + str(entry[1]).length() * 0.085))  # reading time for the subtitle
+	_reading = Sound.make_line(str(entry[0]), str(entry[1]), _line_need)
+	Audio.speak(_reading)
 
 
 ## main.js $('bye').onclick (the save itself is the lead's save path)
 func _bye() -> void:
+	Audio.pause(_reading)
+	_reading = {}
 	_talk = []
 	Hud.put("talk", "hidden", true)
 	Hud.put("hud", "hidden", false)
@@ -538,14 +626,24 @@ func _process(dt: float) -> void:
 				Tea.tick_timers(journey, dt)
 				Tea.tick_phase(journey, dt)
 			if str(journey.get("phase", "")) != "":
-				tea.brew(0)
+				tea.brew(maxi(0, player.ground))  # autoplay-story: the tour brews at every island's fire
 			tea_hud.show()  # main.js showCamp() every frame (Hud.put drops unchanged values)
 		player.diving = Input.is_action_pressed("jump") and not brewing  # main.js keys.has('Space')
 		pressed.clear()
 		var active: bool = combat != null and str(journey.get("phase", "")) == ""
 		if combat:
 			combat.begin(dt, active)  # main.js combatStep before the frame
-		var travel: Variant = tour.update(dt, player, journey, "play") if tour.running else null
+		# autoplay-story: a talk advances once its subtitle had time to be read and the voice is done
+		# (main.js mode 'talk' → tour nextLine); the walk waits while someone speaks.
+		var travel: Variant = null
+		if tour.running and not _talk.is_empty():
+			_line_age += dt
+			if _line_age >= _line_need and not Audio.dialogue_busy():
+				tour.update(dt, player, journey, "talk")
+		elif tour.running:
+			travel = tour.update(dt, player, journey, "play")
+		if tour.running and GameInput.move_vector().length() > 0.3:
+			_toggle_tour(false)  # main.js pointerdown on #stick: the user takes over
 		lily.update(dt, tour.running)
 		if Probe.value("tourlog") == "1" and tour.running:
 			_tour_log()
@@ -575,7 +673,7 @@ func _process(dt: float) -> void:
 		if garden:
 			garden.set("aspect", aspect)  # GardenMaking / GardenPottery move the camera between their stations
 		elif brewing:
-			var eye: Array[Vector3] = Tea.camera(FIRE, journey, aspect, tea.lesson)
+			var eye: Array[Vector3] = Tea.camera(_fire(), journey, aspect, tea.lesson)
 			cam.global_position = eye[0]
 			cam.look_at(eye[1], Vector3.UP)
 		else:

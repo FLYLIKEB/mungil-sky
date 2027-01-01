@@ -14,6 +14,7 @@ extends RefCounted
 ##   farewell(species) -> bool          spring-flight.js farewell still playing
 ##   sea_open(j, quest) -> bool         sea quest open ('찻짐', '오리베', '도공')
 ##   cliff_edge(home, n, high) -> {x, z, ox, oz} | null   n-th edge, outward direction
+##   (autoplay-story) the free swim "바다 헤엄" needs only cliff_edge
 ##   sea_items(j, quest) -> [{x, z, deep}]               what is still on the sand
 ##   school(j) -> {x, z, rest} | null   fish school around the buoy
 ##   wall(p, n) -> {dx, dz} | null      n-th nearest wall (n = 0 is the original waterTarget)
@@ -22,7 +23,7 @@ extends RefCounted
 ##   caddy(j, tea) -> bool              that tea is in the caddy (§1 #9)
 
 const RESIDENT_WAIT := 10.0  # coordinator: at most 10 s at an empty den (the table's 20-90 s was idle time)
-const PREFIXES := ["교감", "바다로", "바다 의뢰", "물고기 떼", "벼랑 오르기", "다원", "제다", "흙", "물레", "가마"]
+const PREFIXES := ["교감", "바다로", "바다 헤엄", "바다 의뢰", "물고기 떼", "벼랑 오르기", "다원", "제다", "흙", "물레", "가마"]
 
 var systems: Object
 var coop := false  # main.js coop.enabled: sea and cliff rows are left out
@@ -46,6 +47,12 @@ var _items := -1
 var _stage := ""
 var _wet := false
 var _missing := ""
+var landings := 0  # autoplay-story: plan() calls, for the free swim's turn
+var _swim_dir := Vector2.ZERO
+
+const FREE_SWIM := 5  # every 5th landing (5 and 6 islands share no factor: every island gets its turn)
+const SWIM_EVEN := 9.0  # s of even surface swimming: fish_ring.gd needs 8 s at 4..7 m/s
+const SWIM_PACE := 0.8  # stick length: swim_step 7 m/s × 0.8 = 5.6 m/s
 
 
 func _init(game: Object = null) -> void:
@@ -74,6 +81,7 @@ func _fresh() -> void:
 	_item = 0
 	_items = -1
 	_stage = ""
+	_swim_dir = Vector2.ZERO
 
 
 func handles(label: String) -> bool:
@@ -130,6 +138,11 @@ func plan(tour: Tour, p: Object, j: Dictionary) -> void:
 			var at := tour.tasks.find("차 한 잔")
 			for l: String in ["제다 · 녹차", "다원 · 따기 · 재래종"]:
 				tour.tasks.insert(at if at >= 0 else maxi(0, tour.tasks.find("출발")), l)
+	# autoplay-story: now and then a swim with no errand — off the rim, along the shore
+	# beside the school, one dive, then the cliff (the quest rows bring their own 바다로).
+	landings += 1
+	if landings % FREE_SWIM == 0 and not coop and sea_off != tour.laps and not tour.tasks.has("바다로") and not add.has("바다로") and int(Tour._n(p.get("ground"))) >= 0:
+		add.append_array(["바다로", "바다 헤엄", "벼랑 오르기"])
 	var end := tour.tasks.find("출발")
 	for l: String in add:
 		tour.tasks.insert(end if end >= 0 else tour.tasks.size(), l)
@@ -360,6 +373,8 @@ func water(tour: Tour, p: Object, j: Dictionary, dt: float) -> Variant:
 	if not TourTable.sea(l):
 		return null
 	tour.label = l
+	if l == "바다 헤엄":
+		return _swim(tour, p, dt)
 	if l == "바다로":
 		plunging = false
 		_wet = true
@@ -384,6 +399,27 @@ func water(tour: Tour, p: Object, j: Dictionary, dt: float) -> Variant:
 	if tour.age > 9.0:  # 답례 in the water: nothing to do until the climb
 		_finish(tour, "물속")
 	return null
+
+
+## The free swim: a straight, even line along the shore (the school joins a
+## new swimmer for 16 s), one dive, done; "벼랑 오르기" then climbs back.
+func _swim(tour: Tour, p: Object, dt: float) -> Variant:
+	_wet = true
+	sea.stage = "헤엄"
+	tour.age += dt
+	if _swim_dir == Vector2.ZERO:
+		var w := Tour.water_target(p)
+		var side := 1.0 if (_lap + landings) % 2 == 0 else -1.0  # left or right along the shore, in turn
+		_swim_dir = (Vector2(-float(w.dz), float(w.dx)) * side - Vector2(float(w.dx), float(w.dz)) * 0.3).normalized() * SWIM_PACE
+	if _sub == 0 and tour.age >= SWIM_EVEN:
+		_sub = 1
+		tour._act("jump", 1.3)  # flight.js action(): a swimmer dives (1.15 s)
+		return {"x": _swim_dir.x, "z": _swim_dir.y}
+	if _sub >= 1:
+		_swim_dir = Vector2.ZERO
+		_finish(tour)
+		return null
+	return {"x": _swim_dir.x, "z": _swim_dir.y}
 
 
 func _salvage(tour: Tour, p: Object, j: Dictionary, quest: String, dt: float) -> Variant:

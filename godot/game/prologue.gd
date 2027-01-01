@@ -27,7 +27,7 @@ var flight := 0.0
 var age := 0.0
 var dir := 0
 var walking := false
-var automatic := false  # main.js tour.running while in the prologue
+var automatic := Probe.value("autoplay") == "1"  # main.js tour.running while in the prologue (autoplay-story: --autoplay=1 starts it)
 var t := 0.0
 var data: Dictionary = {}  # the save being played (SaveStore.read().data)
 var _pp: Dictionary
@@ -181,6 +181,7 @@ func _end(completed: bool) -> void:
 			(data.j as Dictionary).bridgeLily = true
 		SaveStore.write(data)
 	get_tree().root.set_meta(&"mg_mode", "play")
+	get_tree().root.set_meta(&"mg_tour", automatic)  # autoplay-story: main.js toggleTour is global, the tour goes on in Soljae
 	get_tree().change_scene_to_file.call_deferred("res://game/soljae.tscn")
 
 

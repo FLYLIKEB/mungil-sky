@@ -41,7 +41,7 @@ const SMALL := {
 	2: ["붉은여우", "산새", "물고기(개울)"], 3: ["산토끼", "산새", "물고기(개울)"],
 	4: ["붉은여우", "산새", "물고기(개울)"], 5: ["산토끼", "산새", "물고기(개울)"],
 }
-const SEA := ["바다로", "바다 의뢰", "물고기 떼", "벼랑 오르기"]
+const SEA := ["바다로", "바다 헤엄", "바다 의뢰", "물고기 떼", "벼랑 오르기"]
 const FIGHTS_AFTER := [0, 1, 2, 4, 5]  # §1 #5, j.finished
 
 const ROWS := [
@@ -112,6 +112,8 @@ static func timeout(r: Array, label: String) -> float:
 		return 15.0
 	if label == "바다 의뢰 · 답례":
 		return 9.0
+	if label == "바다 헤엄":
+		return 20.0  # autoplay-story: on land (a rescue) it only waits this long
 	return float(r[4])
 
 
