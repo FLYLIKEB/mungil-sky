@@ -21,7 +21,8 @@ const MOON_LABELS := {"soljae": "달맞이 · 솔재 벼랑", "herb": "달맞이
 const MOON_BACK := 4.0  # m behind him, straight away from the moon (the portrait frame is only ~23 deg wide)
 const MOON_UP := 0.6
 const MOON_SIDE := 1.2  # m to his right: past the 솔재 pine's crown (three rims seen clear at night, 390x844)
-const MOON_SIDES := {"stone": -0.95}  # 돌샘: a crown stands at his left there, the lens goes over his left shoulder
+const MOON_SIDES := {"stone": -0.95}  # 돌샘: a crown stands at his left, the lens goes over his left shoulder
+const MOON_LIFT := {"herb": 1.0}  # m up: 약초섬 끝 has a rock right behind him, the lens looks over it
 const REACH := 1.6  # m from the mat's centre
 const SIT := Vector3(0, 0, -0.15)  # where he kneels, in the spot's frame (+Z looks out)
 const FOX := Vector3(-0.85, 0, -0.05)  # the fox's place, at his left
@@ -234,8 +235,9 @@ func _ready() -> void:
 	_steam.lifetime = 1.6
 	_steam.emitting = false
 	var q := QuadMesh.new()
-	q.size = Vector2(0.06, 0.06)
+	q.size = Vector2(0.1, 0.1)
 	var sm := StandardMaterial3D.new()
+	sm.albedo_texture = MakingStage._puff()  # a soft round puff, not a square
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
@@ -437,7 +439,7 @@ func camera(cam: Camera3D, aspect: float) -> void:
 			var sky: Vector3 = NightPlay.day().moon_dir
 			var him := _at * Vector3(-0.3, MOON_UP, SIT.z)
 			var away := Vector3(sky.x, 0.0, sky.z).normalized()
-			var e := him - away * MOON_BACK - away.cross(Vector3.UP) * float(MOON_SIDES.get(id, MOON_SIDE))
+			var e := him - away * MOON_BACK - away.cross(Vector3.UP) * float(MOON_SIDES.get(id, MOON_SIDE)) + Vector3.UP * float(MOON_LIFT.get(id, 0.0))
 			eye = eye.lerp(e, k)
 			look = look.lerp(e + ((him - e).normalized() + sky).normalized() * 4.0, k)
 		else:

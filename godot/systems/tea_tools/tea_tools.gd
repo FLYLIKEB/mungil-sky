@@ -8,6 +8,7 @@ class_name TeaTools
 
 const NAMES := ["brazier", "kettle", "whisk", "basket", "seedling", "bucket", "yoke", "kiln"]
 const DIR := "res://assets/tea_tools/tool_%s.glb"
+const TINT := {"leaf": Color(0.2, 0.42, 0.08)}  # the seedling's leaves: a young bright green beside the old bush (the glb's own leaf is the bush's dark leaf)
 
 
 static func make(name: String, parent: Node3D, at := Vector3.ZERO, rot := Vector3.ZERO, soot: Array[ShaderMaterial] = []) -> Node3D:
@@ -17,6 +18,12 @@ static func make(name: String, parent: Node3D, at := Vector3.ZERO, rot := Vector
 	n.rotation = rot
 	parent.add_child(n)
 	MakingStage.relight(n, soot)
+	for mi: Node in n.find_children("*", "MeshInstance3D", true, false):  # a small thing under the grass reads darker than its colour
+		for i: int in (mi as MeshInstance3D).mesh.get_surface_count():
+			var src := (mi as MeshInstance3D).mesh.surface_get_material(i)
+			var sh := (mi as MeshInstance3D).get_surface_override_material(i) as ShaderMaterial
+			if src and sh and TINT.has(src.resource_name):
+				sh.set_shader_parameter("albedo", TINT[src.resource_name])
 	if n.is_inside_tree():
 		ink(n)
 	else:
