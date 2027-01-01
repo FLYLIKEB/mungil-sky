@@ -453,6 +453,8 @@ func craft(j: Dictionary, home: int, label: String) -> Variant:
 		return TearoomDecor.spot(j, home) if game != null else null  # issue 7: one press at the deck, the tour sets out the newest things
 	if label == "밤 · 등롱":
 		return game.night.spot(home) if game != null and game.get("night") != null else null  # issue 8: at the post, the hour turns to 저녁 and the lanterns go out and back
+	if label.begins_with("묵념"):
+		return WarTraces.spot(home) if game != null else null  # issue 12: behind the spears by the old bridgehead
 	if label.begins_with("쉼"):
 		return RestSpots.spot(home, game.player) if game != null else null  # issue 11: at the 평상 (round to its front), one sit a lap
 	if label.begins_with("돌탑"):

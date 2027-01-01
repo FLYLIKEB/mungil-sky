@@ -61,6 +61,7 @@ func _ready() -> void:
 	game.add_child(sea)
 	giant = RideGiant.new()
 	giant.setup(Vector3(out.x, CloudSea.TOP, out.y), RideDragonLook.new(_material()))
+	_skin({})
 	game.add_child(giant)
 	giant.mounted.connect(_mounted)
 	giant.dismounted.connect(_dismounted)
@@ -78,6 +79,7 @@ func configure(v: Dictionary) -> void:
 	look.wave = float(v.get("ride.wave", 5.0))
 	look.wave_len = float(v.get("ride.wave_len", 40.0))
 	look.mane_sway = float(v.get("ride.mane", 1.0))
+	_skin(v)
 	if not enabled and giant.riding():
 		giant.leap_off()
 
@@ -106,9 +108,12 @@ func _cond(c: Dictionary) -> bool:
 	for k: String in c:
 		var v := str(c[k])
 		match k:
-			"cast_done":
+			"cast_done":  # the meetings heard: the save's castHeard (id → count, autoplay stage15), so a reload keeps the stage
 				var cast: Cast = game.get("cast")
-				if cast == null or not cast.finished(v):
+				var heard: Variant = j.get("castHeard")
+				var need := maxi(1, (cast.person(v).talk as Array).size()) if cast and not cast.person(v).is_empty() else 1
+				var got := int((heard as Dictionary).get(v, 0)) if heard is Dictionary else (int(cast.progress.get(v, 0)) if cast else 0)
+				if got < need:
 					return false
 			"duel":
 				if not (j.get("duels") is Dictionary and (j.duels as Dictionary).get(v) == true):
@@ -338,12 +343,12 @@ func _process(dt: float) -> void:
 	elif giant.state == "come" and giant.back().origin.distance_to(Vector3(p.x, p.y, p.z)) < NEAR_CAM and p.ground >= 0:
 		_frame(cam, p, giant.back().origin, dt)
 	elif _watch and _shot_t > 0.0:  # set down by the gate: him, and it going
-		_frame(cam, p, giant.head, dt, true)
+		_frame(cam, p, giant.head, dt, "beside")
 	elif giant.state == "hold" and _shot_t > 0.0:
-		_frame(cam, p, giant.head if giant.holding == "drink" else giant.back().origin, dt)
+		_frame(cam, p, giant.head if giant.holding == "drink" else giant.back().origin, dt, "side" if giant.holding == "drink" else "")
 	elif giant.state == "swim" and _scene == "glimpse" and _glimpse_near(p) != Vector3.INF and _glimpse_seen < 5.0:
 		_glimpse_seen += dt
-		_frame(cam, p, _glimpse_near(p), dt)
+		_frame(cam, p, _glimpse_near(p), dt, "high")
 	else:
 		_eye = Vector3.INF
 
@@ -370,7 +375,7 @@ func _glimpse_near(p: Player) -> Vector3:
 
 
 ## Him and it: from behind and above him (over the summit pines), him in front, it beyond.
-func _frame(cam: Camera3D, p: Player, target: Vector3, dt: float, beside := false) -> void:
+func _frame(cam: Camera3D, p: Player, target: Vector3, dt: float, how := "") -> void:
 	var me := Vector3(p.x, p.y, p.z)
 	var to := Vector3(target.x - me.x, 0.0, target.z - me.z)
 	to = to.normalized() if to.length() > 0.5 else Vector3(0, 0, 1)
@@ -378,7 +383,32 @@ func _frame(cam: Camera3D, p: Player, target: Vector3, dt: float, beside := fals
 	var far := smoothstep(12.0, 40.0, Vector2(target.x - me.x, target.z - me.z).length())  # far (glimpse): low over his shoulder, on it
 	var eye := me - to * lerpf(5.5, 4.0, far) + side * 0.8 + Vector3(0, lerpf(6.5, 2.0, far), 0)
 	var at := me.lerp(target, lerpf(0.3, 1.0, far)) + Vector3(0, 0.2, 0)
-	if beside:  # just off its back: its body runs through behind him, so from the side
+	if how == "high":  # glimpse: broadside and high over the cloud sea, on the middle of what shows above it
+		var up: Array[Vector3] = []
+		for k in range(0, giant.spine.size(), 3):
+			if giant.spine[k].y > CloudSea.TOP - 2.5 and giant.spine[k].distance_to(me) < 140.0:
+				up.append(giant.spine[k])
+		if up.size() >= 2:
+			var mid := Vector3.ZERO
+			for q: Vector3 in up:
+				mid += q / up.size()
+			var along := up[0] - up[up.size() - 1]
+			var s := Vector3(along.x, 0.0, along.z).normalized().cross(Vector3.UP).normalized()
+			if s.dot(me - mid) > 0.0:  # from out over the cloud sea, looking back at it against the mountain: no pines in the way
+				s = -s
+			var span := maxf(along.length(), 20.0)
+			eye = mid + s * clampf(span * 0.9, 26.0, 60.0) + Vector3(0, 9.0, 0)  # the whole risen length across the frame
+			at = mid
+			me = at
+	elif how == "side":  # drinking: side on to its head bowed to the water, from his side of it
+		var fwd := Vector3(giant.forward.x, 0.0, giant.forward.z).normalized()
+		var s := fwd.cross(Vector3.UP).normalized()
+		if s.dot(me - target) < 0.0:
+			s = -s
+		eye = target + s * 9.0 + fwd * 3.0 + Vector3(0, 4.5, 0)  # beside its face, a little ahead: the head bowed at the channel's end
+		at = target - Vector3(0, 0.6, 0)
+		me = at  # keep the clear line to its head, not to him
+	elif how == "beside":  # just off its back: its body runs through behind him, so from the side
 		eye = me + to * 7.0 + side * 4.0 + Vector3(0, 2.5, 0)  # ahead of him, looking back at him under its passing body
 		at = me + Vector3(0, 1.0, 0)
 	for k in 10:  # up until nothing of the ground stands between the eye and him or it
@@ -542,9 +572,44 @@ func _material() -> Material:
 	var m := src.duplicate() as ShaderMaterial
 	var sh := Shader.new()
 	sh.code = src.shader.code.replace("cull_back", "cull_disabled") \
-		.replace("directLight.color *= komorebi_block(t3_komorebi);", "").replace("komorebi_open(t3_komorebi, ", "(")  # it flies far above the crowns: no leaf pools or crown shade (render/komorebi projects them down through any height)
+		.replace("directLight.color *= komorebi_block(t3_komorebi);", "").replace("komorebi_open(t3_komorebi, ", "(") \
+		.replace("varying vec4 vColor;", "varying vec4 vColor;\n" + SKIN_DECL) \
+		.replace("vColor.rgb *= color;", "vColor.rgb *= color;\n\tryu_w = 1.0 - COLOR.a;") \
+		.replace("diffuseColor *= vColor;", "diffuseColor *= vColor;\n" + SKIN_FRAG)
+	# (no komorebi: it flies far above the crowns; render/komorebi projects leaf pools down through any height)
 	m.shader = sh
+	_mat = m
 	return m
+
+
+## The hide (vertex alpha 0 in ryu.py): its baked shade, dark scale rim → back → flank → belly, is mapped
+## onto four tunable colours (ride.color_*), so it never reads as the grass hill it lies beside.
+const SKIN_SRC := ["3f5a47", "4d6f57", "86ad93", "dcd3b2"]  # ryu.py SCALE_EDGE, BACK, FLANK, BELLY
+const SKIN_DEF := ["1d3f4c", "2f6c78", "72a9a6", "f0e4c2"]  # deep jade-teal, lighter flank, warm ivory belly
+const SKIN_DECL := """varying float ryu_w;
+uniform vec3 ryu_c0; uniform vec3 ryu_c1; uniform vec3 ryu_c2; uniform vec3 ryu_c3;
+uniform vec4 ryu_l; uniform float ryu_mix = 1.0;"""
+const SKIN_FRAG := """	{
+		float l = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+		vec3 g = mix(ryu_c0, ryu_c1, smoothstep(ryu_l.x, ryu_l.y, l));
+		g = mix(g, ryu_c2, smoothstep(ryu_l.y, ryu_l.z, l));
+		g = mix(g, ryu_c3, smoothstep(ryu_l.z, ryu_l.w, l));
+		diffuseColor.rgb = mix(diffuseColor.rgb, g, clamp(ryu_w, 0.0, 1.0) * ryu_mix);
+	}"""
+var _mat: ShaderMaterial
+
+
+func _skin(v: Dictionary) -> void:
+	if _mat == null:
+		return
+	var l := Vector4.ZERO
+	for i in 4:
+		var src := Color.html(SKIN_SRC[i]).srgb_to_linear()
+		l[i] = src.r * 0.2126 + src.g * 0.7152 + src.b * 0.0722
+		var c := Color.from_string(str(v.get("ride.color_" + ["edge", "back", "flank", "belly"][i], SKIN_DEF[i])), Color.html(SKIN_DEF[i])).srgb_to_linear()
+		_mat.set_shader_parameter("ryu_c%d" % i, Vector3(c.r, c.g, c.b))
+	_mat.set_shader_parameter("ryu_l", l)
+	_mat.set_shader_parameter("ryu_mix", float(v.get("ride.color_mix", 1.0)))
 
 
 ## Audio is an autoload: looked up at run time so tool scripts (--script, no autoload names) still compile.

@@ -105,6 +105,21 @@ func _process(dt: float) -> bool:
 			ok(clear, "the bamboo stands clear of the eaves")
 			var edge := Terrain.gap(0, RestSpots.seat().x, RestSpots.seat().z)
 			ok(edge < -1.0, "his seat is on the island, %.1f m in from the rim" % -edge)
+			# the meadow leaves the 평상 and the grass before him bare (GrassField's grass_bare_box, set on the baked scene)
+			var mats: Array = (g.baked.get("_by_uniform") as Dictionary).get(&"grass_bare_boxes", [])
+			var box := Rect2()
+			for v: Vector4 in ((mats[0] as ShaderMaterial).get_shader_parameter(&"grass_bare_boxes") if not mats.is_empty() else PackedVector4Array()):
+				if Rect2(v.x, v.y, v.z - v.x, v.w - v.y).has_point(Vector2(RestSpots.seat().x, RestSpots.seat().z)):
+					box = Rect2(v.x, v.y, v.z - v.x, v.w - v.y)
+			var f0 := RestSpots.frame()
+			var inside := box.has_point(Vector2(RestSpots.seat().x, RestSpots.seat().z))
+			for c: Vector3 in [Vector3(-0.95, 0, -0.75), Vector3(0.95, 0, -0.75), Vector3(-0.95, 0, 0.55), Vector3(0.95, 0, 0.55), Vector3(0, 0, 1.55)]:
+				var w := f0 * c
+				inside = inside and box.has_point(Vector2(w.x, w.z))
+			if g.grass == null:
+				print("skip the bare grass: no meadow in this run (add --grass=1)")
+			else:
+				ok(not mats.is_empty() and inside, "no grass on the 평상 or before him: %d grass materials carry the bare box %s, over the planks, his seat and the front eave" % [mats.size(), box])
 			# he goes round it: through the game's own Obstacles (boundaries), not just the box maths
 			var k2 := _plank()
 			var w := Walker.new()

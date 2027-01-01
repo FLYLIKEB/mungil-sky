@@ -29,6 +29,10 @@ def lin(h):
     return tuple(v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c)
 
 
+def skin(c):  # the dragon's hide: vertex alpha 0 tells Godot to recolour it (ride_play.gd, ride.color_*)
+    return (*c[:3], 0.0)
+
+
 def mixc(a, b, t):
     t = min(max(t, 0.0), 1.0)
     return tuple(x + (y - x) * t for x, y in zip(a, b))
@@ -192,7 +196,7 @@ def add_object(name, part, smooth=True):
     me.update()
     attr = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
     for i, c in enumerate(part.c):
-        attr.data[i].color = (*c, 1.0)
+        attr.data[i].color = (*c, 1.0) if len(c) == 3 else c  # alpha 0 = skin (Godot recolours it: ride.color_*)
     me.color_attributes.active_color = attr
     bm = bmesh.new(); bm.from_mesh(me)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
@@ -225,7 +229,8 @@ def fuse(ob, voxel, colour, smooth=4, ratio=0.4, soft=0):
     attr = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
     for i, v in enumerate(me.vertices):
         p = V((v.co.x, v.co.z, -v.co.y))
-        attr.data[i].color = (*colour(p), 1.0)
+        c = colour(p)
+        attr.data[i].color = (*c, 1.0) if len(c) == 3 else c
     me.color_attributes.active_color = attr
     me.color_attributes.render_color_index = me.color_attributes.active_color_index
     for poly in me.polygons:
@@ -256,8 +261,8 @@ def join(obs, name):
 # ---------------------------------------------------------------- body
 def scale_shade(a, z, r):
     """Overlapping scale rows on the back and flanks: 1 in a scale's middle, 0 at its rim."""
-    u = a * r / 0.95
-    v = -z / 0.75
+    u = a * r / 1.7  # big enough to read from the rider's seat (a scale ~ 3-4 vertices across)
+    v = -z / 1.25
     row = math.floor(v)
     u += 0.5 * (row % 2)
     fu = u - math.floor(u) - 0.5
@@ -267,7 +272,7 @@ def scale_shade(a, z, r):
 
 def body():
     part = Part()
-    sides = 40
+    sides = 56
     rows = []
     rings = 400
     zs = [-L * (i / rings) ** 1.0 for i in range(rings + 1)]
@@ -298,15 +303,16 @@ def body():
         a = TAU * j / sides - PI / 2
         up = math.sin(a)
         c = mixc(FLANK, BACK, sm(0.05, 0.85, up))
-        moss = noise(p.x * 0.35, p.y * 0.3, z * 0.22)
-        c = mixc(c, MOSS, 0.55 * sm(0.55, 0.85, moss) * sm(0.1, 0.8, up))
-        c = mixc(SCALE_EDGE, c, 0.55 + 0.45 * sm(0.0, 0.55, scale_shade(a, z, RADIUS(f))))
+        c = mixc(SCALE_EDGE, c, 0.2 + 0.8 * sm(0.0, 0.5, scale_shade(a, z, RADIUS(f))))  # scale rims clear
+        band = math.exp(-((((-z / 2.6) % 1.0) - 0.5) / 0.07) ** 2)  # 마디: a darker ring every 2.6 m
+        c = mixc(c, SCALE_EDGE, 0.55 * band * sm(-0.35, 0.0, up))
+        c = mixc(c, SCALE_EDGE, 0.75 * sm(0.9, 0.985, up))  # the dark line down the spine
         plate = 0.5 + 0.5 * math.cos(TAU * (-z / 1.3))
-        belly = mixc(BELLY, mixc(BELLY, FLANK, 0.25), 0.35 * (1 - plate))
-        c = mixc(c, belly, sm(-0.3, -0.62, up))
-        return mixc(c, MANE, 0.3 * sm(0.9, 1.0, f))
+        belly = mixc(BELLY, mixc(BELLY, FLANK, 0.35), 0.45 * (1 - plate))
+        c = mixc(c, belly, sm(-0.12, -0.45, up))  # a wide pale belly, seen from the side
+        return skin(mixc(c, MANE, 0.3 * sm(0.9, 1.0, f)))
     s = part.grid(rows, col)
-    part.cap(s, sides, V((0, 0, 0.6)), FLANK, flip=True)
+    part.cap(s, sides, V((0, 0, 0.6)), skin(FLANK), flip=True)
     part.cap(s + rings * sides, sides, V((0, 0, -L - 0.3)), MANE)
     ob = add_object('body', part)
     return ob
@@ -342,9 +348,8 @@ def rig(ob):
 # ---------------------------------------------------------------- head
 def head_colour(p):
     c = mixc(FLANK, BACK, sm(0.3, 2.0, p.y) * sm(-1.0, 3.0, 5.0 - p.z))
-    c = mixc(c, MOSS, 0.15 * sm(0.55, 0.9, noise(p.x * 0.5, p.y, p.z * 0.4)) * sm(1.2, 2.2, p.y))
     c = mixc(c, BELLY, sm(-0.35, -0.8, p.y))           # lip line down: jaw and throat
-    return c
+    return skin(c)
 
 
 # The head's profile along z (Godot, +z = snout): centre y, half width, top, bottom. Big planes,
@@ -519,7 +524,7 @@ def leg():
     tube(part, [V((0, -1.6, -0.2)), V((0, -2.2, 0.5)), V((0, -2.6, 1.1))], [0.55, 0.45, 0.4], c, sides=12)  # folded lower leg
     blob(part, V((0, -2.8, 1.4)), (0.55, 0.32, 0.55), c, power=2.0)                                        # foot
     sk = add_object('leg_skin', part)
-    fuse(sk, 0.07, lambda p: mixc(mixc(FLANK, BACK, sm(-1.0, 0.3, p.y)), BELLY, sm(0.3, -0.4, p.z - 0.0) * 0.4), smooth=4, ratio=0.5)
+    fuse(sk, 0.07, lambda p: skin(mixc(mixc(FLANK, BACK, sm(-1.0, 0.3, p.y)), BELLY, sm(0.3, -0.4, p.z - 0.0) * 0.4)), smooth=4, ratio=0.5)
     extras = []
     for k in range(4):  # four claws, curled down
         a = (k - 1.5) * 0.45

@@ -168,6 +168,11 @@ func _init(g: Node) -> void:
 	_key("ride.wave", "등 물결 높이 (m, 구름 위로 솟았다 잠기는 정도)", 0, 12, 5.0)
 	_key("ride.wave_len", "등 물결 간격 (m)", 15, 90, 40.0)
 	_key("ride.mane", "갈기 흔들림 (배수)", 0, 3, 1.0)
+	_key("ride.color_back", "운룡 등 색 (비늘 가운데)", 0, 0, "2f6c78")
+	_key("ride.color_edge", "운룡 비늘 테·등줄기·마디 색", 0, 0, "1d3f4c")
+	_key("ride.color_flank", "운룡 옆구리 색", 0, 0, "72a9a6")
+	_key("ride.color_belly", "운룡 배 색", 0, 0, "f0e4c2")
+	_key("ride.color_mix", "운룡 색 입히기 (0 = 구운 원래 색, 1 = 위 색)", 0, 1, 1.0)
 	_key("goto", "문길 위치: 섬 이름 또는 섬.fire|spring|den|resident, 또는 @x,y,z[,yaw[,섬 번호]] (좌표, 섬 기본 0 솔재), guest·guest.menu (다실 손님 시험), duel (오리베 대련 바로 보기), duel.mujin · duel.yokai · duel.rikyu (그 대련 바로 보기), water (돌샘 물 긷는 자리)", 0, 0, "")
 	for n in baked.rig_nodes:
 		if n.name == "문길 꼬리":

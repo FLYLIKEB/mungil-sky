@@ -318,6 +318,10 @@ func _tour() -> void:
 	Flight.reset(p, 0, 0)
 	game.call(&"_toggle_tour", true)
 	await _frames(3)
+	var st := str(Probe.value("ride_stage", "open"))
+	if st in ["glimpse", "drink"]:  # the early scenes come by themselves on the 안개산 errands (no 운룡 errand yet)
+		await _tour_story(p, tour, st)
+		return
 	tour.tasks.assign(["운룡", "출발"])
 	var seen := ""
 	var rode := false
@@ -335,6 +339,27 @@ func _tour() -> void:
 	await get_tree().create_timer(1.5).timeout
 	_fps_report()
 	print("RIDE TOUR DONE rode=%s ground=%d t=%.1f skipped=%s" % [rode, p.ground, _clock - t0, tour.ext.skipped.slice(-3) if tour.ext else []])
+	if not OS.has_feature("web"):
+		get_tree().quit()
+
+
+## --ride=tour --ride_stage=glimpse|drink: the tour on its 안개산 errands; prints each story scene as it plays.
+func _tour_story(p: Player, tour: Tour, st: String) -> void:
+	var rp := game.get("ride") as RidePlay
+	tour.tasks.assign(str(Probe.value("tasks", "만남 · 안개산,물 긷기 · 안개산,출발")).split(","))
+	var t0 := _clock
+	var was := ""
+	var shown := false
+	while _clock - t0 < float(Probe.value("secs", "300")):
+		var now := "%s/%s/%s" % [rp._scene, giant.state, giant.holding]
+		if now != was:
+			was = now
+			print("RIDE tour-story %s t=%.1f at=(%.0f, %.0f, %.0f) label=%s" % [now, _clock - t0, p.x, p.y, p.z, tour.label])
+		shown = shown or (rp._scene == st and (st == "glimpse" and rp._glimpse_near(p) != Vector3.INF or giant.state == "hold"))
+		if shown and giant.state == "rest":
+			break
+		await get_tree().process_frame
+	print("RIDE TOUR-STORY DONE stage=%s shown=%s t=%.1f" % [st, shown, _clock - t0])
 	if not OS.has_feature("web"):
 		get_tree().quit()
 
@@ -423,6 +448,12 @@ func _set_stage(st: String) -> void:
 	if st == "gate":
 		j["introduced"] = true
 	print("RIDE-STAGE %s -> %s" % [st, (game.get("ride") as RidePlay).stage()])
+	if cast and Probe.value("reload", "") == "1":  # the session's memory gone, only the save's castHeard left
+		var linked := j.get("castHeard") is Dictionary and is_same(cast.progress, j.castHeard)
+		var keep := cast.progress
+		cast.progress = {}
+		print("RIDE-RELOAD linked=%s castHeard=%s stage=%s" % [linked, j.get("castHeard"), (game.get("ride") as RidePlay).stage()])
+		cast.progress = keep
 
 
 func _put(w: Vector3, face: Vector3) -> void:
@@ -454,6 +485,7 @@ func _story_run(scene: String) -> void:
 			await _wait(func() -> bool: return rp._glimpse_near(p) != Vector3.INF, 40.0)
 			await get_tree().create_timer(1.0).timeout
 			print("RIDE story-glimpse-seen t=%.1f back=%s" % [_clock - t0, rp._glimpse_near(p)])
+			print("RIDE glimpse-cam %s me=%s seen=%.1f state=%s scene=%s" % [(game.get("cam") as Camera3D).global_position, Vector3(p.x, p.y, p.z), rp._glimpse_seen, giant.state, rp._scene])
 			await _wait(func() -> bool: return giant.state == "rest", 60.0)
 			print("RIDE story-glimpse-gone t=%.1f can_call=%s" % [_clock - t0, rp.can_call(p)])
 		"drink":
@@ -464,6 +496,7 @@ func _story_run(scene: String) -> void:
 			print("RIDE story-drink-arrived t=%.1f head=%s state=%s" % [_clock - t0, giant.head, giant.state])
 			await get_tree().create_timer(3.0).timeout
 			print("RIDE story-drink-drinking t=%.1f" % (_clock - t0))
+			print("RIDE drink-cam %s head=%s fwd=%s" % [(game.get("cam") as Camera3D).global_position, giant.head, giant.forward])
 			GameInput.touch_move = Vector2(0, 1)  # he walks up to it
 			await _wait(func() -> bool: return giant.state != "hold", 20.0)
 			GameInput.touch_move = Vector2.ZERO

@@ -41,12 +41,25 @@ static func seat() -> Vector3:
 	return frame() * SEAT
 
 
-static func attach(parent: Node) -> RestSpots:
+static func attach(parent: Node, baked: Node = null) -> RestSpots:
 	var r := RestSpots.new()
 	r.name = "쉬는 자리 (issue 11)"
 	parent.add_child(r)
 	r._build()
+	GrassField.bare(baked, "rest", bare_box())
 	return r
+
+
+## The meadow (GrassField) leaves the 평상 and the grass before him bare: no blade through the planks, his lap or the
+## seated view. ponytail: the shader box is axis-aligned, right for AT.y = PI (or 0, +-PI/2); a slanted shelter wants a turned box.
+const BARE := Rect2(-1.5, -1.1, 3.0, 3.3)  # x, z in the shelter's frame: the roof's width, from behind the platform to past the front eave
+static func bare_box() -> Rect2:
+	var f := frame()
+	var out := Rect2()
+	for i: int in 4:
+		var c := f * Vector3(BARE.position.x + BARE.size.x * float(i & 1), 0.0, BARE.position.y + BARE.size.y * float(i >> 1))
+		out = Rect2(c.x, c.z, 0.0, 0.0) if i == 0 else out.expand(Vector2(c.x, c.z))
+	return out
 
 
 func _build() -> void:

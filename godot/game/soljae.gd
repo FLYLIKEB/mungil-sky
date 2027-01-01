@@ -125,6 +125,7 @@ var rebuild: RebuildView  # issue 6: the 빈 다실's rebuild stages read withou
 var decor: TearoomDecor  # issue 7: 다실 꾸미기, a scroll, a flower and my bowls in the hall (systems/decor)
 var night: NightPlay  # issue 8: 밤의 놀이, fireflies and the camps' lanterns after dark (systems/night)
 var paths: PathProps  # issue 10: 길과 풍경, the cairn he stacks and what stands along the ways (systems/path_props)
+var war: WarTraces  # issue 12: 전쟁의 흔적 by the old bridgehead and the ferry-keeper's house (systems/war)
 var rest_spots: RestSpots  # issue 11: 쉬는 자리, the 평상 under a 처마 on 솔재 where he sits and looks out (systems/rest_spots)
 var ride: RidePlay  # ride-giant: 운룡, called from the 안개산 summit over the cloud sea (systems/ride)
 var haru: HaruArrival  # char-future-girl v3 (시안): 하루 and her time machine come down after a caption (systems/haru)
@@ -261,7 +262,7 @@ func _ready() -> void:
 	player.solids.append_array(PathProps.solids())  # issue 10: poles, culms, the mill and the cairn (he goes round)
 	for c: Vector4 in PathProps.circles():
 		space.add_solid(PathProps.ISLAND, c.x, c.y, c.z, c.w)  # issue 10: and the animals
-	rest_spots = RestSpots.attach(baked.get_parent())  # issue 11
+	rest_spots = RestSpots.attach(baked.get_parent(), baked)  # issue 11 (baked: the bare grass under the 평상)
 	player.solids.append_array(RestSpots.solids())  # issue 11: the platform and the posts (he goes round, sits from the front)
 	for c: Vector4 in RestSpots.circles():
 		space.add_solid(RestSpots.ISLAND, c.x, c.y, c.z, c.w)  # issue 11: and the animals
@@ -270,6 +271,11 @@ func _ready() -> void:
 	obstacles.far.append_array(RestSpots.solids())
 	haru = HaruArrival.attach(baked)  # char-future-girl v3
 	haru.cast = cast
+	war = WarTraces.attach(baked.get_parent(), baked)  # issue 12
+	player.solids.append_array(WarTraces.solids())
+	obstacles.far.append_array(WarTraces.solids())
+	for c: Vector4 in WarTraces.circles():
+		space.add_solid(WarTraces.ISLAND, c.x, c.y, c.z, c.w)
 	weather_view = WeatherView.attach(baked.get_parent())  # issue 5: rain, mist, snow and the bush in its season
 	weather_view.dress(garden_stage.props.bush as Node3D, float(MakingStage.SURFACE.bush))
 	rebuild = RebuildView.attach(baked, Vector3(float(hall.x), float(hall.y), float(hall.z)))  # issue 6
@@ -389,6 +395,9 @@ func _on_pressed(id: String) -> void:
 	if rest_spots and rest_spots.sitting() and id in ["use", "jump"]:
 		rest_spots.stand()  # issue 11: a press stands him up at once
 		return
+	if war and war.mourning() and id in ["use", "jump"]:
+		war.stop()  # issue 12: a press lifts his head at once
+		return
 	if guests and guests.pressed(id, journey):
 		return
 	if decor and decor.pressed(id, journey):
@@ -408,7 +417,7 @@ func _on_pressed(id: String) -> void:
 		"use":
 			if guests and tea and garden == null and str(journey.get("phase", "")) == "" and guests.near(player):
 				guests.open(false, journey)  # issue 1: the touch 차 내기 button, like E beside the guest
-			elif not (water and water.use(player, journey)) and not (vista and vista.use(player, journey)) and not (charcoal and charcoal.use(player, journey)) and not (decor and decor.use(player, journey)) and not (night and night.use(player, journey)) and not (paths and paths.use(player, journey)) and not (rest_spots and rest_spots.use(player)):  # issue 11: beside the 평상, sits; issue 10: beside the cairn, 돌탑; issue 8: at a lantern post after dark, 등롱; issue 2: at a spout, #use draws; issue 3: at a 찻자리, sits; issue 4: at the 숯가마, burns; issue 7: at the hall, 꾸미기
+			elif not (water and water.use(player, journey)) and not (vista and vista.use(player, journey)) and not (charcoal and charcoal.use(player, journey)) and not (decor and decor.use(player, journey)) and not (night and night.use(player, journey)) and not (paths and paths.use(player, journey)) and not (rest_spots and rest_spots.use(player)) and not (war and war.use(player)):  # issue 12: by the spears, 묵념; issue 11: beside the 평상, sits; issue 10: beside the cairn, 돌탑; issue 8: at a lantern post after dark, 등롱; issue 2: at a spout, #use draws; issue 3: at a 찻자리, sits; issue 4: at the 숯가마, burns; issue 7: at the hall, 꾸미기
 				_interact()
 		"nextLine":
 			_advance()
@@ -648,7 +657,7 @@ func _serve_guest(id: String, _ware: String) -> void:
 
 ## issue 1 / issue 2: a guest is served or water is drawn: no HUD, no narration, the tour and the stick wait.
 func _held() -> bool:
-	return _sixth >= 0.0 or (guests != null and guests.busy()) or (water != null and water.busy()) or (vista != null and vista.busy()) or (charcoal != null and charcoal.busy()) or (decor != null and decor.busy()) or (night != null and night.busy()) or (rest_spots != null and rest_spots.busy()) or (haru != null and haru.busy())  # char-future-girl: 하루's arrival; issue 11: the tour's 쉼 (a few breaths on the 평상); issue 8: the tour's 등롱; issue 3: the 찻자리 too; issue 4: the 숯가마; issue 7: 꾸미기
+	return _sixth >= 0.0 or (guests != null and guests.busy()) or (water != null and water.busy()) or (vista != null and vista.busy()) or (charcoal != null and charcoal.busy()) or (decor != null and decor.busy()) or (night != null and night.busy()) or (rest_spots != null and rest_spots.busy()) or (haru != null and haru.busy()) or (war != null and war.busy())  # issue 12: the tour's 묵념; char-future-girl: 하루's arrival; issue 11: the tour's 쉼 (a few breaths on the 평상); issue 8: the tour's 등롱; issue 3: the 찻자리 too; issue 4: the 숯가마; issue 7: 꾸미기
 
 
 ## main.js interact() for the tour's "use": the making spots, the fire, the rest through _interact (talks, gathering).
@@ -663,6 +672,8 @@ func _use() -> void:
 		return  # issue 7: the tour's 꾸미기 · 다실
 	if night and tour.label.begins_with("밤") and (night.busy() or night.use(player, journey, true)):
 		return  # issue 8: the tour's 밤 · 등롱 (only that errand may turn the hour)
+	if war and tour.label.begins_with("묵념") and (war.busy() or war.use(player, true)):
+		return  # issue 12: a few breaths of silence by the spears
 	if rest_spots and tour.label.begins_with("쉼") and (rest_spots.busy() or rest_spots.use(player, true)):
 		return  # issue 11: the tour's 쉼 · 솔재 평상 (sits a few breaths, then goes on)
 	if paths and paths.use(player, journey):
@@ -1189,11 +1200,14 @@ func _sea_hud() -> void:
 	var cairn := paths != null and not well and not host and not seat and not kiln and not deco and not lamp and paths.can_stack(player, journey)  # issue 10
 	var bench := rest_spots != null and not well and not host and not seat and not kiln and not deco and not lamp and not cairn and (rest_spots.sitting() or rest_spots.can_sit(player))  # issue 11
 	var summon := ride != null and not giver and not well and not host and not seat and not kiln and not deco and not lamp and not cairn and not bench and ride.can_call(player)  # ride-giant: 운룡
-	Hud.put("use", "hidden", not giver and not host and not well and not seat and not kiln and not deco and not lamp and not cairn and not bench and not summon)
+	var mourn := war != null and not well and not host and not seat and not kiln and not deco and not lamp and not cairn and not bench and not summon and (war.mourning() or war.can_mourn(player))  # issue 12
+	Hud.put("use", "hidden", not giver and not host and not well and not seat and not kiln and not deco and not lamp and not cairn and not bench and not summon and not mourn)
 	if not journey.is_empty():
 		Lily.note = VistaTea.stamps(journey)  # issue 3: the lotus root shows the 찻자리 stamps
 	if summon:  # ride-giant: a cloud with a dragon's curve through it, no words
 		Hud.put("use", "html", '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 17q3-3 6 0t6 0 6 0M4 12q4-8 9-4t7-2M17 4l3 2-3 1"/></svg>')
+	elif mourn:  # issue 12: a chrysanthemum, no words
+		Hud.put("use", "html", '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 22v-9M12 18q-3-2-5-1M12 13c-3 0-4.5-2-3-4.5c-2-1-1-4 1.5-3c0-2.5 4.5-2.5 4.5 0c2.5-1 3.5 2 1.5 3c1.5 2.5 0 4.5-3 4.5Z"/></svg>')
 	elif bench and rest_spots.sitting():  # issue 11: standing up, no words
 		Hud.put("use", "html", '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 21V9M7 13l5-5 5 5M4 4h16"/></svg>')
 	elif bench:  # issue 11: the 평상 under its roof, no words
@@ -1218,9 +1232,9 @@ func _sea_hud() -> void:
 	if petting.label != "":
 		Hud.put("bond", "text", petting.label)
 	Hud.put("bondPlay", "hidden", petting.trust < 2 or petting.target_name() == "")
-	if giver or host or well or seat or kiln or deco or lamp or cairn or bench or summon:  # issue 2: the web HUD draws only #act buttons with a slot (styles.css); #bond keeps "action"
-		var mark: String = "M7 12H25L22 27H10ZM7 12Q16 3 25 12M16 3V8" if well and not host else "M4 15H28Q27 25 16 25T4 15ZM11 29H21M11 11C7 7 14 7 11 3M17 11C13 7 20 7 17 3M23 11C19 7 26 7 23 3" if host or seat else "M4 26Q4 9 16 9T28 26ZM13 26V20H19V26M16 9V4M19 4Q23 2 21 0" if kiln else "M16 2V5M9 5H23M9 29H23M10 5V29H22V5M13 21L16 14L19 21" if deco else "M3 23Q7 19 11 23T19 23T27 23M5 16Q10 5 17 10T27 8M23 5L27 8L23 10" if summon else "M16 2V6M12 6H20M11 27H21M16 27V30M10 9Q8 16 10 23H22Q24 16 22 9ZM10 9H22M10 23H22" if lamp else "M5 28H27M7 28Q6 24 16 24T25 28M10 24Q9 20 16 20T22 24M12 20Q12 16 16 16T20 20M16 16V12M13 7L16 10L19 7" if cairn else ("M16 28V12M10 18L16 11L22 18M5 5H27" if rest_spots.sitting() else "M3 14L16 6L29 14M7 13V28M25 13V28M10 21H22M11 21V25M21 21V25") if bench else Lily.STROKES["eye"]  # issue 11: stand up / the 평상
-		var verb := "긷기" if well and not host else "차 내기" if host else "찻자리" if seat else "숯" if kiln else "꾸미기" if deco else "등롱" if lamp else "운룡" if summon else "돌탑" if cairn else ("일어서기" if rest_spots.sitting() else "쉬기") if bench else "이야기"
+	if giver or host or well or seat or kiln or deco or lamp or cairn or bench or summon or mourn:  # issue 2: the web HUD draws only #act buttons with a slot (styles.css); #bond keeps "action"
+		var mark: String = "M7 12H25L22 27H10ZM7 12Q16 3 25 12M16 3V8" if well and not host else "M4 15H28Q27 25 16 25T4 15ZM11 29H21M11 11C7 7 14 7 11 3M17 11C13 7 20 7 17 3M23 11C19 7 26 7 23 3" if host or seat else "M4 26Q4 9 16 9T28 26ZM13 26V20H19V26M16 9V4M19 4Q23 2 21 0" if kiln else "M16 2V5M9 5H23M9 29H23M10 5V29H22V5M13 21L16 14L19 21" if deco else "M3 23Q7 19 11 23T19 23T27 23M5 16Q10 5 17 10T27 8M23 5L27 8L23 10" if summon else "M16 2V6M12 6H20M11 27H21M16 27V30M10 9Q8 16 10 23H22Q24 16 22 9ZM10 9H22M10 23H22" if lamp else "M5 28H27M7 28Q6 24 16 24T25 28M10 24Q9 20 16 20T22 24M12 20Q12 16 16 16T20 20M16 16V12M13 7L16 10L19 7" if cairn else ("M16 28V12M10 18L16 11L22 18M5 5H27" if rest_spots.sitting() else "M3 14L16 6L29 14M7 13V28M25 13V28M10 21H22M11 21V25M21 21V25") if bench else "M16 30V18M16 24Q12 21 9 23M16 18C12 18 10 15 12 12C9 11 10 7 13 8C13 5 19 5 19 8C22 7 23 11 20 12C22 15 20 18 16 18Z" if mourn else Lily.STROKES["eye"]  # issue 11: stand up / the 평상
+		var verb := "긷기" if well and not host else "차 내기" if host else "찻자리" if seat else "숯" if kiln else "꾸미기" if deco else "등롱" if lamp else "운룡" if summon else "돌탑" if cairn else ("일어서기" if rest_spots.sitting() else "쉬기") if bench else "묵념" if mourn else "이야기"
 		Hud.put("use", "attr:data-slot", "action" if petting.label == "" else "side")
 		Hud.put("use", "attr:data-key", "E")
 		Hud.put("use", "attr:data-short", verb)
@@ -1235,6 +1249,9 @@ func _sea_hud() -> void:
 func _jump() -> void:
 	if rest_spots and rest_spots.sitting():
 		rest_spots.stand()  # issue 11: Space / #jump stands him up (no jump from the cushion)
+		return
+	if war and war.mourning():
+		war.stop()  # issue 12: Space / #jump lifts his head
 		return
 	if ride and ride.jump(player):
 		return  # ride-giant: onto the passing back, or the leap off it
@@ -1306,7 +1323,8 @@ func _process(dt: float) -> void:
 			if not water.use(player, journey) and not (vista and vista.use(player, journey)) and not (charcoal and charcoal.use(player, journey)) and decor:  # issue 2: E at a spout draws; issue 3: E at a 찻자리 sits; issue 4: E at the 숯가마 burns
 				if not decor.use(player, journey) and not (night and night.use(player, journey)) and paths:  # issue 7: E beside the hall sets out the things; issue 8: E at a lantern post after dark
 					if not paths.use(player, journey) and rest_spots:  # issue 10: E beside the cairn stacks a stone
-						rest_spots.use(player)  # issue 11: E beside the 평상 sits, E again stands
+						if not rest_spots.use(player) and war:  # issue 11: E beside the 평상 sits, E again stands
+							war.use(player)  # issue 12: E by the spears, 묵념
 		# B10: main.js interact() at the fire (2.6 m; ponytail: the spring's 2.35 m check comes with its port),
 		# then journey tick (tea timers, tea clock) and brew().
 		if tea and garden == null and use and not _garden_use and str(journey.get("phase", "")) == "" \
@@ -1437,6 +1455,8 @@ func _process(dt: float) -> void:
 			weather_view.update(journey, cam.global_position.lerp(me, 0.7), player.ground >= 0 and (Flight.inside(Flight.home(player.ground), player) or (rest_spots != null and RestSpots.under_roof(player))), player.ground == 4, cam)  # issue 11: under the 처마 too
 		if rest_spots:
 			rest_spots.update(dt, player, tour.running, GameInput.move_vector(), weather_view.weather == "rain")  # issue 11: the stick stands him up; the rain round the roof
+		if war:
+			war.update(dt, player, journey, tour.running, GameInput.move_vector())  # issue 12: the stick ends the 묵념; the house follows the rebuild stage; the cloth in the wind
 		if anhaesan:
 			anhaesan.update(dt, player)
 		if not journey.is_empty():
@@ -1470,6 +1490,8 @@ func _process(dt: float) -> void:
 			rebuild.camera(cam, aspect)  # issue 6: a stage rose: the hall from the path for a moment
 		elif night and night.framing():
 			night.camera(cam, aspect, player)  # issue 8: 등롱: him and the post's lantern from the side
+		elif war and war.mourning():
+			war.camera(cam)  # issue 12: from his side, the spears before him
 		elif rest_spots and rest_spots.sitting():
 			rest_spots.camera(cam, aspect)  # issue 11: him on the 평상 under the eave, then what he looks at
 		elif brewing:
@@ -1518,6 +1540,8 @@ func _process(dt: float) -> void:
 		charcoal.pose(rig)  # issue 4: the logs in his arms, the reach into the mouth
 	if rest_spots:
 		rest_spots.pose(rig)  # issue 11: cross-legged on the 평상
+	if war:
+		war.pose(rig)  # issue 12: head bowed
 	hero_parts.update(_hero_state())
 	tail.update(t, dt, player)
 	if mode == "play":

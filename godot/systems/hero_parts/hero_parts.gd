@@ -73,6 +73,7 @@ func _init(hero_rig: HeroRig, baked: BakedScene) -> void:
 	look.set_on(LOOK)
 	tpl = Tpl.new(rig, self, mat, _load)
 	tpl.call(&"set_cheek", cheek)
+	tpl.call(&"set_dressed", 1.0 if outfit and outfit.get("on") else 0.0)
 	set_look(LOOK)
 
 
@@ -184,6 +185,8 @@ func set_outfit(k: float) -> void:
 		outfit.call(&"set_on", k)
 	if look:
 		look.set_dressed(k >= 0.5)
+	if tpl:
+		tpl.call(&"set_dressed", k)
 
 
 ## Back hair length (tune.gd hero.backhair): the part below the nape line stretches by k

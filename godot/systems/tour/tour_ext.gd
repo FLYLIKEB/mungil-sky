@@ -23,7 +23,7 @@ extends RefCounted
 ##   caddy(j, tea) -> bool              that tea is in the caddy (§1 #9)
 
 const RESIDENT_WAIT := 10.0  # coordinator: at most 10 s at an empty den (the table's 20-90 s was idle time)
-const PREFIXES := ["교감", "바다로", "바다 헤엄", "바다 의뢰", "물고기 떼", "벼랑 오르기", "다원", "제다", "흙", "물레", "가마", "물 긷기", "찻자리", "숯", "꾸미기", "밤", "달맞이", "돌탑", "쉼", "운룡"]  # 물 긷기: issue 2; 찻자리: issue 3; 숯: issue 4; 꾸미기: issue 7; 밤 · 달맞이: issue 8; 돌탑: issue 10; 쉼: issue 11; 운룡: ride-giant
+const PREFIXES := ["교감", "바다로", "바다 헤엄", "바다 의뢰", "물고기 떼", "벼랑 오르기", "다원", "제다", "흙", "물레", "가마", "물 긷기", "찻자리", "숯", "꾸미기", "밤", "달맞이", "돌탑", "쉼", "운룡", "묵념"]  # 물 긷기: issue 2; 찻자리: issue 3; 숯: issue 4; 꾸미기: issue 7; 밤 · 달맞이: issue 8; 돌탑: issue 10; 쉼: issue 11; 운룡: ride-giant; 묵념: issue 12
 
 var systems: Object
 var coop := false  # main.js coop.enabled: sea and cliff rows are left out
@@ -100,7 +100,7 @@ func handles(label: String) -> bool:
 
 ## Sea legs may start past the island rim, so the "back to the village" walk stays off.
 func roams(label: String) -> bool:
-	return TourTable.sea(label) or label in ["만남 · 안개산", "물 긷기 · 안개산", "만남 · 숲의 다실", "만남 · 돌샘", "운룡"]  # autoplay-story: the 다원 and its creek are past 솔재's rim  # ride-giant: the summit and the ride are past the rim
+	return TourTable.sea(label) or label in ["만남 · 안개산", "물 긷기 · 안개산", "만남 · 숲의 다실", "만남 · 돌샘", "운룡"] or label.begins_with("묵념")  # autoplay-story: the 다원 and its creek are past 솔재's rim  # ride-giant: the summit and the ride are past the rim; 묵념: the 나루터 is on the NW rim (issue 12)
 
 
 func bonding(label: String) -> bool:

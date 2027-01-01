@@ -34,6 +34,23 @@ var distance := -1.0
 
 ## Builds the field from the bake's meadow program, or returns null (and leaves
 ## the baked grass as it is) when the bake has none or the program has changed.
+## Bare boxes in the meadow (at most 4; keyed so each owner can set or clear its own): no tufts in them, a soft 0.35 m edge.
+static var _bare := {}
+static func bare(baked: Node, key: String, r: Rect2) -> void:
+	if r.has_area():
+		_bare[key] = Vector4(r.position.x, r.position.y, r.end.x, r.end.y)
+	else:
+		_bare.erase(key)
+	var boxes := PackedVector4Array()
+	for k: String in _bare:
+		if boxes.size() < 4:
+			boxes.append(_bare[k])
+	while boxes.size() < 4:
+		boxes.append(Vector4.ZERO)
+	if baked and baked.has_method("set_uniform"):
+		baked.call("set_uniform", &"grass_bare_boxes", boxes)
+
+
 static func attach(b: BakedScene) -> GrassField:
 	var tuft: MultiMeshInstance3D = null
 	var grass: Array[GeometryInstance3D] = []
@@ -221,6 +238,7 @@ uniform vec3 tune_grass = vec3(1.0);
 uniform vec3 tune_grass_tint = vec3(1.0);
 uniform vec2 tune_wind = vec2(0.0, 1.0);
 uniform vec3 grass_bare = vec3(0.0);  // x, z, radius: no tufts here (issue 10: round the 돌탑, so its stones show as he walks up)
+uniform vec4 grass_bare_boxes[4];  // each min x, min z, max x, max z (empty: max <= min): no tufts in these boxes (GrassField.bare: issue 11 the 평상, issue 12 the spears and the rebuilt house)
 varying vec3 grassGround;
 varying vec3 grassN;
 varying float grassAO;
@@ -264,6 +282,7 @@ float grass_place(int id, vec3 cam, out vec4 root, out vec4 shoot, out vec3 pigm
 	// thin out towards the mask edge: fewer tufts, and the ones left are shorter
 	float keep = step(r.z * .999, g.a) * smoothstep(0., .55, g.a);
 	if (grass_bare.z > 0.) keep *= smoothstep(grass_bare.z * .65, grass_bare.z, distance(xz, grass_bare.xy));
+	for (int i = 0; i < 4; i++) { vec4 b = grass_bare_boxes[i]; if (b.z > b.x) { vec2 o = max(b.xy - xz, xz - b.zw); keep *= smoothstep(0., .35, max(o.x, o.y)); } }
 	// knee-high (median ~0.37 m); always negative: no seed heads, they read as white shards in strong sun
 	root = vec4(xz.x, y, xz.y, -abs(src.w) * .85 * keep * mix(.82, 1.08, fract(r.x * 7.31)));
 	ground = sRGBTransferEOTF(vec4(g.rgb, 1.)).rgb * (1. + (1. - .7 * grass_pastel) * .14 * (fract(r.x * 13.7 + r.y * 7.1) - .5));  // a small tone step per tuft

@@ -53,7 +53,7 @@ const ROWS := [
 	[6, 0, 0, ["교감 · 늑대"], 20.0, "resident", ""],
 	[7, 0, 0, ["교감 · 물고기(개울)"], 15.0, "skip", ""],
 	[8, 0, 0, ["다원 · 가꾸기"], 20.0, "none", ""],
-	[9, 0, 0, ["다원 · 따기", "물 긷기 · 안개산", "찻자리 · 솔재 벼랑", "숯 · 나무", "숯 · 굽기", "돌탑 · 솔재", "쉼 · 솔재 평상", "밤 · 등롱", "달맞이 · 솔재 벼랑"], 20.0, "none", ""],  # 물 긷기: issue 2 (systems/water); 찻자리: issue 3 (systems/vista); 숯: issue 4 (systems/charcoal); 밤 · 달맞이: issue 8 (systems/night); 돌탑: issue 10 (systems/path_props); 쉼: issue 11 (systems/rest)
+	[9, 0, 0, ["다원 · 따기", "물 긷기 · 안개산", "찻자리 · 솔재 벼랑", "숯 · 나무", "숯 · 굽기", "돌탑 · 솔재", "쉼 · 솔재 평상", "묵념 · 솔재 나루터", "밤 · 등롱", "달맞이 · 솔재 벼랑"], 20.0, "none", ""],  # 물 긷기: issue 2 (systems/water); 찻자리: issue 3 (systems/vista); 숯: issue 4 (systems/charcoal); 밤 · 달맞이: issue 8 (systems/night); 돌탑: issue 10 (systems/path_props); 쉼: issue 11 (systems/rest); 묵념: issue 12 (systems/war)
 	[10, 0, 0, ["제다 · 이어 하기"], 20.0, "stage", ""],
 	[11, 0, 0, [], 0.0, "", ""],
 	[12, 4, 1, [], 0.0, "", ""],
@@ -116,6 +116,8 @@ static func timeout(r: Array, label: String) -> float:
 		return 20.0
 	if label.begins_with("꾸미기"):
 		return 30.0  # issue 7: a walk to the deck and three taps
+	if label.begins_with("묵념"):
+		return 30.0  # issue 12: the walk to the old bridgehead and a few breaths
 	if label.begins_with("쉼"):
 		return 30.0  # issue 11: the walk to the 평상 and a few breaths there
 	if label.begins_with("돌탑"):

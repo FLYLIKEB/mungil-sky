@@ -56,6 +56,7 @@ func _ready() -> void:
 		node.visible = false
 		tpls[kv[0]] = [node, Vector3(0, float(pe[1]), 0.05)]
 	var shelter: Node3D = null
+	var dye_keep := {}
 	var out := Probe.value("out")
 	var tag := Probe.value("tag", "")
 	var t := baked.t0
@@ -95,10 +96,19 @@ func _ready() -> void:
 			cam.fov = 30.0
 			if v.begins_with("m_"):  # motions: m_run, m_slash, m_swim, m_glide, m_climb, m_drink, m_dodge
 				var st := v.substr(2)
-				var real: String = {"walk": "run", "kneel": "drink", "hug": "idle", "sit": "idle", "counter": "slash"}.get(st, st)  # kneel: drink on the knees (petting.gd's seated pose); hug: no Godot hug, both arms forward
-				var jj := {"speed": 5.0 if st == "run" else (1.6 if st == "walk" else 0.0), "slash": 0.15, "drink": 0.5, "dodge": 0.2, "counter": 0.3 if st == "counter" else 0.0}
+				var quarter := -1  # m_walk1..4: one stride in four frames (swing = sin(12 t) at 0, 90, 180, 270 degrees)
+				if st.begins_with("walk") and st.length() == 5:
+					quarter = int(st.substr(4)) - 1
+					st = "walk"
+				var real: String = {"runback": "run", "walk": "run", "kneel": "drink", "hug": "idle", "sit": "idle", "sittop": "idle", "sitside": "idle", "counter": "slash"}.get(st, st)  # kneel: drink on the knees (petting.gd's seated pose); hug: no Godot hug, both arms forward
+				var jj := {"speed": 5.0 if st == "run" or st == "runback" else (1.6 if st == "walk" else 0.0), "slash": 0.15, "drink": 0.5, "dodge": 0.2, "counter": 0.3 if st == "counter" else 0.0}
+				for l: Dictionary in rig.limbs:  # the seated pose shortens the pleats and rig.update never resets them (the game lerps them back on standing)
+					(l.pleats as Node3D).scale = Vector3.ONE
+					(l.pleats as Node3D).rotation = Vector3.ZERO  # and the seat's turned thighs and crossed shins (RestSpots.pose) stay too
+					(l.leg as Node3D).rotation = Vector3.ZERO
+					(l.knee as Node3D).rotation = Vector3.ZERO
 				var rest: RestSpots = null
-				if st == "sit":  # the 평상 (issue 11): its seated pose, with the shelter placed under him
+				if st == "sit" or st == "sittop" or st == "sitside":  # the 평상 (issue 11): its seated pose, with the shelter placed under him
 					rest = RestSpots.new()
 					rest.set("_b", 1.0)
 					if shelter == null:
@@ -116,6 +126,10 @@ func _ready() -> void:
 					if rest:
 						rest.pose(rig)
 					parts.call(&"update", real)
+				if quarter >= 0:
+					t = ceilf(t * 12.0 / TAU) * TAU / 12.0 + quarter * (PI / 2.0) / 12.0
+					rig.update(t, 1.0 / 60.0, real, jj)
+					parts.call(&"update", real)
 				if rest:
 					rest.free()
 				if st == "kneel":
@@ -129,6 +143,24 @@ func _ready() -> void:
 				parts.call(&"update", real)
 				var mid := rig.root.global_position + Vector3(0, 0.8, 0)
 				cam.look_at_from_position(mid + basis * Vector3(2.6, 0.9, 3.0), mid, Vector3.UP)
+				if st == "sittop":  # the seated legs from above and in front (책상다리)
+					cam.look_at_from_position(mid + basis * Vector3(0.6, 1.5, 3.6), mid + Vector3(0, -0.2, 0), Vector3.UP)
+				if st == "sitside":  # the lap from the side, close
+					cam.look_at_from_position(mid + basis * Vector3(0.9, -0.45, 2.4), mid + Vector3(0, -0.55, 0), Vector3.UP)
+				if st == "runback":  # the back hair's swing, from behind and to the side
+					var hd := rig.head.global_position
+					cam.look_at_from_position(hd + basis * Vector3(1.1, 0.15, -1.3), hd + Vector3(0, -0.12, 0), Vector3.UP)
+			if v.begins_with("e_"):  # expressions: HeroRig.express(mood) held, face-on
+				for k in 20:
+					rig.express(v.substr(2), 0.0, 1.0 / 60.0)
+				parts.call(&"update", "idle")
+				cam.look_at_from_position(eye + basis * Vector3(0, 0.0, 1.75), eye + Vector3(0, -0.05, 0), Vector3.UP)
+			if Probe.args.has("dye"):  # gallery_shots' wardrobe: the rig's cloth colours to a character.js dye
+				var g: Object = (load("res://tools/gallery_shots.gd") as GDScript).new()
+				g.call(&"_dye", rig.root, rig.torso, Probe.value("dye"), dye_keep)
+				g.free()
+				for k in 31:
+					parts.call(&"update", "idle")
 			if Probe.args.has("outfit"):
 				parts.call(&"set_outfit", float(Probe.value("outfit")))
 			match v:
@@ -147,6 +179,10 @@ func _ready() -> void:
 					cam.look_at_from_position(eye + basis * Vector3(0, 0.62, 1.75), eye + Vector3(0, -0.06, 0), Vector3.UP)
 				"face":  # the whole head face-on, chin included
 					cam.look_at_from_position(eye + basis * Vector3(0, 0.0, 1.75), eye + Vector3(0, -0.05, 0), Vector3.UP)
+				"q34w":  # hero-template cheeks: the whole head at three-quarter, a little further out
+					cam.look_at_from_position(eye + basis * Vector3(1.05, 0.0, 1.45), eye + Vector3(0, -0.06, 0), Vector3.UP)
+				"sidew":  # the whole head from the side
+					cam.look_at_from_position(eye + basis * Vector3(1.8, 0.0, 0.07), eye + basis * Vector3(0, -0.06, 0.07), Vector3.UP)
 				"q34":
 					cam.look_at_from_position(eye + basis * Vector3(0.85, 0.05, 0.9), eye, Vector3.UP)
 				"back":
