@@ -72,12 +72,21 @@ const ORDER := ["elder", "host", "sign", "yeoni", "daon", "mukyeon", "sowol", "s
 ## People off the chain: [the chain stop to leave from, the extra points (Vector2 u, v on the spur)].
 ## ponytail: host and elder only; shrine and rikyu (spur u 118.5 and the cloud gate u 138) have no
 ## checked path yet, so they are left for later (skipped with a record).
-const OFF := {"host": [1, [Vector2(52.0, -4.6)]], "sign": [3, []], "elder": [-1, []]}
+const OFF := {"host": [1, [Vector2(52.0, -4.6)]], "sign": [3, []], "elder": [-1, []], "duel.mujin": [5, PASS]}
+## 무진's pass (systems/duels.json mujin: after the 군령장 he waits up the path behind the 다원):
+## from the yard west round the building (clear of 소월's stone, the well and the 갱도 rock), then
+## straight up the path to him. Walked back the same way (path()). Points as in CHAIN.
+const PASS := [Vector3(-6.0, 0.0, 12.0), Vector3(-12.0, 0.0, 8.0), Vector3(-12.0, 0.0, -13.0), Vector3(-3.0, 0.0, -17.0),
+	Vector2(104.0, -1.0), Vector2(107.0, -0.5)]  # west of the 갱도 rock (v 1.6-8.4); from u 107 straight up, as tools/combat_turn_demo walks
 
 
 ## World x/z of chain stop i.
 static func at(i: int) -> Vector2:
-	var where: Variant = CHAIN[i][1]
+	return point(CHAIN[i][1])
+
+
+## World x/z of a Vector2(u, v) on the spur or a Vector3 in the 다원 frame.
+static func point(where: Variant) -> Vector2:
 	if where is Vector2:
 		return Anhaesan.world((where as Vector2).x, (where as Vector2).y)
 	var w := Anhaesan.site() * Vector3((where as Vector3).x, 0.0, (where as Vector3).z)
@@ -112,7 +121,12 @@ static func on_chain(p: Object) -> int:
 static func path(p: Object, to: int) -> Array[Vector2]:
 	var out: Array[Vector2] = []
 	var from := on_chain(p)
-	if from < 0:
+	if from < 0 and behind(p):  # on 무진's pass: back round the 다원 to the yard
+		for k in range(PASS.size() - 1, -1, -1):
+			out.append(point(PASS[k]))
+		from = int(OFF["duel.mujin"][0])
+		out.append(at(from))
+	elif from < 0:
 		from = 0
 		out.append_array(approach(p))
 		out.append(at(0))
@@ -124,6 +138,11 @@ static func path(p: Object, to: int) -> Array[Vector2]:
 	if out.is_empty():
 		out.append(at(to))
 	return out
+
+
+## Past the 다원's back (the pass path), where the way down is round the building.
+static func behind(p: Object) -> bool:
+	return int(Tour._n(p.get("ground"))) == 0 and Anhaesan.uv(float(p.x), float(p.z)).x > 100.0
 
 
 ## From 솔재 to the spur root: along the tour road to the merchant's gate (tour_world homes["0"].road),

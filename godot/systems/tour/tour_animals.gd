@@ -293,6 +293,9 @@ func meeting(home: int) -> Variant:
 		if int(c.progress.get("rower", 0)) == 0 and int(c.progress.get("sowol", 0)) == 1:
 			best = c.person("rower")
 	elif home == 0:
+		var duel := _duel_due()
+		if not duel.is_empty():
+			return duel
 		var low := 1 << 20
 		for id: String in TourCast.ORDER:
 			var q := c.person(id)
@@ -304,6 +307,25 @@ func meeting(home: int) -> Variant:
 		return null
 	var at: Vector3 = best.at
 	return {"id": best.id, "x": at.x, "z": at.z}
+
+
+## A cast duel waiting at its spot (무진 on the pass after the 군령장, CombatTurn.heard):
+## {id "duel.<k>", x, z at 문길's place} or {}.
+func _duel_due() -> Dictionary:
+	var t: CombatTurn = game.get("turn") if game != null else null
+	if t == null or not CombatTurn.on:
+		return {}
+	for k: String in t.duels:
+		var x: Dictionary = t.duels[k]
+		if x.has("cast") and x.has("_home") and not t._won(k):
+			var at := CombatTurn._xz(x.hero_at)
+			return {"id": "duel." + k, "x": at.x, "z": at.y}
+	return {}
+
+
+func duel_won(id: String) -> bool:
+	var t: CombatTurn = game.get("turn") if game != null else null
+	return t != null and t._won(id.trim_prefix("duel."))
 
 
 func heard(id: String) -> int:

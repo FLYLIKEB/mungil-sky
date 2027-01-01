@@ -527,7 +527,7 @@ func _meet(tour: Tour, p: Object, dt: float) -> Variant:
 			if m == null:
 				_sub = 4
 				_path.clear()
-				if tour.home == 0 and TourCast.on_chain(p) > 0:
+				if tour.home == 0 and (TourCast.on_chain(p) > 0 or TourCast.behind(p)):
 					_path = TourCast.path(p, 0)
 				_timer = 0.0
 				return null
@@ -542,6 +542,16 @@ func _meet(tour: Tour, p: Object, dt: float) -> Variant:
 				return v
 			_sub = 3
 		3:
+			if _who.begins_with("duel."):  # the bout opens by itself 5 m from him; the tour waits (soljae: not stepped while it runs)
+				_timer += dt
+				if _ask("duel_won", [_who]) == true:
+					_met += 1
+					_sub = 1
+				elif _timer > 8.0:
+					_record(tour, tour.label, "대련 안 열림 · " + _who)
+					_met = MEETS
+					_sub = 1
+				return null
 			var n := int(_ask("heard", [_who]))
 			if _heard < 0:
 				if str(_ask("meet_near", [p])) != _who:
@@ -576,8 +586,8 @@ func _meet_path(p: Object, who: String, spot: Vector2) -> Array[Vector2]:
 		out = TourCast.path(p, int(off[0]))
 	elif TourCast.on_chain(p) > 0:
 		out = TourCast.path(p, 0)
-	for uv: Vector2 in off[1]:
-		out.append(Anhaesan.world(uv.x, uv.y))
+	for w: Variant in off[1]:
+		out.append(TourCast.point(w))
 	out.append(spot)
 	return out
 

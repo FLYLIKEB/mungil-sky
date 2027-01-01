@@ -34,6 +34,15 @@ func _unhandled_input(e: InputEvent) -> void:
 	if tea.j.get("phase", "") == "":
 		return
 	if e is InputEventKey and (e as InputEventKey).pressed and not e.is_echo():
+		if tea.j.get("phase", "") == "build":  # issue 6: main.js keydown in 'build': E / 1 / Space repair, 2 the quiet hall
+			for action: String in ["interact", "jump", "choice_1", "choice_2"]:
+				if InputMap.has_action(action) and e.is_action_pressed(action):
+					if action != "choice_2":
+						Hud.press("openHall")
+					elif int(tea.j.get("build", 0)) == 2:
+						Hud.press("quietHall")
+					get_viewport().set_input_as_handled()
+					return
 		for action: String in KEY_OF:
 			if InputMap.has_action(action) and e.is_action_pressed(action) and tea.key(KEY_OF[action], 0):
 				get_viewport().set_input_as_handled()
@@ -72,9 +81,47 @@ func show() -> void:
 	Hud.put("ritual", "attr:data-phase", phase)
 	Hud.put("ritual", "attr:data-auto", str(tea.auto_tea).to_lower())
 	Hud.put("autoTea", "attr:aria-pressed", str(tea.auto_tea).to_lower())  # main.js sets it on each toggle (click or A)
-	if phase == "" or phase == "build":
+	if phase == "build":
+		_render_build()  # issue 6: the hall repair panel (main.js showCamp 'build')
+		return
+	if phase == "":
 		return
 	_render()
+
+
+## issue 6: main.js showCamp() in 'build' with pictures: the button shows the stage it raises
+## (마루 · 지붕 · 등불), the timber in hand is a count of logs. The original names stay as short labels;
+## the original recipe lines are left out (the narrative shows the chapter lines).
+const REPAIR_NAMES: Array[String] = ["나룻배로 마루 잇기", "문짝으로 지붕 받치기", "긴 평상 · 모두에게"]
+const REPAIR_ART: Array[String] = [
+	"M3 17h18M3 20h18M5 17V7M19 17V7M5 7h14M12 7v10",  # fresh posts on a deck
+	"M2 10l10-6 10 6M5 10v9M19 10v9M3 19h18M8 14h8",  # the roof on its posts
+	"M12 2v3M9 5h6l-1 8h-4zM10 13v2h4v-2M3 20h18M5 20v-3M19 20v-3",  # a lit lamp over the long bench
+]
+const QUIET_ART := "M3 19q9-3 18 0M5 15a2.5 2 0 1 0 5 0a2.5 2 0 1 0-5 0M13 14a3.5 2.5 0 1 0 7 0a3.5 2.5 0 1 0-7 0M4 22h16"  # a stone garden for two
+
+
+static func _svg(d: String) -> String:
+	return '<svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="%s"/></svg>' % d
+
+
+func _render_build() -> void:
+	var b := clampi(int(tea.j.get("build", 0)), 0, 2)
+	var wood := int(tea.j.get("timber", 0))
+	for key: String in ["choices", "serve", "meter", "teaValue"]:
+		Hud.put(key, "hidden", true)
+	Hud.put("repairs", "hidden", false)
+	Hud.put("ritualName", "text", "다실을 잇다　%d / 3" % b)
+	var logs := ""
+	for i: int in mini(wood, 3):
+		logs += '<svg aria-hidden="true" width="22" height="14" viewBox="0 0 22 14" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1" y="3" width="16" height="8" rx="4"/><ellipse cx="17" cy="7" rx="3" ry="4"/></svg>'
+	Hud.put("recipe", "hidden", false)
+	Hud.put("recipe", "html", '<span class="timber" aria-label="목재 %d">%s</span>' % [wood, logs if wood > 0 else _svg("M12 21V9M7 13l5-4 5 4M4 21h16")])  # no timber: a pine to fell
+	Hud.put("openHall", "html", "%s<span><span>1</span> %s</span>" % [_svg(REPAIR_ART[b]), REPAIR_NAMES[b]])
+	Hud.put("openHall", "attr:aria-label", REPAIR_NAMES[b])
+	Hud.put("quietHall", "hidden", b != 2)
+	Hud.put("quietHall", "html", "%s<span><span>2</span> 돌정원 · 두 사람</span>" % _svg(QUIET_ART))
+	Hud.put("quietHall", "attr:aria-label", "돌정원 · 두 사람")
 
 
 ## tea-ui.js addEffects(): cup art and titles on the seven buttons.

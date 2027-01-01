@@ -97,6 +97,7 @@ var charcoal: CharcoalKiln  # issue 4: 숯 굽기, timber into charcoal for the 
 var weather_view: WeatherView  # issue 5 (systems/seasons)
 var _left_from := -1  # issue 5: the island he took off from (-1 while on land)
 var _on_land := -1
+var rebuild: RebuildView  # issue 6: the 빈 다실's rebuild stages read without words (systems/rebuild)
 var _actor := Wildlife.Actor.new()  # --replay=<animals.cjs trace>: the original's player, frame by frame
 
 func _ready() -> void:
@@ -225,6 +226,7 @@ func _ready() -> void:
 	player.solids.append(CharcoalKiln.solid())  # issue 4: he walks round the dome
 	weather_view = WeatherView.attach(baked.get_parent())  # issue 5: rain, mist, snow and the bush in its season
 	weather_view.dress(garden_stage.props.bush as Node3D, float(MakingStage.SURFACE.bush))
+	rebuild = RebuildView.attach(baked, Vector3(float(hall.x), float(hall.y), float(hall.z)))  # issue 6
 	RenderingServer.global_shader_parameter_set(&"three_canopy_fade", float(Probe.value("canopy", "0" if Probe.active else "1")))  # tour-bond: probes keep the original picture
 	if OS.has_feature("web") or Probe.args.has("tune"):
 		add_child(Tune.new(self))  # tune.py live values (dev only, never saved)
@@ -337,6 +339,8 @@ func _on_pressed(id: String) -> void:
 	if guests and guests.pressed(id, journey):
 		return
 	match id:
+		"openHall", "quietHall":  # issue 6: the #repairs buttons (touch, keys through TeaHud); the tour's _press already did this
+			_repair("open" if id == "openHall" else "quiet")
 		"hour":  # main.js $('hour').onclick: next hour, then save()
 			if mode == "play":
 				_cycle_hour()
@@ -944,6 +948,8 @@ func _process(dt: float) -> void:
 	if elapsed == 0.0:
 		print("mungil: first frame at %d ms" % Time.get_ticks_msec())
 	_show_hall()
+	if rebuild and not journey.is_empty():
+		rebuild.update(dt, journey, _hall)  # issue 6: smoke, fresh timber, lamps and the residents who come back
 	if elapsed == 0.0:
 		_keys()  # later keys land after the animals' step (_update_animals)
 	elapsed += dt
@@ -1069,6 +1075,8 @@ func _process(dt: float) -> void:
 			charcoal.camera(cam, aspect)  # issue 4: the kiln, its fire and smoke, and him
 		elif guests and guests.framing():
 			guests.camera(cam, aspect)  # issue 1: the guest while choosing, brewing for them and reacting
+		elif rebuild and rebuild.framing():
+			rebuild.camera(cam, aspect)  # issue 6: a stage rose: the hall from the path for a moment
 		elif brewing:
 			var eye: Array[Vector3] = Tea.camera(_fire(), journey, aspect, tea.lesson) if player.ground <= 0 else _tea_side_shot(aspect)
 			cam.global_position = eye[0]
