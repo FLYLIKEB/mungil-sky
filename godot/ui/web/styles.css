@@ -4,6 +4,10 @@
         --gold:#e7c685;
         --ink:#16292e;
         --line:#e0c78a73;
+        /* night-ui: one set of values for the round picture buttons (tea making, pottery, guests, decor, duel) */
+        --btn-bg:#11292ecf;--btn-fg:#f4e2b4;--btn-on:#f1d492;--btn-on-fg:#11262d;--hint:#ffe3a2;
+        --lift:0 4px 14px #041316aa;--tap:44px;--pill:999px;
+        --safe-b:max(18px,env(safe-area-inset-bottom));--safe-l:max(18px,env(safe-area-inset-left));--safe-r:max(18px,env(safe-area-inset-right));--safe-t:max(14px,env(safe-area-inset-top));
         --serif:'Iowan Old Style','AppleMyungjo','Nanum Myeongjo','Batang',serif;
         --pad:clamp(20px,3.4vw,68px);
         --edge:max(3.8vh,env(safe-area-inset-top),20px);
@@ -268,7 +272,7 @@
         #end .motif {display:none}
         #end h2 {font-size:30px;margin:10px 0}
         #result {font-size:14px;margin-bottom:12px}
-        #continue,#retry {min-height:36px;padding:7px 12px}
+        #continue,#retry {min-height:var(--tap,44px);padding:7px 12px}
         .page {padding:21px 26px}
         #chapter {margin:6px 0 10px}
         #memory {line-height:1.6;font-size:14px}
@@ -279,6 +283,8 @@
       }
       #end{overflow-y:auto;pointer-events:auto;touch-action:pan-y}
       #end>*{touch-action:pan-y}
+      #retry{display:none} /* night-ui: 다시 날기 (main.js chooseStart, the replace-save dialog) is not ported; a press did nothing */
+      #intro #wardrobe{display:none} /* night-ui: the title's 8 dye swatches and 뒷모습·얼굴·옆면 have no handler in the Godot port yet (main.js wardrobe); show again when they are wired */
       @media(max-height:500px){#end{justify-content:flex-start}#result{font-size:13px;line-height:1.5;margin-bottom:10px}}
       #intro.changing>:not(#wardrobe){display:none}
       #restart {width:min(90vw,380px);padding:24px;background:#132e35;color:var(--ivory);border:1px solid var(--gold);border-radius:8px}
@@ -403,7 +409,7 @@
       #ritual[data-auto=true] #ritualName::after {content:"· 차를 즐기는 중";font-weight:500}
       #ritual:not(:has(#repairs:not([hidden]))) #serve {background:#eaf3ec;color:#285c3e;border:0;box-shadow:none;border-radius:11px}
       #ritual:not(:has(#repairs:not([hidden])))[data-timing=ready] #serve {background:#ffdf9d;color:#263b31}
-      #ritual:not(:has(#choices:not([hidden]),#repairs:not([hidden]))) #leave {background:transparent;color:white;text-shadow:0 1px 3px #0009;min-height:42px;font-size:12px;padding:7px 14px}
+      #ritual:not(:has(#choices:not([hidden]),#repairs:not([hidden]))) #leave {background:transparent;color:white;text-shadow:0 1px 3px #0009;min-height:var(--tap,44px);font-size:12px;padding:7px 14px}
       @media(max-width:760px) and (orientation:portrait) {
         #ritual:has(#choices:not([hidden])) {align-items:flex-end;padding:12px 12px max(12px,env(safe-area-inset-bottom))}
         #ritual:has(#choices:not([hidden])) .paper {width:100%;max-width:430px;margin:auto auto 0;padding:14px 16px;max-height:calc(100dvh - 32px)}
@@ -424,9 +430,9 @@
         #ritual:has(#choices:not([hidden])) #recipe {margin:2px 0 5px;font-size:12px}
         #ritual #choices .tea-label {font-size:10px}
         #ritual #choices {gap:4px}
-        #ritual #choices button,#ritual #choices #matcha,#ritual #choices #autoTea {font-size:12px;min-height:36px;gap:0 5px;padding:4px 10px}
+        #ritual #choices button,#ritual #choices #matcha,#ritual #choices #autoTea {font-size:12px;min-height:var(--tap,44px);gap:0 5px;padding:4px 10px}
         #ritual #choices button .tea-effect {font-size:10px}
-        .paper:has(#choices:not([hidden])) #leave {min-height:32px;padding:4px}
+        .paper:has(#choices:not([hidden])) #leave {min-height:var(--tap,44px);padding:4px}
         #ritual:not(:has(#choices:not([hidden]),#repairs:not([hidden]))) .paper {width:min(46vw,400px);padding:9px 12px}
       }
 #talk{display:grid;align-items:end;justify-content:center;padding:0 4vw 4vh}
@@ -437,7 +443,7 @@
 #ritual[data-auto=true]:not([data-phase=choose],[data-phase=build]) :is(#recipe,#teaSteps,#teaValue,#meter,#serve){display:none}
 #ritual[data-auto=true]:not([data-phase=choose],[data-phase=build]) .paper{background:transparent;border:0;box-shadow:none;padding:5px}
 #ritual[data-auto=true] #ritualName::after{content:none}
-#ritual[data-auto=true]:not([data-phase=choose],[data-phase=build]) #leave{display:block;margin:8px auto;background:#0d272baa;border-radius:30px;padding-inline:18px}
+#ritual[data-auto=true]:not([data-phase=choose],[data-phase=build]) #leave{display:block;margin:8px auto;background:#0d272baa;border-radius:var(--pill,999px);padding-inline:18px}
 #hud.split::before{content:"";position:absolute;left:50%;height:100%;width:2px;background:#ffebb595}
 #hud.split::after{display:none;content:"문길　Ⅰ　│　Ⅱ　지우";position:absolute;left:50%;bottom:5%;transform:translateX(-50%);padding:6px 14px;background:#13272ac9;color:#fff2d2;border-radius:22px}
 #hud.split #marker{display:none}
@@ -597,7 +603,7 @@ body.petting #teaStory{visibility:hidden}
 #ritual[data-phase=pour][data-auto=true] #ritualName {display:none}
 /* A small thumb arc on the right. The rest of the horizon stays clear. */
 #hud {--rim:max(22px,env(safe-area-inset-right),3vw);--base:max(28px,env(safe-area-inset-bottom),5vh);--gap:80px}
-#hud :is(#menu,#keys,#windEntry,#tour,#pair,#morePanel),#hud #partyOpen[aria-expanded=false],#hud:not(.showGoal) :is(#mission,#marker,#secondHint),#hud #act button:not([data-slot]),#hud #act::before,#hud.travelling #stick {display:none}
+#hud :is(#menu,#keys,#windEntry,#tour,#pair,#morePanel),#hud #partyOpen[aria-expanded=false],#hud:not(.showGoal) :is(#mission,#marker,#secondHint),#hud #act button:not([data-slot]),#hud #act::before,#hud.travelling :is(#stick,#act button[data-slot]) {display:none}
 #hud #party {top:var(--edge);right:var(--rim);z-index:10}
 #hud #party form {max-height:calc(100dvh - var(--edge) - 78px)}
 #hud #party button {min-height:44px}
@@ -630,7 +636,7 @@ body.petting #teaStory{visibility:hidden}
 #lilyMenu.hasChoices::after {content:"";position:absolute;bottom:6px;width:3px;height:3px;border-radius:50%;background:currentColor;box-shadow:-6px 0,6px 0}
 #lilyMenu svg {width:36px;height:36px;filter:drop-shadow(0 0 6px #ffdda655)}
 #hud #act button[data-slot]:active,#lilyMenu:active {transform:scale(.91)}
-#stopTrip {position:fixed;top:max(14px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));z-index:50;min-height:48px;border-radius:28px;color:#ffe4ab;background:#102e36e8}
+#stopTrip {position:fixed;top:max(14px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));z-index:50;min-height:48px;border-radius:var(--pill,999px);color:#ffe4ab;background:#102e36e8}
 #petals {position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;border:0;margin:0;padding:0;color:#fff4d6;background:radial-gradient(ellipse at 77% 65%,#0e282bc9,#071f2b66);overflow:hidden}
 #petals::backdrop {background:#09242d22;backdrop-filter:blur(3px)}
 #dial {--d:min(356px,94vw,89dvh);position:absolute;right:max(4vw,env(safe-area-inset-right));bottom:max(4vh,env(safe-area-inset-bottom));width:var(--d);height:var(--d);border-radius:50%;background:radial-gradient(circle,#e5c58835 0%,#143b3a57 50%,transparent 70%);filter:drop-shadow(0 8px 20px #071d2644)}
@@ -698,6 +704,9 @@ body.petting #teaStory{visibility:hidden}
 #talk #nextLine::after {content:'';width:20px;height:20px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M5 6q6 3 7 6-1 3-7 6M12 6q6 3 7 6-1 3-7 6'/%3E%3C/svg%3E") center/contain no-repeat;animation:nudge 1.6s ease-in-out infinite}
 #talk #nextLine .actionLabel[data-full^="다음"] {display:none}
 #talk #nextLine:focus-visible {outline-offset:0}
+/* night-ui: a choice (8장 칼을 녹인다 / 지닌다): the two options are one kind of button, side by side, same weight; no page-turn mark */
+#talk.choice #nextLine,#talk.choice #lesson {order:2;flex:1 1 0;max-width:calc(50% - 4px);min-height:48px;margin:2px 0 4px;padding:6px 12px;display:flex;align-items:center;justify-content:center;text-align:center;white-space:normal;font:600 14px/1.3 var(--serif);border-radius:var(--pill,999px);border:1px solid #e3c78b77;background:#e3c78b14;color:#ffe7b0}
+#talk.choice #nextLine::after {content:none}
 #talk #lesson {order:2;padding:6px 14px;font-size:13px;border-radius:22px;border-color:#e3c78b77;background:#e3c78b14;color:#ffe7b0}
 #talk :is(#bye,#muteTalk) {position:absolute;top:2px;width:44px;height:44px;min-width:0;padding:0;font-size:0;color:transparent;text-shadow:none;border:0;box-shadow:none;background:none no-repeat center/20px}
 #talk #bye {right:4px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f3e3b8' stroke-width='1.7' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E")}
@@ -857,7 +866,7 @@ html #ruins strong {display:block;max-height:2em;animation:foldAway .6s 4s forwa
   #ruins article{position:absolute;bottom:var(--foot);width:100%;text-align:center}
   #ruins p{font:600 clamp(16px,1.55vw,22px)/1.55 var(--serif);max-width:36em;margin:6px auto 16px;padding:0 14px}
   #ruins strong{color:#ffde93;letter-spacing:.1em}
-  #ruins nav{justify-content:center;margin:0 8px}#ruins button{padding:8px 12px}
+  #ruins nav{justify-content:center;margin:0 8px}#ruins button{padding:8px 12px;min-width:44px}
   @media(max-width:600px){#ruins button{font-size:13px;padding:7px 9px}#ruins header{font-size:12px}#ruins nav button:nth-child(2){min-width:48vw}}
   @media(max-height:520px){#ruins header{margin:5px 2vw}#ruins article{bottom:6px}#ruins p{font-size:14px;margin:2px auto}#ruins strong{font-size:12px}}
   

@@ -59,6 +59,7 @@ func update(dt: float, tour_running: bool) -> void:
 		running = tour_running
 		Hud.put("lilyMenu", "class:off", running)
 		Hud.put("lilyMenu", "attr:aria-disabled", "true" if running else null)
+		Hud.put("hud", "class:travelling", running)  # lily.js hud.classList.toggle('travelling', running): no stick or action buttons on a tour
 		if running and open:
 			close()
 	if _goal_left > 0.0:
@@ -140,6 +141,8 @@ func _show(kind: String) -> void:
 		var it: Array = items[i]
 		var pid: String = it[0]
 		var works: bool = PAGES.has(pid) or pid == "nearby" or pid in WORKS
-		html += '<button id="pick-%s" data-pick="%s" style="--angle:%sdeg"%s%s>%s<span>%s</span></button>' % [pid, pid, i * 360.0 / items.size(), (' data-key="%s"' % KEYS[pid]) if KEYS.has(pid) else "", "" if works else ' class="off" disabled aria-disabled="true"', glyph(it[2]), str(it[1]).xml_escape()]
+		var muted: bool = pid in ["sound", "music"] and str(it[1]).ends_with("끔")  # night-ui: 소리·음악 끔 shows as a struck-through mark (touch never sees the name)
+		var mark := glyph(it[2]).replace('"/></svg>', ' M5 27L27 5"/></svg>') if muted else glyph(it[2])
+		html += '<button id="pick-%s" data-pick="%s" style="--angle:%sdeg"%s%s%s>%s<span>%s</span></button>' % [pid, pid, i * 360.0 / items.size(), (' data-key="%s"' % KEYS[pid]) if KEYS.has(pid) else "", "" if works else ' class="off" disabled aria-disabled="true"', ' aria-pressed="false"' if muted else (' aria-pressed="true"' if pid in ["sound", "music"] else ""), mark, str(it[1]).xml_escape()]
 	html += "</div>"
 	Hud.put("petals", "html", html)

@@ -22,6 +22,7 @@ var tail: MungilTail
 var hero: Node3D
 var t := 0.0
 var elapsed := 0.0
+var _choice_at := -9.0  # night-ui: when a choice came up; a press in the next half second is the tail of a double tap on 다음
 var takeoff := 0.0
 var _drive: Array = []
 var _steps: Array[Vector3] = []
@@ -414,7 +415,7 @@ func _on_pressed(id: String) -> void:
 		"continue":
 			_continue()
 		"lesson":
-			if _talk_choice():
+			if _talk_choice() and elapsed - _choice_at >= 0.5:
 				_choose(1)
 		"bye":
 			_bye()
@@ -434,6 +435,12 @@ func _on_pressed(id: String) -> void:
 			var on := Audio.music_toggle()
 			Hud.put("music", "text", "배경음악 켬" if on else "배경음악 끔")
 			Hud.put("music", "attr:aria-pressed", str(on))
+		"muteTalk":  # main.js $('muteTalk').onclick: the 소리 button, then this line again when the sound comes back
+			var sound_on := Audio.toggle()
+			Hud.put("sound", "text", "소리 켬" if sound_on else "소리 끔")
+			_mute_talk()
+			if sound_on and not _reading.is_empty():
+				Audio.speak(_reading)
 		"more":
 			_more = not _more
 			Hud.put("morePanel", "hidden", not _more)
@@ -1048,6 +1055,7 @@ func _next_line() -> void:
 		return _bye()
 	var raw: Array = _talk[_line]
 	_line += 1
+	_mute_talk()
 	if raw.size() == 3 and cast:  # gd-cast: a choice, the buttons are nextLine (E) and lesson
 		var labels: Array = raw[1]
 		Audio.pause(_reading)
@@ -1055,10 +1063,13 @@ func _next_line() -> void:
 		Hud.put("speaker", "text", "문길")
 		Hud.put("line", "text", "…")
 		Hud.label("nextLine", str(labels[0]), " · E")
+		_choice_at = elapsed
+		Hud.put("talk", "class:choice", true)  # night-ui: both options drawn as the same button (styles.css #talk.choice)
 		Hud.put("lesson", "hidden", labels.size() < 2)
 		if labels.size() > 1:
 			Hud.put("lesson", "text", str(labels[1]))
 		return
+	Hud.put("talk", "class:choice", false)
 	Hud.put("lesson", "hidden", true)
 	var entry := _shown(raw)
 	if Probe.value("tourlog") == "1":
@@ -1075,8 +1086,16 @@ func _next_line() -> void:
 	Audio.speak(_reading)
 
 
+## main.js showTalk / muteTalk: the talk's sound button shows whether the sound is on.
+func _mute_talk() -> void:
+	Hud.put("muteTalk", "text", "소리 끄기" if Audio.enabled else "소리 켜기")
+	Hud.put("muteTalk", "attr:aria-pressed", str(not Audio.enabled).to_lower())
+
+
 ## gd-cast: E / 다음 picks the first option when a choice is showing.
 func _advance() -> void:
+	if _talk_choice() and elapsed - _choice_at < 0.5:
+		return
 	if _talk_choice():
 		_choose(0)
 	else:
@@ -1301,6 +1320,7 @@ func _process(dt: float) -> void:
 				Tea.tick_phase(journey, dt)
 			if str(journey.get("phase", "")) != "":
 				tea.brew(maxi(0, player.ground))  # autoplay-story: the tour brews at every island's fire
+			tea_hud.covered = not _talk.is_empty() or mode == "end"  # night-ui: a talk or the ending keeps #hud hidden (show() runs every frame)
 			tea_hud.hud_off = _held()  # issue 1: no stick, jump or other HUD while a guest is served (issue 2: or water is drawn)
 			var hands_free := not OS.has_feature("web") and not tea_hud.hud_off
 			if touch.controls != hands_free:
@@ -1486,7 +1506,7 @@ func _process(dt: float) -> void:
 		sea.update(player, dt)  # reads the swimmer only
 		_sea_hud()
 		if not journey.is_empty():
-			narrative.update(dt, player, journey, "closet" if _held() or (turn != null and turn.phase != "") else mode, tour.running)  # issue 1: no other narration over the guest; nor over a spar (held, read after it)
+			narrative.update(dt, player, journey, "closet" if _held() or (turn != null and turn.phase != "") else ("talk" if not _talk.is_empty() else mode), tour.running)  # issue 1: no other narration over the guest; nor over a spar (held, read after it)
 		Audio.update(t, dt, garden.call("sound_state") if garden else _sound_state())
 	rig.unarmed = str(journey.get("sword", "")) == "melted"  # autoplay-story (stage16): 8장's melted sword, from the save
 	rig.update(t, dt, _hero_state(), HeroRig.body(player, _hero_j()))  # b4 HeroRig: character.js update()

@@ -1,7 +1,7 @@
 /* G2 tea making: no words. A hand shows the gesture for the step; watch (auto) and leave buttons sit in thumb reach. */
-#making{position:fixed;inset:0;z-index:6;pointer-events:none;color:#f4e2b4}
+#making{position:fixed;inset:0;z-index:6;pointer-events:none;color:var(--btn-fg)}
 #making[hidden]{display:none}
-#making .gesture{position:absolute;left:50%;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 96px);width:64px;height:64px;margin-left:-32px;opacity:.85;transition:opacity .4s}
+#making .gesture{position:absolute;left:50%;bottom:calc(var(--safe-b) + 96px);width:64px;height:64px;margin-left:-32px;opacity:.85;transition:opacity .4s}
 #making .hand{width:44px;height:44px;position:absolute;left:10px;top:10px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 3px #0b1c1f)}
 #making .trail{position:absolute;inset:0;border-radius:50%;border:1.5px dashed #f4e2b480;opacity:0}
 #making[data-step=pick] .hand{animation:mkHold 1.6s ease-in-out infinite}
@@ -14,11 +14,11 @@
 #making[data-step=store] .gesture{opacity:0}
 /* G2 pottery: slide up (wedging pushes, raising the wall on the wheel) */
 #making[data-step=lift] .hand{animation:mkLift 1.8s ease-in-out infinite}
-#making button{pointer-events:auto;position:absolute;bottom:max(18px,env(safe-area-inset-bottom));width:52px;height:52px;border-radius:50%;border:1px solid #e0c78a73;background:#11292ecf;color:inherit;display:grid;place-items:center;padding:0}
+#making button{pointer-events:auto;position:absolute;bottom:var(--safe-b);width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:var(--btn-bg);color:inherit;display:grid;place-items:center;padding:0}
 #making button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
-#makingAuto{left:max(18px,env(safe-area-inset-left))}
-#makingAuto[aria-pressed=true]{background:#f1d492;color:#11262d}
-#makingLeave{right:max(18px,env(safe-area-inset-right))}
+#makingAuto{left:var(--safe-l)}
+#makingAuto[aria-pressed=true]{background:var(--btn-on);color:var(--btn-on-fg)}
+#makingLeave{right:var(--safe-r)}
 /* b10 tea panel: a small can mark on teas I made (ui/tea_hud.gd .mine) */
 #choices button.mine::after{content:"";position:absolute;right:7px;top:7px;width:8px;height:10px;border-radius:2px 2px 3px 3px;background:#c99c62;box-shadow:inset 0 3px 0 #2f3b35}
 #choices button{position:relative}
@@ -29,9 +29,9 @@
 @keyframes mkTap{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(6px) scale(.9)}}
 @keyframes mkLift{0%{transform:translateY(16px);opacity:.2}30%{opacity:1}100%{transform:translateY(-24px);opacity:0}}
 /* G2 pottery: pick a form (다완 / 개완) with two bowl pictures; 개완 stays dim until 돌샘 white clay is ready */
-#potForm{position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));z-index:6;display:flex;justify-content:center;gap:18px;color:#f4e2b4;pointer-events:none}
+#potForm{position:fixed;left:0;right:0;bottom:var(--safe-b);z-index:6;display:flex;justify-content:center;gap:18px;color:var(--btn-fg);pointer-events:none}
 #potForm[hidden]{display:none}
-#potForm button{pointer-events:auto;width:72px;height:72px;border-radius:50%;border:1px solid #e0c78a73;background:#11292ecf;color:inherit;display:grid;place-items:center;padding:0}
+#potForm button{pointer-events:auto;width:72px;height:72px;border-radius:50%;border:1px solid var(--line);background:var(--btn-bg);color:inherit;display:grid;place-items:center;padding:0}
 #potForm button svg{width:40px;height:40px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 #potForm #potLeave{width:52px;height:52px;align-self:center}
 #potForm #potLeave svg{width:24px;height:24px}

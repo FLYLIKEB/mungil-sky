@@ -9,6 +9,7 @@ extends Node
 var tea: Tea
 var _effects := false  # tea-ui.js `initialized` (per mounted play screen)
 var hud_off := false  # issue 1: a guest is being served (the play HUD and the ritual panel step aside)
+var covered := false  # night-ui: a talk or the ending is on screen (only #hud steps aside; the ritual panel stays as it is)
 
 
 func _init(service: Tea) -> void:
@@ -77,7 +78,7 @@ func _on_pressed(id: String) -> void:
 func show() -> void:
 	var phase: String = tea.j.get("phase", "")
 	Hud.put("ritual", "hidden", phase == "" or hud_off)  # issue 1: a guest's cup brews by itself; the guest is the picture
-	Hud.put("hud", "hidden", phase != "" or hud_off)
+	Hud.put("hud", "hidden", phase != "" or hud_off or covered)
 	Hud.put("ritual", "attr:data-phase", phase)
 	Hud.put("ritual", "attr:data-auto", str(tea.auto_tea).to_lower())
 	Hud.put("autoTea", "attr:aria-pressed", str(tea.auto_tea).to_lower())  # main.js sets it on each toggle (click or A)

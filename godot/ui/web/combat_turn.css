@@ -1,24 +1,24 @@
 /* 영역 끝 대결 (combat.duel): a spar in turns with a person. No sentences: two bars, four skill pictures, then three answers in thumb reach. */
-#tb{position:fixed;inset:0;z-index:6;pointer-events:none;color:#f4e2b4;font:600 15px/1.3 var(--serif,serif);text-shadow:0 1px 3px #061e28}
+#tb{position:fixed;inset:0;z-index:6;pointer-events:none;color:var(--btn-fg);font:600 15px/1.3 var(--serif,serif);text-shadow:0 1px 3px #061e28}
 #tb[hidden]{display:none}
 #tb svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .tbBar{position:absolute;display:flex;align-items:center;gap:8px;transition:transform .3s,filter .3s}
 .tbBar i{display:block;width:150px;height:7px;border-radius:4px;background:linear-gradient(90deg,var(--c) var(--v,100%),#0c1f2699 var(--v,100%));box-shadow:0 0 0 1px #e0c78a59}
-#tbFoe{top:calc(max(14px,env(safe-area-inset-top)) + 46px);left:50%;transform:translateX(-50%);--c:#c9a25a}
+#tbFoe{top:calc(var(--safe-t) + 46px);left:50%;transform:translateX(-50%);--c:#c9a25a}
 #tbFoe svg{width:24px;height:24px}
-#tbMe{left:max(18px,env(safe-area-inset-left));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 84px);--c:#e8cf8c}
+#tbMe{left:var(--safe-l);bottom:calc(var(--safe-b) + 84px);--c:#e8cf8c}
 #tb.foe #tbFoe{filter:drop-shadow(0 0 6px #ffb27a)}
 #tb.foe #tbFoe svg{color:#ffc79a}
 #tb.me #tbMe{filter:drop-shadow(0 0 6px #ffe07699)}
-#tbLv{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1px solid #e0c78a99;background:#11292ecf;font:700 13px/1 system-ui}
+#tbLv{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1px solid #e0c78a99;background:var(--btn-bg);font:700 13px/1 system-ui}
 #tb.me #tbLv{border-color:#ffe076;color:#ffe076}
-#tbName{position:absolute;left:0;right:0;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 122px);margin:0;text-align:center;letter-spacing:.08em;min-height:20px}
-#tbSkills,#tbAns{position:absolute;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:14px;transition:opacity .25s}
+#tbName{position:absolute;left:0;right:0;bottom:calc(var(--safe-b) + 122px);margin:0;text-align:center;letter-spacing:.08em;min-height:20px}
+#tbSkills,#tbAns{position:absolute;left:0;right:0;bottom:var(--safe-b);display:flex;justify-content:center;gap:14px;transition:opacity .25s}
 #tbSkills[hidden],#tbAns[hidden]{display:none}
 #tb button{pointer-events:auto;width:60px;height:60px;border-radius:50%;border:1px solid #e0c78a80;background:#11292ee0;color:inherit;display:grid;place-items:center;padding:0;position:relative}
 #tb button svg{width:28px;height:28px}
 #tbSkills.off button{pointer-events:none;opacity:.32}
-#tb button.on{background:#f1d492;color:#11262d}
+#tb button.on{background:var(--btn-on);color:var(--btn-on-fg)}
 #tbSkills button.cool{opacity:.45}
 #tbSkills button.locked{opacity:.28}
 #tbSkills button.new{opacity:1;border:2px solid #ffe076;color:#ffe076;box-shadow:0 0 18px #ffe07699}
@@ -28,9 +28,9 @@
 #tbAns button.hint{animation:tbHint 1s ease-in-out infinite}
 #tbAns button.gold{border:2px solid #ffe076;background:#4a3a10b0;color:#ffe076;box-shadow:0 0 22px #ffe07699}
 #tbAns.used button:not(.on){opacity:.35}
-#tbAns button.on{background:#f1d492;color:#11262d}
+#tbAns button.on{background:var(--btn-on);color:var(--btn-on-fg)}
 @keyframes tbHint{50%{box-shadow:0 0 16px #ffd7a8aa;transform:scale(1.06)}}
-#tbWin{position:absolute;left:50%;top:21%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:14px;color:#f1d492}
+#tbWin{position:absolute;left:50%;top:21%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:14px;color:var(--btn-on)}
 #tbBow svg{width:58px;height:58px;filter:drop-shadow(0 0 10px #f1d49280)}
 #tbUp{display:flex;align-items:center;gap:12px;color:#ffe076}
 #tbUp span{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;border:2px solid #ffe076;font:700 22px/1 system-ui;box-shadow:0 0 18px #ffe07680}
