@@ -1,0 +1,145 @@
+# autoplay-story (2): the 안개산 people and the 다원's rooms for the tour. No original function.
+class_name TourCast
+extends RefCounted
+## The walk is tools/cast_walk.gd's legs, one chain from the spur root up to the lookout (that
+## tool walks it with the touch stick and checks each room's talk reach). The tour walks along
+## the chain from the nearest stop to the person's, then presses E; the talk's first choice is
+## nextLine (bundles/cast REPORT 00-2). Order and meetings: REPORT 00-2 (대본 장 순서).
+## ponytail: the chain is a copy of cast_walk's legs (tools/ is not exported); keep the two together.
+
+# [name, where(, who)]: where = Vector2(u, v) on the spur (Anhaesan.world) or Vector3 in the 다원 frame
+const CHAIN := [
+	["spur root", Vector2(32.0, 0.0)],
+	["spur", Vector2(50.0, 0.0)],
+	["below the 다원", Vector3(0.0, NAN, 30.0)],
+	["gate", Vector3(0.0, 0.0, 19.5)],
+	["bridge", Vector3(0.0, 0.9, 15.0)],
+	["yard", Vector3(0.0, 0.0, 10.0)],
+	["front steps", Vector3(0.0, 0.6, 6.5)],
+	["1F gallery", Vector3(0.0, 0.6, 5.0)],
+	["maru east", Vector3(3.8, 0.6, 2.0)],
+	["yeoni's table", Vector3(3.6, 0.6, -0.6), "yeoni"],
+	["maru front", Vector3(4.5, 0.6, 4.0)],
+	["east porch", Vector3(7.5, 0.6, 5.5)],
+	["porch east end", Vector3(11.1, 0.6, 5.5)],
+	["tower 1F landing", Vector3(11.15, 0.6, 3.0)],
+	["stair 1 foot", Vector3(11.15, 0.6, 1.3)],
+	["landing 1", Vector3(11.15, 2.3, -2.3)],
+	["landing 1 west", Vector3(9.25, 2.3, -2.3)],
+	["stair 2 top", Vector3(9.25, 4.0, 1.5)],
+	["landing 2", Vector3(9.25, 4.0, 4.0)],
+	["gallery bridge", Vector3(7.6, 4.0, 4.0)],
+	["2F gallery", Vector3(4.0, 4.0, 3.8)],
+	["mujin's door", Vector3(0.8, 4.0, 3.0)],
+	["mujin's room", Vector3(0.6, 4.0, -0.7), "mujin"],
+	["mujin's door out", Vector3(0.8, 4.0, 3.2)],
+	["2F gallery west", Vector3(-2.0, 4.0, 3.5)],
+	["sanha's room", Vector3(-3.6, 4.0, -2.0), "sanha"],
+	["sanha's door out", Vector3(-3.2, 4.0, 3.2)],
+	["2F gallery east", Vector3(5.5, 4.0, 4.1)],
+	["daon's room", Vector3(3.6, 4.0, -2.0), "daon"],
+	["daon's door out", Vector3(4.2, 4.0, 3.2)],
+	["2F bridge back", Vector3(7.6, 4.0, 4.0)],
+	["landing 2 east", Vector3(10.0, 4.0, 3.0)],
+	["stair 3 foot", Vector3(11.15, 4.0, 1.3)],
+	["stair 3 middle", Vector3(11.15, 4.74, 0.0)],
+	["landing 2 north", Vector3(11.15, 5.7, -2.3)],
+	["landing 2 north west", Vector3(9.25, 5.7, -2.3)],
+	["stair 4 middle", Vector3(9.25, 6.66, 0.0)],
+	["landing 3", Vector3(9.25, 7.4, 3.0)],
+	["3F bridge", Vector3(7.1, 7.4, 2.8)],
+	["3F gallery", Vector3(3.0, 7.4, 2.8)],
+	["sowol's door", Vector3(0.6, 7.4, 2.4)],
+	["sowol's room", Vector3(0.2, 7.4, -0.8), "sowol"],
+	["sowol's door out", Vector3(0.6, 7.4, 2.4)],
+	["mukyeon's door", Vector3(-3.2, 7.4, 2.6)],
+	["mukyeon's room", Vector3(-3.2, 7.4, -1.2), "mukyeon"],
+	["mukyeon's door out", Vector3(-3.2, 7.4, 2.6)],
+	["3F gallery back", Vector3(3.0, 7.4, 2.8)],
+	["3F bridge back", Vector3(7.1, 7.4, 2.8)],
+	["landing 3 east", Vector3(10.0, 7.4, 3.0)],
+	["stair 5 foot", Vector3(11.15, 7.4, 1.3)],
+	["stair 5 middle", Vector3(11.15, 8.14, 0.0)],
+	["landing 3 north", Vector3(11.15, 9.1, -2.3)],
+	["landing 3 north west", Vector3(9.25, 9.1, -2.3)],
+	["stair 6 middle", Vector3(9.25, 10.06, 0.0)],
+	["landing 4", Vector3(9.25, 10.8, 2.0)],
+	["lookout bridge", Vector3(5.5, 10.8, 2.0)],
+	["lookout", Vector3(0.6, 10.8, -1.6)],
+]
+## Script order (REPORT 00-2). The rower (돌샘) is met on that island between 소월's first and second talk.
+const ORDER := ["elder", "host", "sign", "yeoni", "daon", "mukyeon", "sowol", "sanha", "mujin", "shrine", "rikyu"]
+## People off the chain: [the chain stop to leave from, the extra points (Vector2 u, v on the spur)].
+## ponytail: host and elder only; shrine and rikyu (spur u 118.5 and the cloud gate u 138) have no
+## checked path yet, so they are left for later (skipped with a record).
+const OFF := {"host": [1, [Vector2(52.0, -4.6)]], "sign": [3, []], "elder": [-1, []]}
+
+
+## World x/z of chain stop i.
+static func at(i: int) -> Vector2:
+	var where: Variant = CHAIN[i][1]
+	if where is Vector2:
+		return Anhaesan.world((where as Vector2).x, (where as Vector2).y)
+	var w := Anhaesan.site() * Vector3((where as Vector3).x, 0.0, (where as Vector3).z)
+	return Vector2(w.x, w.z)
+
+
+## The chain stop where `who` is talked to, or -1.
+static func stop(who: String) -> int:
+	for i in CHAIN.size():
+		if CHAIN[i].size() > 2 and CHAIN[i][2] == who:
+			return i
+	return -1
+
+
+## The nearest chain stop to p within 3 m (and 1.6 m in height of the 다원's floor there), or -1: 문길 is not on the chain.
+static func on_chain(p: Object) -> int:
+	var best := -1
+	var bd := 3.0
+	var site := Anhaesan.site()
+	for i in CHAIN.size():
+		var d := at(i).distance_to(Vector2(float(p.x), float(p.z)))
+		var where: Variant = CHAIN[i][1]
+		if where is Vector3 and not is_nan((where as Vector3).y) and absf(float(p.y) - site.origin.y - (where as Vector3).y) > 1.6:
+			continue
+		if d < bd:
+			bd = d
+			best = i
+	return best
+
+
+## World points from p to the stop index `to` (inclusive), along the chain.
+static func path(p: Object, to: int) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var from := on_chain(p)
+	if from < 0:
+		from = 0
+		out.append_array(approach(p))
+		out.append(at(0))
+	var step := 1 if to >= from else -1
+	var i := from
+	while i != to:
+		i += step
+		out.append(at(i))
+	if out.is_empty():
+		out.append(at(to))
+	return out
+
+
+## From 솔재 to the spur root: along the tour road to the merchant's gate (tour_world homes["0"].road),
+## not straight (that line runs into the elder's broken wall west of the start). [] off 솔재.
+static func approach(p: Object) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var home: Variant = Tour.world.get("homes", {}).get(0)  # int keys (autoplay.gd loads them so)
+	if home == null or int(Tour._n(p.get("ground"))) != 0 or Vector2(float(p.x), float(p.z)).length() > 18.0:
+		return out  # off 솔재, or already out on the spur
+	var road: Array = home.road
+	var here := Vector2(float(p.x), float(p.z))
+	var first := 0
+	for k in road.size():
+		if Vector2(float(road[k].x), float(road[k].z)).distance_to(here) < Vector2(float(road[first].x), float(road[first].z)).distance_to(here):
+			first = k
+	for k in range(first, road.size(), 6):
+		out.append(Vector2(float(road[k].x), float(road[k].z)))
+	out.append(Vector2(float(road[-1].x), float(road[-1].z)))
+	return out

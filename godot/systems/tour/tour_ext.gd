@@ -82,9 +82,14 @@ func _fresh() -> void:
 	_items = -1
 	_stage = ""
 	_swim_dir = Vector2.ZERO
+	_path.clear()
+	_roaded = false
+	_who = ""
 
 
 func handles(label: String) -> bool:
+	if label.begins_with("만남"):
+		return true  # autoplay-story (2): the 안개산 people (TourCast)
 	for k: String in PREFIXES:
 		if label.begins_with(k):
 			return true
@@ -93,7 +98,7 @@ func handles(label: String) -> bool:
 
 ## Sea legs may start past the island rim, so the "back to the village" walk stays off.
 func roams(label: String) -> bool:
-	return TourTable.sea(label)
+	return TourTable.sea(label) or label in ["만남 · 안개산", "물 긷기 · 안개산"]  # autoplay-story: the 다원 and its creek are past 솔재's rim
 
 
 func bonding(label: String) -> bool:
@@ -176,7 +181,7 @@ func limit(tour: Tour, label: String, visiting: bool) -> float:
 		return 24.0 if visiting else 9.0
 	var r := _row(tour, label)
 	# A running minigame has its own per-stage clock; a finished bond only waits on its farewell.
-	if ((TourTable.rule(r, label) == "stage" or _is_craft(label)) and _sub >= 1) or (label.begins_with("교감") and _sub >= 3):
+	if ((TourTable.rule(r, label) == "stage" or _is_craft(label) or label.begins_with("만남")) and _sub >= 1) or (label.begins_with("교감") and _sub >= 3):
 		return INF
 	return TourTable.timeout(r, label)
 
@@ -264,6 +269,8 @@ func step(tour: Tour, p: Object, j: Dictionary, dt: float, _narrating: bool) -> 
 		_finish(tour)
 		tour._act("use", 0.25)
 		return null
+	if l.begins_with("만남"):
+		return _meet(tour, p, dt)
 	if l.begins_with("벼랑 오르기"):
 		# On the ground again: the summit, or a rescue (§5: both end the errand).
 		if _wet:
@@ -497,6 +504,101 @@ func _school(tour: Tour, p: Object, j: Dictionary) -> Variant:
 	return null
 
 
+## autoplay-story (2): a 안개산 visit. Up to MEETS talks in script order (TourCast.ORDER, round by
+## round), each walked along the cast_walk chain and opened with E; the talk itself runs on the
+## tour's talk branch (nextLine = the first choice). Then back down the chain to the spur root.
+## _sub: 1 pick, 2 walk, 3 talk, 4 down (never 0 after the start: the row clock stays off).
+const MEETS := 4
+const MEET_LEG := 40.0  # s per leg before it counts as stuck (cast_walk LIMIT)
+var _path: Array[Vector2] = []
+var _who := ""
+var _met := 0
+var _heard := -1
+var _roaded := false  # 물 긷기 · 안개산: the road leg is walked
+
+
+func _meet(tour: Tour, p: Object, dt: float) -> Variant:
+	if _sub == 0:
+		_sub = 1
+		_met = 0
+	match _sub:
+		1:
+			var m: Variant = _ask("meeting", [tour.home]) if _met < MEETS else null
+			if m == null:
+				_sub = 4
+				_path.clear()
+				if tour.home == 0 and TourCast.on_chain(p) > 0:
+					_path = TourCast.path(p, 0)
+				_timer = 0.0
+				return null
+			_who = str(m.id)
+			_path = _meet_path(p, _who, Vector2(float(m.x), float(m.z)))
+			_timer = 0.0
+			_heard = -1
+			_sub = 2
+		2:
+			var v := _walk_path(tour, p, dt, 0.12 if TourCast.stop(_who) >= 0 else 0.9)
+			if not v.is_empty():
+				return v
+			_sub = 3
+		3:
+			var n := int(_ask("heard", [_who]))
+			if _heard < 0:
+				if str(_ask("meet_near", [p])) != _who:
+					_record(tour, tour.label, "말 걸기 닿지 않음 · " + _who)
+					_met += 1
+					_sub = 1
+					return null
+				_heard = n
+				tour._act("use", 0.6)
+				return null
+			_met += 1
+			if n == _heard:
+				_record(tour, tour.label, "이야기 안 열림 · " + _who)
+			_sub = 1
+		4:
+			var v := _walk_path(tour, p, dt, 0.35)
+			if not v.is_empty():
+				return v
+			_finish(tour)
+	return null
+
+
+## Chain stops up to the person's room, or for one off the chain: its leaving stop, the extra
+## spur points and the person's own spot (the elder on 솔재: down the chain, then straight).
+func _meet_path(p: Object, who: String, spot: Vector2) -> Array[Vector2]:
+	var s := TourCast.stop(who)
+	if s >= 0:
+		return TourCast.path(p, s)
+	var off: Array = TourCast.OFF.get(who, [-1, []])
+	var out: Array[Vector2] = []
+	if int(off[0]) >= 0:
+		out = TourCast.path(p, int(off[0]))
+	elif TourCast.on_chain(p) > 0:
+		out = TourCast.path(p, 0)
+	for uv: Vector2 in off[1]:
+		out.append(Anhaesan.world(uv.x, uv.y))
+	out.append(spot)
+	return out
+
+
+## One leg at a time (cast_walk: full stick, 0.45 within 1.2 m). {} once the last point is reached.
+func _walk_path(tour: Tour, p: Object, dt: float, last_near: float) -> Dictionary:
+	while not _path.is_empty():
+		var d := _path[0] - Vector2(float(p.x), float(p.z))
+		if d.length() >= (last_near if _path.size() == 1 else 0.35):
+			_timer += dt
+			if _timer > MEET_LEG:
+				_record(tour, tour.label, "길 막힘" + ("" if _who == "" else " · " + _who))
+				_path.clear()
+				return {}
+			var v := d.normalized() * (1.0 if d.length() > 1.2 else 0.45)
+			return {"x": v.x, "z": v.y}
+		_path.pop_front()
+		_timer = 0.0
+	return {}
+
+
 static func _is_craft(label: String) -> bool:
 	return PREFIXES.slice(6).any(func(x: String) -> bool: return label.begins_with(x))  # 다원 제다 흙 물레 가마: an open making keeps its per-stage clock only
 
@@ -514,6 +616,15 @@ func _craft(tour: Tour, p: Object, j: Dictionary, dt: float) -> Variant:
 		_finish(tour)
 		return null
 	if _sub == 0:
+		if tour.label == "물 긷기 · 안개산" and not _roaded:  # autoplay-story: off 솔재 by the road, not into the elder's broken wall
+			if _path.is_empty():
+				_path = TourCast.approach(p)
+				_path.append(TourCast.at(0))
+			var v := _walk_path(tour, p, dt, 0.35)
+			if not v.is_empty():
+				return v
+			_roaded = true
+			_timer = 0.0
 		if Tour.distance(p, s) > 1.2:
 			return Tour.walk(p, s)
 		_sub = 1

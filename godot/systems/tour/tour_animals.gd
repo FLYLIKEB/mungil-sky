@@ -281,6 +281,39 @@ const STEPS := {"다원 · 따기": ["tea:pick"], "다원 · 따기 · 재래종
 	"가마 · 유약": ["pot:glaze"], "가마 · 넣기": ["pot:kiln"], "가마 · 불 때기": ["pot:kiln"], "가마 · 문 열기": ["pot:open"]}
 
 
+## autoplay-story (2): the next 안개산 talk, round by round in script order (TourCast.ORDER):
+## everyone's first meeting, then the second... {id, x, z} or null. On 돌샘 (home 5) the rower,
+## once 소월 has had her first talk and before her second (REPORT 00-2, 7-1).
+func meeting(home: int) -> Variant:
+	var c: Cast = game.cast if game != null else null
+	if c == null:
+		return null
+	var best := {}
+	if home == 5:
+		if int(c.progress.get("rower", 0)) == 0 and int(c.progress.get("sowol", 0)) == 1:
+			best = c.person("rower")
+	elif home == 0:
+		var low := 1 << 20
+		for id: String in TourCast.ORDER:
+			var q := c.person(id)
+			var n := int(c.progress.get(id, 0))
+			if not q.is_empty() and (TourCast.stop(id) >= 0 or TourCast.OFF.has(id)) and n < (q.talk as Array).size() and n < low:
+				low = n
+				best = q
+	if best.is_empty():
+		return null
+	var at: Vector3 = best.at
+	return {"id": best.id, "x": at.x, "z": at.z}
+
+
+func heard(id: String) -> int:
+	return int(game.cast.progress.get(id, 0)) if game != null and game.cast != null else 0
+
+
+func meet_near(p: Object) -> String:
+	return game.cast.near(p) if game != null and game.cast != null else ""
+
+
 func craft(j: Dictionary, home: int, label: String) -> Variant:
 	if label.begins_with("물 긷기"):
 		return WaterDraw.spot(j, home, label) if game != null else null  # issue 2: one press at the spout, the draw plays itself
