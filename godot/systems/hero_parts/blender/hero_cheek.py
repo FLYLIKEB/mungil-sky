@@ -15,7 +15,7 @@ FACE = [
     [0.19, 0.136, 0.123, -0.01], [0.223, 0.076, 0.075, -0.012], [0.24, 0.002, 0.002, -0.012],
 ]
 # The pad: centre (|x|, y) in eye-relative metres, radii, height along the normal.
-PAD = dict(x=0.134, y=-0.108, rx=0.062, ry=0.06, h=0.03)
+PAD = dict(x=0.078, y=-0.06, rx=0.042, ry=0.036, h=0.022)
 # Toon-friendly normals: on the front of the face the shading normal leans towards an
 # egg round the head, so a one-step toon shadow edge runs as one soft curve over the
 # cheek instead of breaking into blocks along the nose, brow and cheekbone.
@@ -72,7 +72,8 @@ def pad(x, y, cos_a):
     # to nothing at the chin tip, so the jaw line curves in without a corner.
     a = abs(x)
     g = gauss(a - PAD["x"], y - PAD["y"], PAD["rx"], PAD["ry"])
-    keep = smooth(0.065, 0.125, a) * smooth(-0.232, -0.1, y) * smooth(-0.5, 0.1, cos_a)
+    # Front (apple) cheeks: under the eye, beside the nose, above the mouth corner.
+    keep = smooth(0.028, 0.055, a) * smooth(-0.13, -0.07, y) * (1 - smooth(-0.03, -0.008, y)) * smooth(0.3, 0.7, cos_a)
     return PAD["h"] * g * keep
 
 

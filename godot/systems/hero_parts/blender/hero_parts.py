@@ -146,14 +146,15 @@ NAPE_Y = -0.07     # below this (head space) the hair hangs off the skull; hero.
 KNEE = 2.2         # shell angle where a lock leaves the skull
 
 
-def hang(pe, y_end, lift, flick):
-    """Points below the skull: down the nape over the neck (never into it), tips lifting off."""
+def hang(pe, y_end, lift, flick, sway=0.0):
+    """Points below the skull: down the nape over the neck (never into it), tips lifting off.
+    sway bends the hanging part into a soft S (mid one way, tip the other)."""
     k = shell(KNEE, pe, lift)
     a = abs(pe)
     side = sm(0.55, 1.55, a)
     z_end = lerp(-0.142, k.z + 0.01, side) - flick
-    x_end = k.x * lerp(0.8, 0.96, side)
-    mid = V((lerp(k.x, x_end, 0.45), lerp(k.y, y_end, 0.5), lerp(k.z, z_end, 0.35) - 0.006))
+    x_end = k.x * lerp(0.8, 0.96, side) - 0.6 * sway
+    mid = V((lerp(k.x, x_end, 0.45) + sway, lerp(k.y, y_end, 0.5), lerp(k.z, z_end, 0.35) - 0.006))
     return [mid, V((x_end, y_end, z_end))]
 
 
@@ -165,36 +166,37 @@ def hair_back():
     rnd = random.Random(11)
     part = Part()
     whorl = (0.3, 0.16)   # 가마: just behind the crown, a little to his left
-    # Outer layer: (end phi, drop) across the back, drop 0 = the middle length.
-    n_out = 27
+    # Outer layer: a few broad soft clumps (not many even strands), sizes and lengths
+    # mixed, each with a gentle S below the skull and its tip flicking out a little.
+    n_out = 13
     for k in range(n_out):
         u = k / (n_out - 1)
-        pe = lerp(-1.74, 1.74, u) + rnd.uniform(-0.04, 0.04)
+        pe = lerp(-1.72, 1.72, u) + rnd.uniform(-0.06, 0.06)
         a = abs(pe)
-        y_end = lerp(-0.25, -0.19, sm(0.5, 1.75, a) ** 1.2) + rnd.uniform(-0.018, 0.012)
-        w = rnd.uniform(0.019, 0.027)
-        h = w * rnd.uniform(0.42, 0.52)
-        lift = 0.013 + 0.004 * rnd.random()
-        twist = rnd.uniform(-0.18, 0.18)
+        y_end = lerp(-0.255, -0.19, sm(0.5, 1.75, a) ** 1.2) + (0.016 if k % 2 else -0.01) + rnd.uniform(-0.012, 0.01)
+        w = rnd.uniform(0.036, 0.048) * lerp(1.0, 0.8, sm(1.0, 1.7, a))
+        h = w * rnd.uniform(0.34, 0.42)
+        lift = 0.014 + 0.005 * rnd.random()
+        twist = rnd.uniform(-0.22, 0.22)
         pts = []
         for i in range(5):
             t = i / 4
             th = lerp(whorl[0] + 0.06 * rnd.random(), KNEE, t)
             ph = lerp(whorl[1], pe, t ** 0.7) + twist * math.sin(PI * t)
             pts.append(shell(th, ph, lift * (0.2 + 0.8 * math.sin(0.5 * PI * t)) - 0.004 * (1 - t)))
-        pts += hang(pe, y_end, lift, 0.006 + 0.012 * rnd.random())
+        pts += hang(pe, y_end, lift, 0.012 + 0.014 * rnd.random(), rnd.uniform(-0.012, 0.012))
         lock(part, pts, w, h, BASE[k % 4])
-    # Inner layer: shorter, under the outer tips, so no gap shows between them.
-    n_in = 17
+    # Inner layer: shorter clumps between and under the outer ones, so no gap shows.
+    n_in = 10
     for k in range(n_in):
         u = (k + 0.5) / n_in
-        pe = lerp(-1.7, 1.7, u) + rnd.uniform(-0.05, 0.05)
+        pe = lerp(-1.66, 1.66, u) + rnd.uniform(-0.05, 0.05)
         a = abs(pe)
-        y_end = lerp(-0.225, -0.172, sm(0.4, 1.7, a)) + rnd.uniform(-0.012, 0.01)
-        w = rnd.uniform(0.02, 0.026)
+        y_end = lerp(-0.222, -0.172, sm(0.4, 1.7, a)) + rnd.uniform(-0.012, 0.01)
+        w = rnd.uniform(0.034, 0.042)
         pts = [shell(lerp(1.25, KNEE, i / 3), lerp(pe * 0.85, pe, i / 3), 0.006) for i in range(4)]
-        pts += hang(pe, y_end, 0.006, 0.003)
-        lock(part, pts, w, w * 0.45, BASE[(k + 2) % 4])
+        pts += hang(pe, y_end, 0.006, 0.004, rnd.uniform(-0.008, 0.008))
+        lock(part, pts, w, w * 0.4, BASE[(k + 2) % 4])
     # Under-sheet: a dark layer over the nape behind the hanging locks, so no neck shows
     # between them; its edge stays above the locks' tips.
     cols, rows_n = 26, 7
@@ -212,8 +214,7 @@ def hair_back():
         grid_rows.append(row)
     part.grid(grid_rows, lambda i, j: BASE[0], close=False)
     # Nape strays: thin, short, a little apart, pointing down and out.
-    for pe, y_end, w in ((-0.78, -0.225, 0.009), (-0.36, -0.262, 0.008), (0.05, -0.268, 0.009),
-                         (0.42, -0.255, 0.008), (0.86, -0.218, 0.009), (-1.2, -0.19, 0.008), (1.24, -0.195, 0.008)):
+    for pe, y_end, w in ((-0.62, -0.24, 0.011), (0.3, -0.262, 0.01), (1.0, -0.215, 0.011)):
         pts = [shell(lerp(1.75, KNEE, i / 2), pe, 0.018) for i in range(3)]
         pts += hang(pe, y_end, 0.018, 0.016)
         lock(part, pts, w, w * 0.6, BASE[2], N=8, K=16)
