@@ -17,6 +17,7 @@ const ISLAND := 0
 const CAIRN := Vector2(0.5, 4.3)  # 솔재, in the open grass south of the path, between the fire and the rim
 const CAIRN_MAX := 7  # stones on the footing; the seventh is the cap
 const REACH := 1.5  # m from the cairn's centre
+const CLUMP_CLEAR := 1.5  # m: a bamboo clump hides while the camera is this close (its sprays reach ~1 m out)
 const BARE := 1.2  # m round the cairn with no grass, so the footing and the stones show as he walks up
 const STREAM := [Vector2(1.8, -2.7), Vector2(10.0, -0.5)]  # 솔재's stream, spring to rim (its centre line)
 const STEPS_AT := 6.5  # x where the stones cross it
@@ -223,8 +224,12 @@ func update(dt: float, j: Dictionary) -> void:
 	if _boat:
 		_boat.position.y = _boat_y + 0.025 * sin(_t * 1.3)
 		_boat.rotation.z = 0.02 * sin(_t * 0.9)
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	for i in _bamboo.size():
 		var c: Node3D = _bamboo[i]
+		if cam:  # the follow camera passing through a clump's leaves would fill the screen green: that clump steps aside
+			var o := cam.global_position - c.global_position
+			c.visible = Vector2(o.x, o.z).length() > CLUMP_CLEAR or o.y > 5.0
 		var gust := 0.6 + 0.4 * sin(_t * 0.23 + i)
 		c.rotation.x = 0.03 * gust * sin(_t * 0.8 + i * 1.3)
 		c.rotation.z = 0.024 * gust * sin(_t * 0.6 + i * 2.1)
