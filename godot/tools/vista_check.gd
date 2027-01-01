@@ -74,9 +74,12 @@ func _initialize() -> void:
 						k = key
 				ok(k != "" and VistaTea.island_of(k) == int(row[1]), "tour row %d: %s on island %d" % [row[0], l, row[1]])
 	ok("찻자리" in TourExt.PREFIXES, "the tour knows 찻자리 errands")
-	for side: float in [-1.0, 1.0]:  # issue 3 follow-up: both hands reach the held cup (shoulder ±0.218, 0.406; arm 0.47)
-		var reach := (VistaTea.HOLD + Vector3(side * 0.05, 0, 0) - Vector3(side * 0.218, 0.406, 0)).length()
-		ok(absf(reach - 0.47) < 0.05, "hand %+d reaches the cup (%.2f m of 0.47)" % [int(side), reach])
+	for side: float in [-1.0, 1.0]:  # both hands at the held cup's sides, just under it, within the arm (shoulder ±0.218, 0.406; arm 0.47)
+		var hand := Vector3(side * VistaTea.GRIP.x, VistaTea.GRIP.y, VistaTea.GRIP.z)
+		var reach := (hand - Vector3(side * 0.218, 0.406, 0)).length()
+		var at_cup := hand - VistaTea.HOLD
+		ok(reach < VistaTea.ARM and absf(at_cup.x) < 0.1 and at_cup.y < 0.0 and at_cup.y > -0.12 and absf(at_cup.z) < 0.05, "hand %+d under the cup's side (%.2f m of the arm's %.2f)" % [int(side), reach, VistaTea.ARM])
+	ok(VistaTea.HOLD.y > 0.55 and VistaTea.HOLD.y < 0.72 and VistaTea.HOLD.z < 0.32, "the cup at his mouth, close under his eyes (the head from 0.72)")
 	ok(Vector2(VistaTea.VIEW_EYE.x, VistaTea.VIEW_EYE.z - VistaTea.SIT.z).length() > 6.0 and VistaTea.VIEW_LOOK.z > 10.0, "the view shot stands well back and looks out over the rim")
 	v = VistaTea.attach(root)
 

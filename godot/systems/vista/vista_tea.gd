@@ -333,7 +333,9 @@ func _cue(_p: Object, name: String) -> void:
 
 ## Seiza on the mat: thighs forward, shins folded under, the hakama draped over the knees; hands on the
 ## thighs while the kettle heats, then the cup held in both hands under his chin. The sword lies on the mat.
-const HOLD := Vector3(0.0, 0.47, 0.39)  # the cup in the torso's frame: both hands reach it (shoulders ±0.218, 0.406; arm 0.47)
+const HOLD := Vector3(0.0, 0.6, 0.27)  # the cup in the torso's frame, at his mouth (head from 0.72)
+const GRIP := Vector3(0.085, 0.52, 0.25)  # each hand under the cup's side (x mirrored); the arm shortens to reach it, elbows low
+const ARM := 0.47
 var _cup_home := Vector3.INF
 
 
@@ -363,15 +365,16 @@ func pose(rig: HeroRig) -> void:
 		pl.scale = Vector3.ONE.lerp(Vector3(1.0, PLEAT_S, 1.0), b)
 		var arm := l.arm as Node3D
 		var knee_top := Vector3(s * 0.12, -0.02, 0.3)  # on his thigh
-		var hand := knee_top.lerp(HOLD + Vector3(s * 0.05, 0, 0), sip)
+		var hand := knee_top.lerp(Vector3(s * GRIP.x, GRIP.y, GRIP.z), sip)
 		var q := HeroRig._arc_q(HeroRig.DOWN, (hand - arm.position).normalized())
 		arm.quaternion = arm.quaternion.slerp(q, b)
+		arm.scale = Vector3.ONE.lerp(Vector3(1, (hand - arm.position).length() / ARM, 1), sip * b)  # one rigid piece: shorter reads as a bent elbow from the front
 	for i in rig.skirts.size():
 		var panel := rig.skirts[i]
 		panel.rotation.x = lerpf(panel.rotation.x, SKIRT_X, b)  # the coat's front falls over his lap
 	rig.cup.visible = drinking and sip > 0.05
 	rig.cup.position = _cup_home.lerp(HOLD, sip) if drinking else _cup_home
-	rig.head.rotation.x = lerpf(rig.head.rotation.x, 0.3 * sip + 0.12, b)  # eyes on the cup, then on the view
+	rig.head.rotation.x = lerpf(rig.head.rotation.x, 0.12 - 0.08 * sip, b)  # chin up to the cup: eyes and cup both seen
 
 
 ## The companion's place: at his left on the mat's edge, looking out with him.
@@ -390,6 +393,11 @@ func camera(cam: Camera3D, aspect: float) -> void:
 	var portrait := aspect < 1.0
 	var eye := _at * (Vector3(-2.3, 2.05, 3.3) if portrait else Vector3(-2.2, 1.2, 2.5))  # portrait: far enough for the fox, him and the stove across the narrow width
 	var look := _at * Vector3(-0.15, 0.4, 0.25)
+	var d := clampf(minf(_age - (DRINK - 0.6), VIEW - _age) / 0.8, 0.0, 1.0)
+	d = d * d * (3.0 - 2.0 * d)
+	if portrait:  # the sip: in closer, from his front-left, eye level with his face
+		eye = eye.lerp(_at * Vector3(-1.45, 1.45, 2.45), d)
+		look = look.lerp(_at * Vector3(-0.2, 0.75, -0.15), d)
 	if _age > VIEW:
 		var k := clampf((_age - VIEW) / 1.6, 0.0, 1.0)
 		k = k * k * (3.0 - 2.0 * k)

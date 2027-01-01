@@ -508,7 +508,7 @@ func _goto(place: String) -> void:
 					return
 				cast.progress["mujin"] = 2
 				dt.heard()
-				var w := Anhaesan.world(110.0, 0.0)
+				var w := Anhaesan.world(113.9, -0.4)  # duels.json hero_at: inside the 5 m that opens the bout
 				_goto("@%f,%f,%f,%f,0" % [w.x, Terrain.height(0, w.x, w.y) + 0.6, w.y, 0.0])
 			"yokai":  # 기억 4를 들은 뒤, 숲의 다실 앞
 				for key: String in ["memories", "questDone"]:
@@ -520,7 +520,7 @@ func _goto(place: String) -> void:
 				j.merge({"build": 3, "style": "open", "finished": true, "introduced": true, "sharedTea": true, "promise": 3, "phase": "", "truce": ""}, true)
 				var gs := Tour.guest_spot(j)
 				_goto("@%f,32.4,%f,0.0,3" % [float(gs.x) + 0.2, float(gs.z) + 1.3])
-				dt.drawn()
+				get_tree().create_timer(2.0).timeout.connect(func() -> void: dt.drawn())  # 센리큐 on the 평상 is placed a frame or so after the finished hall
 		return
 	if place == "water":  # issue 2 captures: 문길 in front of 돌샘's bamboo spout (island 5)
 		var t := WaterDraw.source("stone")
