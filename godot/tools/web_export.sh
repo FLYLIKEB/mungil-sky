@@ -58,5 +58,10 @@ for f in "$LIVE"/mungil.* "$LIVE"/mungil-e*.*; do case "$f" in "$LIVE/$(cat "$LI
 ls -t "$LIVE"/mungil-*.pck 2>/dev/null | tail -n +3 | xargs rm -f
 log "live updated: $PCK ($(cat build_stamp.txt))"
 # studio 도감 (bundles/studio-gallery): every person, animal and fish of this build, pictured for studio.html.
-# A window run of ~1 min after the game is already live; a failure keeps the old pictures and the build.
-bash tools/gallery.sh "$LIVE" || log "gallery not updated (the build is live)"
+# In the background once the game is live (the export returns at once); skipped when its inputs are unchanged,
+# and a run still going keeps the next one out. Log: /tmp/mg-gallery.log. A failure keeps the old pictures.
+find /tmp/mg-gallery.lock -maxdepth 0 -mmin +20 -exec rm -rf {} + 2>/dev/null || true  # a killed run's lock
+if mkdir /tmp/mg-gallery.lock 2>/dev/null; then
+  nohup bash -c 'bash tools/gallery.sh "$1"; rm -rf /tmp/mg-gallery.lock' _ "$LIVE" > /tmp/mg-gallery.log 2>&1 &
+  log "gallery: in the background (/tmp/mg-gallery.log)"
+else log "gallery: a run is still going, skipped"; fi
