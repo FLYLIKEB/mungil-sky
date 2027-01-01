@@ -112,7 +112,7 @@ func _init(g: Node) -> void:
 	_key("hero.height", "문길 키 (배수)", 0.3, 3, 1.0)
 	_key("hero.head", "문길 머리 크기 (배수)", 0.3, 3, 1.0)
 	_key("hero.face", "문길 얼굴 길이 (배수, 1 = 원본)", 0.8, 1.2, 1.0)
-	_key("hero.cheek", "문길 볼살 (0 = 예전 얼굴, 1 = 새 볼살과 부드러운 얼굴 그늘)", 0, 1.5, HeroParts.CHEEK)
+	_key("hero.cheek", "문길 볼살 (0 = 예전 얼굴, 1 = 통통한 새 볼살, 2 = 아주 통통)", 0, 2, HeroParts.CHEEK)
 	_key("hero.backhair", "문길 뒷머리 길이 (1 = 목을 덮는 새 길이, 0.55 = 예전 길이)", 0.3, 1.4, 1.0)
 	_key("hero.speed", "걷기·달리기 속도 (배수)", 0.1, 5, 1.0)
 	_key("hero.jump", "점프 높이 (배수)", 0.1, 4, 1.0)

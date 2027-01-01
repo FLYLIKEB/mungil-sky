@@ -15,7 +15,7 @@ FACE = [
     [0.19, 0.136, 0.123, -0.01], [0.223, 0.076, 0.075, -0.012], [0.24, 0.002, 0.002, -0.012],
 ]
 # The pad: centre (|x|, y) in eye-relative metres, radii, height along the normal.
-PAD = dict(x=0.106, y=-0.1, rx=0.046, ry=0.04, h=0.017)
+PAD = dict(x=0.134, y=-0.108, rx=0.062, ry=0.06, h=0.03)
 # Toon-friendly normals: on the front of the face the shading normal leans towards an
 # egg round the head, so a one-step toon shadow edge runs as one soft curve over the
 # cheek instead of breaking into blocks along the nose, brow and cheekbone.
@@ -65,12 +65,15 @@ def egg_mask(x, y, cos_a):
     return EGG["keep"] * smooth(0.12, 0.5, cos_a) * smooth(-0.236, -0.19, y) * (1 - smooth(0.17, 0.23, y))
 
 
-def pad(x, y):
-    # Under the cheekbone, easing into the mouth corner; kept off the lips, the nose
-    # and the jaw line (so the chin stays narrow and the face does not get wider).
+def pad(x, y, cos_a):
+    # Metres along the normal: one broad soft pad a side, from under the cheekbone out to
+    # the face outline and down towards the jaw, so the face reads round from the front and
+    # the 3/4 view. It stays off the lips and nose (no pouch by the mouth) and fades slowly
+    # to nothing at the chin tip, so the jaw line curves in without a corner.
     a = abs(x)
-    return (gauss(a - PAD["x"], y - PAD["y"], PAD["rx"], PAD["ry"]) * smooth(0.04, 0.075, a)
-            * smooth(-0.2, -0.135, y) * (1 - 0.35 * smooth(0.12, 0.16, a)))
+    g = gauss(a - PAD["x"], y - PAD["y"], PAD["rx"], PAD["ry"])
+    keep = smooth(0.065, 0.125, a) * smooth(-0.232, -0.1, y) * smooth(-0.5, 0.1, cos_a)
+    return PAD["h"] * g * keep
 
 
 verts, faces = [], []
@@ -102,14 +105,12 @@ key = ob.shape_key_add(name="cheek")
 moved = []
 for k, p in enumerate(verts):
     x, y, z = p
-    if math.cos((k % (N + 1) / N - 0.5) * 2 * math.pi) <= 0:
-        continue
-    s = pad(x, y)
-    if s < 2e-4:
+    s = pad(x, y, math.cos((k % (N + 1) / N - 0.5) * 2 * math.pi))
+    if s < 5e-6:
         continue
     n = base_n[k]
-    key.data[k].co = (me.vertices[k].co.x + n[0] * PAD["h"] * s, me.vertices[k].co.y + n[1] * PAD["h"] * s,
-                      me.vertices[k].co.z + n[2] * PAD["h"] * s)
+    key.data[k].co = (me.vertices[k].co.x + n[0] * s, me.vertices[k].co.y + n[1] * s,
+                      me.vertices[k].co.z + n[2] * s)
     moved.append(k)
 
 # Normals of the full pad: evaluate the shape key as a mesh.

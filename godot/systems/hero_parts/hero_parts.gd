@@ -14,7 +14,7 @@ extends RefCounted
 
 const GLB := "res://systems/hero_parts/blender/hero_parts.glb"
 const Cheek := preload("res://systems/hero_parts/hero_cheek_data.gd")  # blender/hero_cheek.py
-const CHEEK := 0.8  # tune.gd hero.cheek default: 0 = the character.js face, 1 = the full pad
+const CHEEK := 1.0  # tune.gd hero.cheek default: 0 = the character.js face, 1 = the full pads (2 = double)
 const NAPE_Y := -0.07  # head space: below it the back hair hangs (blender/hero_parts.py NAPE_Y)
 const SWAY_PIVOT := Vector3(0, 0.15, -0.08)
 
