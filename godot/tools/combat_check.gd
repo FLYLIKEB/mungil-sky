@@ -13,6 +13,7 @@ var report := {}
 
 
 func _init() -> void:
+	CombatSpace.head = 0.0  # golden = the original spacing (the game adds 0.25 m so muzzles stay out of 문길)
 	Tour.load_world()
 	_unit()
 	_golden()

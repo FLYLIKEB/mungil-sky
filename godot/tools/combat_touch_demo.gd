@@ -124,7 +124,7 @@ func _process(_dt: float) -> bool:
 				elif f.get("style") == "rush" and wind < 0.3 and now >= _next_cut:
 					_tap("roll")
 					_next_cut = now + 0.6
-			elif d > 1.9:
+			elif d > 2.3:  # within the cut (2.49); bodies meet at 1.78 (wolf) to 2.09 (tiger)
 				w = to
 			elif now >= _next_cut and Journey._n(_combat.j.get("rest")) <= 0.0:
 				_tap("heavy" if Journey._n(f.get("block")) > 0.0 else "cut")
