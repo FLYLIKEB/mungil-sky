@@ -94,6 +94,9 @@ var guests: TearoomGuests  # issue 1: residents visit the rebuilt hall and are s
 var water: WaterDraw  # issue 2: 물 긷기, a bucket from a source to the hall's jar (systems/water)
 var vista: VistaTea  # issue 3: 야외 찻자리, tea on a mat at three island rims (systems/vista)
 var charcoal: CharcoalKiln  # issue 4: 숯 굽기, timber into charcoal for the hearth and the pottery kiln (systems/charcoal)
+var weather_view: WeatherView  # issue 5 (systems/seasons)
+var _left_from := -1  # issue 5: the island he took off from (-1 while on land)
+var _on_land := -1
 var _actor := Wildlife.Actor.new()  # --replay=<animals.cjs trace>: the original's player, frame by frame
 
 func _ready() -> void:
@@ -220,6 +223,8 @@ func _ready() -> void:
 	vista = VistaTea.attach(baked.get_parent())  # issue 3
 	charcoal = CharcoalKiln.attach(baked.get_parent())  # issue 4
 	player.solids.append(CharcoalKiln.solid())  # issue 4: he walks round the dome
+	weather_view = WeatherView.attach(baked.get_parent())  # issue 5: rain, mist, snow and the bush in its season
+	weather_view.dress(garden_stage.props.bush as Node3D, float(MakingStage.SURFACE.bush))
 	RenderingServer.global_shader_parameter_set(&"three_canopy_fade", float(Probe.value("canopy", "0" if Probe.active else "1")))  # tour-bond: probes keep the original picture
 	if OS.has_feature("web") or Probe.args.has("tune"):
 		add_child(Tune.new(self))  # tune.py live values (dev only, never saved)
@@ -723,6 +728,19 @@ static func _shown(entry: Array) -> Array:
 
 
 ## journey.js places[ground].fire (the camp fire when in the air).
+## issue 5: counts a flight when he reaches another island (from the air, the sea or a climb). The rule and the
+## counter are GardenState.on_flight_finished (tea_data time.garden_day); nothing called it before, so garden days
+## (drying pots, regrowing bushes, guests' day, the season and weather) never moved in play.
+func _landed() -> void:
+	if player.ground >= 0:
+		if _left_from >= 0 and player.ground != _left_from:
+			GardenState.on_flight_finished(journey)
+		_left_from = -1
+		_on_land = player.ground
+	elif _left_from < 0:
+		_left_from = _on_land
+
+
 func _fire() -> Vector3:
 	if player.ground <= 0 or Tour.world.is_empty():
 		return FIRE
@@ -1024,6 +1042,10 @@ func _process(dt: float) -> void:
 			vista.update(dt, player, journey)  # issue 3
 		if charcoal and not journey.is_empty():
 			charcoal.update(dt, player, journey, _fire() + Vector3(0, 0.02, 0), brewing and bool(journey.get("coal", false)))  # issue 4: and the hearth's glowing pieces
+		if not journey.is_empty():
+			_landed()  # issue 5: four flights between islands make a garden day (tea_data time.garden_day)
+			var me := Vector3(player.x, player.y, player.z)
+			weather_view.update(journey, cam.global_position.lerp(me, 0.7), player.ground >= 0 and Flight.inside(Flight.home(player.ground), player), player.ground == 4, cam)
 		if anhaesan:
 			anhaesan.update(dt, player)
 		if not journey.is_empty():

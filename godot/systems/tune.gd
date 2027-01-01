@@ -536,6 +536,12 @@ func _goto(place: String) -> void:
 		var isl := 5 if at.z < -60.0 and at.x < 0.0 else 0  # 돌샘 (the rower, the monk) or 솔재 and the 안개산 ridge
 		_goto("@%f,%f,%f,%f,%d" % [at.x + sin(a) * 1.4, at.y + 0.6, at.z + cos(a) * 1.4, a, isl])  # yaw a: the camera behind him looks at the person
 		return
+	if place.begins_with("day.") and not game.journey.is_empty():  # issue 5 captures: garden day N (TeaSeason.CALENDAR), 문길 by the tea bush
+		GardenState.fill(game.journey).garden.day = int(place.substr(4))
+		var b: Vector2 = MakingStage.AT.bush  # on 약초섬 (MakingStage.ISLAND)
+		var h: Vector2 = b + (MakingStage.AT.tray - b).normalized() * 2.2  # on the tray side, the camera behind him looks at the bush
+		_goto("@%f,%f,%f,%f,%d" % [h.x, Terrain.height(MakingStage.ISLAND, h.x, h.y) + 0.6, h.y, atan2(h.x - b.x, h.y - b.y), MakingStage.ISLAND])
+		return
 	if place == "charcoal":  # issue 4 captures: 문길 at the 숯가마 with spare timber (the 숯 button shows)
 		game.journey.merge({"timber": int(game.journey.get("timber", 0)) + 4, "phase": ""}, true)
 		var kf := CharcoalKiln.frame()

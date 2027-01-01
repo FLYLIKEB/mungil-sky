@@ -211,6 +211,9 @@ func _place_leaves(look: Dictionary) -> void:
 	var i0 := clampi(int(floorf(tone)), 0, 3)
 	var col := Look.TEA_LEAF_TONES[i0].lerp(Look.TEA_LEAF_TONES[i0 + 1], clampf(tone - i0, 0.0, 1.0))
 	col = col.lerp(Look.TEA_STEAM_SWEET, 0.18 * float(look.get("sweet", 0.0)))
+	var kind := str(look.get("season", "plain"))
+	if kind != "plain":
+		col = col.lerp(TeaSeason.tint(kind), lerpf(0.65, 0.2, clampf(tone / 4.0, 0.0, 1.0)))  # issue 5: the season's leaf shows through the making
 	var curl: float = look.get("curl", 0.0)
 	var a := surface(_from)
 	var b := surface(_where)

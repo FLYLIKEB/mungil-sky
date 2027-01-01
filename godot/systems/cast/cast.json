@@ -146,7 +146,8 @@
    ],
    "_where": "다원 문 서쪽 기둥 곁 (LAYOUT). 8장 줄(yeoni.12)은 결말 코드가 고른다",
    "radius": 0.42,
-   "portrait": false
+   "portrait": true,
+   "face": 1.15
   },
   {
    "id": "sanha",

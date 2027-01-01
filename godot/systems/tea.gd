@@ -118,10 +118,15 @@ static func serve(j: Dictionary, ground: int) -> String:
 	var mine := ""
 	if j.get("brewWith") is Dictionary:
 		mine = str(j.brewWith.get("tea", ""))
+	var leaf := ""  # issue 5: the season's leaf in my can (TeaSeason): a phrase after the flavour, longer when it suits the tea
+	for t: Variant in j.get("pantry", []):
+		if mine != "" and t is Dictionary and str(t.get("id", "")) == mine:
+			leaf = str(t.get("season", ""))
 	if mine != "" and GardenState.use_one(j, mine):
 		j.brewWith.tea = ""  # G2: one brew from my can instead of a gathered leaf
 	else:
 		j.leaves = int(j.leaves) - 1
+		leaf = ""
 	var wt := WaterDraw.taste(WaterDraw.take(j))  # issue 2: the jar's best water (spring water = the original numbers)
 	j.water = int(j.water) - 1
 	j.drink = 1.6
@@ -132,7 +137,7 @@ static func serve(j: Dictionary, ground: int) -> String:
 	var heat := float(j.heat)
 	var steep := float(j.steep)
 	var good := absf(heat - temp) <= float(wt[0]) and (matcha or absf(steep - steep_target(j)) <= float(wt[1]))
-	var duration := (120.0 if good else 45.0) * (1.1 if _quest_done(j, 1) else 1.0) * float(wt[2])
+	var duration := (120.0 if good else 45.0) * (1.1 if _quest_done(j, 1) else 1.0) * float(wt[2]) * (1.1 if TeaSeason.suits(leaf, str(j.tea)) else 1.0)
 	if j.tea == "green":
 		j.clear = duration
 	if j.tea == "oolong":
@@ -148,7 +153,7 @@ static func serve(j: Dictionary, ground: int) -> String:
 	if float(wt[3]) > 0.0:
 		j.hp = minf(6.0, float(j.get("hp", 6)) + float(wt[3]))  # issue 2: snowmelt restores a little with any tea
 	var tail := "의 긴 여운" if good else ("에 섞인 떫은맛" if heat > temp + float(wt[0]) or steep > seconds + float(wt[1]) else "이 옅게 남는다")
-	j.flavor = str(row[0]) + " · " + str(row[3]) + tail
+	j.flavor = str(row[0]) + " · " + str(row[3]) + tail + (" · " + TeaSeason.note(leaf) if TeaSeason.note(leaf) != "" else "")
 	j.finished = bool(j.get("finished", false)) or (ground == 3 and int(j.get("build", 0)) == 3)
 	j.phase = ""
 	return str(j.flavor) + " · " + str(row[4])

@@ -32,6 +32,7 @@ var auto := false
 var cultivar := "native"
 var grade := ""
 var handfuls := 0
+var season := "plain"  # issue 5: the leaf the season and weather gave at the pick (TeaSeason.KINDS)
 var holding := false  # dry: the leaves are spread in the pan (one tap), then it runs by itself
 var _picked := 0
 var done := false
@@ -84,6 +85,7 @@ func start() -> bool:
 		grade = str(batch.get("leaf", ""))
 		cultivar = str(batch.get("cultivar", "native"))
 		handfuls = int(batch.get("handfuls", 2))
+		season = str(batch.get("season", "plain"))
 	elif not can_pick(j):
 		return false
 	_begin()
@@ -142,9 +144,13 @@ func _add(dp: float) -> void:
 
 func _complete() -> void:
 	if kind() == "pick":
-		var got := GardenState.pick(j, wild_bush(j))
+		var bush := wild_bush(j)
+		var day := int(j.garden.day)
+		season = TeaSeason.leaf_kind(bush, day)  # issue 5: before the pick marks the bush
+		var got := GardenState.pick(j, bush)
+		bush.picked = day
 		grade = str(got.get("grade", "bud"))
-		handfuls = int(got.get("handfuls", 1))
+		handfuls = maxi(1, int(got.get("handfuls", 1)) + int(TeaSeason.kind(season).yield))
 	index += 1
 	if index >= steps.size():
 		_finish()
@@ -157,7 +163,7 @@ func _begin() -> void:
 	holding = false
 	_picked = 0
 	if index > 0:
-		j.garden.batch = {"tea": tea, "leaf": grade, "cultivar": cultivar, "step": index, "handfuls": handfuls, "scores": []}
+		j.garden.batch = {"tea": tea, "leaf": grade, "cultivar": cultivar, "step": index, "handfuls": handfuls, "scores": [], "season": season}
 		save_requested.emit()
 	step_started.emit(kind(), index)
 
@@ -165,12 +171,15 @@ func _begin() -> void:
 func _finish() -> void:
 	done = true
 	var q := GardenState.quality([], cultivar, grade, tea)  # no minigame scores: nothing can go wrong
+	if TeaSeason.suits(season, tea):
+		q = minf(1.0, q + 0.1)  # issue 5: the right leaf for this tea (a first flush for green, a post-rain leaf for oolong)
 	var n := 1
 	for t: Variant in j.pantry:
 		if t is Dictionary:
 			n = maxi(n, str(t.get("id", "t0")).trim_prefix("t").to_int() + 1)
 	var entry := {"id": "t%d" % n, "tea": tea, "cultivar": cultivar, "grade": grade, "quality": q,
-		"note": "", "roast": "", "ground": false}
+		"note": TeaSeason.note(season), "roast": "", "ground": false, "season": season,
+		"left": maxi(1, GardenState.BREWS_PER_CAN + int(TeaSeason.kind(season).yield))}  # issue 5: a post-rain leaf fills the can for one more brew, a winter leaf for one less
 	j.garden.batch = null
 	if GardenState.band(q) == "clear":
 		j.garden.mastery[tea] = int(j.garden.mastery.get(tea, 0)) + 1
@@ -186,7 +195,7 @@ func look() -> Dictionary:
 	var k := kind()
 	var p := progress
 	var r := round_of()
-	var v := {"tone": 0.0, "steam": 0.0, "sweet": 0.0, "curl": 0.0, "where": k}
+	var v := {"tone": 0.0, "steam": 0.0, "sweet": 0.0, "curl": 0.0, "where": k, "season": season if k != "pick" else TeaSeason.leaf_kind(wild_bush(j), int(j.garden.day))}
 	match k:
 		"pick":
 			v.tone = 0.0
