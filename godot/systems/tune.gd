@@ -227,7 +227,7 @@ func _patch_grass() -> void:
 
 
 func _goto(place: String) -> void:
-	var world: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Autoplay.WORLD_PATH))
+	var world: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Tour.WORLD_PATH))
 	var names: Array = world.names
 	var i := names.find(place.get_slice(".", 0))
 	if i < 0:
