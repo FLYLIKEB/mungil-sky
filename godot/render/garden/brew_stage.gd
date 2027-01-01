@@ -196,7 +196,7 @@ func update(j: Dictionary, dt: float, body_from: Vector3, side: Vector3) -> void
 	var phase := str(j.get("phase", ""))
 	var c := float(j.get("clock", 0.0))
 	var tea := str(j.get("tea", "green"))
-	var tea_col := Color.from_string(str((Tea.CUPS.get(tea, ["#879d36"]) as Array)[0]), Color.OLIVE)
+	var tea_col := WaterDraw.tint(j, Color.from_string(str((Tea.CUPS.get(tea, ["#879d36"]) as Array)[0]), Color.OLIVE))  # issue 2: the jar's water shows in the liquor
 	var g_at := table()
 	var k_xf := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 1.5), kettle_rest())
 	var g_basis := Basis.IDENTITY

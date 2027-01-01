@@ -118,6 +118,7 @@ static func serve(j: Dictionary, ground: int) -> String:
 		j.brewWith.tea = ""  # G2: one brew from my can instead of a gathered leaf
 	else:
 		j.leaves = int(j.leaves) - 1
+	var wt := WaterDraw.taste(WaterDraw.take(j))  # issue 2: the jar's best water (spring water = the original numbers)
 	j.water = int(j.water) - 1
 	j.drink = 1.6
 	if j.get("ware") is Dictionary:
@@ -126,8 +127,8 @@ static func serve(j: Dictionary, ground: int) -> String:
 	quest_brew(j, ground)
 	var heat := float(j.heat)
 	var steep := float(j.steep)
-	var good := absf(heat - temp) <= 6.0 and (matcha or absf(steep - steep_target(j)) <= 1.5)
-	var duration := (120.0 if good else 45.0) * (1.1 if _quest_done(j, 1) else 1.0)
+	var good := absf(heat - temp) <= float(wt[0]) and (matcha or absf(steep - steep_target(j)) <= float(wt[1]))
+	var duration := (120.0 if good else 45.0) * (1.1 if _quest_done(j, 1) else 1.0) * float(wt[2])
 	if j.tea == "green":
 		j.clear = duration
 	if j.tea == "oolong":
@@ -140,7 +141,9 @@ static func serve(j: Dictionary, ground: int) -> String:
 		j.bright = duration
 	if j.tea == "white" or matcha:
 		j.hp = minf(6.0, float(j.get("hp", 6)) + (4.0 if good else 2.0))
-	var tail := "의 긴 여운" if good else ("에 섞인 떫은맛" if heat > temp + 6.0 or steep > seconds + 1.5 else "이 옅게 남는다")
+	if float(wt[3]) > 0.0:
+		j.hp = minf(6.0, float(j.get("hp", 6)) + float(wt[3]))  # issue 2: snowmelt restores a little with any tea
+	var tail := "의 긴 여운" if good else ("에 섞인 떫은맛" if heat > temp + float(wt[0]) or steep > seconds + float(wt[1]) else "이 옅게 남는다")
 	j.flavor = str(row[0]) + " · " + str(row[3]) + tail
 	j.finished = bool(j.get("finished", false)) or (ground == 3 and int(j.get("build", 0)) == 3)
 	j.phase = ""

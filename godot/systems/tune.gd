@@ -157,10 +157,10 @@ func _init(g: Node) -> void:
 	_key("sky.cloudmesh", "각진 구름 덩어리 (0 = 숨김: 하늘에 그린 구름만, 1 = 보임)", 0, 1, 0.0)
 	_key("night.dark", "밤 어둡기 (0 = 원본 밤, 1 = 아주 캄캄; 등불·화덕은 그대로)", 0, 0.95, 0.6)
 	_key("time.warmth", "노을 따뜻함 0~1 (-1 = 원래)", -1, 1, -1.0)
-	_key("combat.turn", "턴제 전투 (켜기: 1 = 턴제 시안, 0 = 지금 실시간 전투)", 0, 1, 0.0)
-	_key("combat.show", "턴제 전투 보기 (켜기: 턴제를 켜고 솔재 늑대 앞에 세움, 끄면 원래대로)", 0, 1, 0.0)
+	_key("combat.duel", "영역 끝 대결 (1 = 영역 일을 마치면 그 영역 사람과 턴제로 겨룸, 지금은 이슬터 오리베; 0 = 끔. 동물은 늘 실시간)", 0, 1, 1.0)
+	_key("combat.duel_show", "대결 바로 보기 (켜면 이슬터 의뢰를 마친 상태로 오리베 앞에 서서 대련 시작)", 0, 1, 0.0)
 	_key("look.new", "새 모습 켜기 (0 = 원본, 1 = 새 모습)", 0, 1, 0.0)
-	_key("goto", "문길 위치: 섬 이름 또는 섬.fire|spring|den|resident, 또는 @x,y,z[,yaw[,섬 번호]] (좌표, 섬 기본 0 솔재), guest·guest.menu (다실 손님 시험), turn (턴제 전투 보기)", 0, 0, "")
+	_key("goto", "문길 위치: 섬 이름 또는 섬.fire|spring|den|resident, 또는 @x,y,z[,yaw[,섬 번호]] (좌표, 섬 기본 0 솔재), guest·guest.menu (다실 손님 시험), duel (오리베 대련 바로 보기)", 0, 0, "")
 	for n in baked.rig_nodes:
 		if n.name == "문길 꼬리":
 			_tail = n
@@ -307,7 +307,6 @@ func apply(data: Dictionary) -> void:
 	if groups.has("toon") or groups.has("outline"):
 		Toon.set_values(_num("toon.strength"), _num("toon.steps"), _num("toon.soft"), _num("toon.world"), _color("toon.shadow"), 0.0, _num("outline.width"), _num("outline.far"), _color("outline.color"))
 		Toon.set_face(_num("toon.face"), _color("toon.skin"))
-		Toon.set_people(_num("toon.people"))
 	if groups.has("rim"):
 		Toon.set_rim(_num("rim.strength"), _num("rim.width"), _num("rim.sharp"), _color("rim.color"), _num("rim.glow"), _num("rim.world"))
 	if groups.has("building"):
@@ -330,7 +329,7 @@ func apply(data: Dictionary) -> void:
 		Emitters.set_values(ev)
 	if groups.has("vignette"):
 		Glow.set_vignette(_num("vignette.strength"), _num("vignette.size"), _num("vignette.soft"), _color("vignette.color"))
-	CombatTurn.on = _num("combat.turn") >= 0.5 or _num("combat.show") >= 0.5
+	CombatTurn.on = _num("combat.duel") >= 0.5 or _num("combat.duel_show") >= 0.5
 	cam_distance = _num("camera.distance")
 	cam_height = _num("camera.height")
 	fov = _num("camera.fov")
@@ -358,8 +357,8 @@ func apply(data: Dictionary) -> void:
 	if changed.has("look.new"):  # render/look LookLayer follows profile_changed
 		var look: Node = game.get_tree().root.get_node("Look")
 		look.call("set_profile", 1 if _num("look.new") >= 0.5 else 0)
-	if changed.has("combat.show") and _num("combat.show") >= 0.5:
-		_goto("turn")
+	if changed.has("combat.duel_show") and _num("combat.duel_show") >= 0.5:
+		_goto("duel")
 	if changed.has("goto") and str(want.goto) != "":
 		_goto(str(want.goto).get_slice("#", 0))
 
@@ -492,15 +491,23 @@ func _spot() -> void:
 
 
 func _goto(place: String) -> void:
-	if place == "turn" and game.get("turn"):  # 턴제 전투 보기: the turn draft on, 문길 just in front of 솔재's wolf
+	if place == "duel" and game.get("turn"):  # 대결 바로 보기: 이슬터's errand done, 문길 before 오리베, the duel opens
 		CombatTurn.on = true
-		if game.tour.running:
-			game._toggle_tour(false)
-		var wolf: Dictionary = Journey.foe(game.journey, 0)
-		if wolf.get("type") == "늑대":
-			wolf.merge({"hp": 3.0, "active": false, "exit": 0.0}, true)
-			game.turn._rearm = true
-			_goto("@%f,%f,%f,%f,0" % [float(wolf.x) + 3.5, float(wolf.y) + 1.0, float(wolf.z), PI / 2.0])
+		var dt: CombatTurn = game.turn
+		var o: Dictionary = dt.duels.get("oribe", {})
+		if o.is_empty():
+			return
+		var j: Dictionary = game.journey
+		for key: String in ["questStarted", "questDone"]:
+			if not j.get(key) is Dictionary:
+				j[key] = {}
+			(j[key] as Dictionary)["1"] = true
+		if j.get("duels") is Dictionary:
+			(j.duels as Dictionary).erase("oribe")
+		var x := float(o.hero_at[0]) + 1.2
+		var z := float(o.hero_at[1]) + 0.6
+		_goto("@%f,%f,%f,%f,1" % [x, Terrain.height(1, x, z) + 0.6, z, 0.0])
+		dt.open("oribe")
 		return
 	if place in ["guest", "guest.menu"] and game.get("guests"):  # dev: a finished hall with 연이 waiting (issue 1 captures)
 		var j: Dictionary = game.journey

@@ -1,0 +1,23 @@
+{
+  "_": "영역 끝 NPC 대결(겨루기). systems/combat_turn.gd가 읽는다. 동물은 여기 없다(늘 실시간). 대사는 이야기 방(lines.json)의 duel.<id>.<때>.<번호> 줄만 쓰고, 줄이 없으면 말 없이 몸짓만 한다.",
+  "oribe": {
+    "name": "후루타 오리베",
+    "island": 1,
+    "node": "후루타 오리베",
+    "after_quest": 1,
+    "why": "원작 story_b01_c '오리베 전투 해결'(검을 들면) · 이 게임 이슬터 의뢰 '시간이 머무는 흠'(questDone 1) 뒤",
+    "foe_at": [-18.2, -29.9],
+    "hero_at": [-16.52, -28.64],
+    "path": [[-17.87, -32.06]],
+    "hp": 42,
+    "sword": [-0.26, 0.98, 0.16],
+    "plan": ["cut", "glaze", "drop", "sip", "cut", "glaze", "drop", "cut"],
+    "moves": {
+      "cut": {"tell": "lane", "reach": 2.9, "hit": 6},
+      "glaze": {"tell": "fan", "reach": 2.6, "hit": 5, "color": "7fb04a"},
+      "drop": {"tell": "ring", "reach": 2.4, "hit": 9},
+      "sip": {"heal": 4}
+    },
+    "lines": "duel.oribe"
+  }
+}

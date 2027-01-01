@@ -23,7 +23,7 @@ extends RefCounted
 ##   caddy(j, tea) -> bool              that tea is in the caddy (§1 #9)
 
 const RESIDENT_WAIT := 10.0  # coordinator: at most 10 s at an empty den (the table's 20-90 s was idle time)
-const PREFIXES := ["교감", "바다로", "바다 헤엄", "바다 의뢰", "물고기 떼", "벼랑 오르기", "다원", "제다", "흙", "물레", "가마"]
+const PREFIXES := ["교감", "바다로", "바다 헤엄", "바다 의뢰", "물고기 떼", "벼랑 오르기", "다원", "제다", "흙", "물레", "가마", "물 긷기"]  # 물 긷기: issue 2
 
 var systems: Object
 var coop := false  # main.js coop.enabled: sea and cliff rows are left out
@@ -457,7 +457,7 @@ func _salvage(tour: Tour, p: Object, j: Dictionary, quest: String, dt: float) ->
 		_item += 1
 		_record(tour, tour.label, "물건 건너뜀")
 	var it: Dictionary = items[_item % left]
-	if Tour._t(it.get("deep")) and Tour.distance(p, it) < 0.8:
+	if Tour._t(it.get("deep")) and Tour.distance(p, it) < 0.45:  # autoplay-story: under SeaItems.REACH (0.6 m), so a dive from here can pick it
 		tour._act("jump", 0.6)
 		_timer += 0.6  # the item and errand clocks are real seconds; the tour skips ticks while a button waits
 		tour.age += 0.6

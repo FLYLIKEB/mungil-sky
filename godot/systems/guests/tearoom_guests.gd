@@ -429,7 +429,8 @@ func _react(j: Dictionary) -> void:
 	_cup.mesh = PotteryStage.lathe(prof, shape, (_ware if _ware != "" else "guest") + "g")
 	_cup.scale = Vector3.ONE * BrewStage.SCALE * (0.75 if piece.has("shape") else 0.9)
 	_cup_mat.set_shader_parameter("albedo", PotteryStage.colour(piece) if not piece.is_empty() else Color("#efe8d6"))
-	_brew_mat.set_shader_parameter("albedo", Color.hex(int(Tea.INFUSION.get(_tea, 0xb6b94b)) << 8 | 0xff))
+	var w := WaterDraw.taste(str(j.get("cupWater", "spring")))  # issue 2: the water shows in the cup
+	_brew_mat.set_shader_parameter("albedo", Color.hex(int(Tea.INFUSION.get(_tea, 0xb6b94b)) << 8 | 0xff).lerp(w[4], float(w[5])))
 	var top := 0.0
 	var rim := 0.0
 	for q: Vector2 in prof:

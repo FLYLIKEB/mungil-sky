@@ -135,8 +135,6 @@ var interact: Callable = func() -> void: pass                # main.js interact(
 var fox_spot: Callable = func() -> Variant: return null      # wildlife.spot(j): {island, x, z}
 var touch: Callable = func() -> bool: return _autoload("GameInput") != null and _autoload("GameInput").touch_mode
 var notice_until := -INF
-var stage: Dictionary = {}  # CombatTurn (draft): the wolf as the turn battle poses it, drawn instead of j.foes[stage_island]
-var stage_island := -1
 var clock := 0.0  # main.js t (the caller sets it each frame)
 var _animals: Array = []  # per camp: {island, fx, models: {species: rig}, current}
 var _templates: Dictionary = {}  # species -> hidden baked template root
@@ -377,7 +375,7 @@ const COATS := {"호랑이": [1, 1, 1], "표범": [0.87, 0.94, 0.92], "반달가
 func dress(t: float) -> void:
 	for c: Dictionary in _animals:
 		var i: int = c.island
-		var f := stage if i == stage_island and not stage.is_empty() else Journey.foe(j, i)
+		var f := Journey.foe(j, i)
 		if f.is_empty():
 			continue
 		(c.fx as CombatFx).update(t, p, j, f, Terrain.height(i, f.x, f.z))

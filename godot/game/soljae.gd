@@ -56,7 +56,7 @@ var _more := false  # morePanel open
 var journey: Dictionary = {}  # the save's j (read only here; main.js j)
 var obstacles: Obstacles
 var combat: Combat  # systems/combat.gd: journey.js fights, combat-space.js bodies, battleView
-var turn: CombatTurn  # systems/combat_turn.gd: the turn fight draft (tune combat.turn, --turn=1)
+var turn: CombatTurn  # systems/combat_turn.gd: the area-end duel with a person (systems/duels.json; tune combat.duel)
 var pressed: Array[String] = []
 var _clock: Array = []
 var _clock_raw := false  # --clock steps still need main.js's hit-stop
@@ -91,10 +91,11 @@ var garden: Node                        # open while making tea (GardenMaking) o
 var pottery_stage := PotteryStage.new()  # G2: the 솔바람뜰 wheel, shelf, tubs and kiln, and the 돌샘 white clay
 var _garden_use := false                 # interact held last frame
 var guests: TearoomGuests  # issue 1: residents visit the rebuilt hall and are served tea (systems/guests)
+var water: WaterDraw  # issue 2: 물 긷기, a bucket from a source to the hall's jar (systems/water)
 var _actor := Wildlife.Actor.new()  # --replay=<animals.cjs trace>: the original's player, frame by frame
 
 func _ready() -> void:
-	CombatTurn.on = Probe.value("turn") == "1"  # desktop; the web build follows tune combat.turn
+	CombatTurn.on = Probe.value("duel", "1") != "0"  # desktop --duel=0 turns it off; the web build follows tune combat.duel
 	if OS.has_feature("web"):
 		_wake = JavaScriptBridge.create_callback(_on_wake)
 		JavaScriptBridge.get_interface("window").setInterval(_wake, 250)
@@ -213,6 +214,7 @@ func _ready() -> void:
 	var hall: Dictionary = Tour.world.places[3].fire
 	guests = TearoomGuests.attach(baked, Vector3(float(hall.x), float(hall.y), float(hall.z)))  # issue 1
 	guests.serve.connect(_serve_guest)
+	water = WaterDraw.attach(baked.get_parent(), Vector3(float(hall.x), float(hall.y), float(hall.z)))  # issue 2
 	RenderingServer.global_shader_parameter_set(&"three_canopy_fade", float(Probe.value("canopy", "0" if Probe.active else "1")))  # tour-bond: probes keep the original picture
 	if OS.has_feature("web") or Probe.args.has("tune"):
 		add_child(Tune.new(self))  # tune.py live values (dev only, never saved)
@@ -335,7 +337,8 @@ func _on_pressed(id: String) -> void:
 			if _talk.is_empty():
 				_jump()
 		"use":
-			_interact()
+			if not (water and water.use(player, journey)):  # issue 2: at a spout, #use draws
+				_interact()
 		"nextLine":
 			_advance()
 		"continue":
@@ -443,8 +446,11 @@ func _set_journey(j: Dictionary) -> void:
 	if wildlife:
 		wildlife.guard_fox = combat.guard_fox  # combat-space.js guardFox
 	combat.chop = _chop
-	turn = CombatTurn.new(player, journey, combat)
+	turn = CombatTurn.new(player, journey, baked)
 	turn.cue = Audio.cue
+	turn.talk = _duel_talk
+	turn.space = combat.space
+	turn.talking = func() -> bool: return not _talk.is_empty()
 	_show_pines()
 
 
@@ -531,8 +537,15 @@ func _serve_guest(id: String, _ware: String) -> void:
 		tea.leave()  # nothing to brew with: the guest keeps waiting
 
 
+## issue 1 / issue 2: a guest is served or water is drawn: no HUD, no narration, the tour and the stick wait.
+func _held() -> bool:
+	return (guests != null and guests.busy()) or (water != null and water.busy())
+
+
 ## main.js interact() for the tour's "use": the making spots, the fire, the rest through _interact (talks, gathering).
 func _use() -> void:
+	if water and (water.busy() or water.use(player, journey)):
+		return  # issue 2: the tour's 물 긷기 at a spout (or a pour still running)
 	if _open_garden(true):
 		return
 	if Tour.near(player, journey) == "fire":
@@ -765,6 +778,21 @@ func _bye() -> void:
 	Hud.put("lesson", "hidden", true)
 	Hud.put("talk", "hidden", true)
 	Hud.put("hud", "hidden", false)
+	if turn and turn.phase == "" and Tour.near(player, journey) == "villager":  # the area's errand is done: its duel opens
+		turn.open(turn.due(player.ground))
+
+
+## CombatTurn: a duel's lines (the story room's duel.<id>.* only), spoken like any talk.
+func _duel_talk(lines: Array, spot: Dictionary) -> void:
+	if not _talk.is_empty() or lines.is_empty():
+		return
+	_talk = lines
+	_line = 0
+	_talk_at = spot
+	_clear_keys()
+	Hud.put("talk", "hidden", false)
+	Hud.put("hud", "hidden", true)
+	_next_line()
 
 
 func _clear_keys() -> void:  # main.js keys.clear()
@@ -774,8 +802,8 @@ func _clear_keys() -> void:  # main.js keys.clear()
 
 
 func _announce(text: String) -> void:  # main.js announce(): one noticeUntil, shared with combat's toasts
-	if guests and guests.busy():
-		return  # issue 1: the guest's face says it; no flavour line over it
+	if _held():
+		return  # issue 1: the guest's face says it; no flavour line over it (issue 2: nor over the drawing hands)
 	if Probe.value("tourlog") == "1":
 		print("NOTE %.1f %s" % [elapsed, text])
 	Hud.put("toast", "text", text)
@@ -790,8 +818,11 @@ func _announce(text: String) -> void:  # main.js announce(): one noticeUntil, sh
 func _sea_hud() -> void:
 	var giver := (sea.near(player) != "" or (cast != null and cast.near(player) != "")) and _talk.is_empty()
 	var host := guests != null and guests.near(player) and _talk.is_empty() and str(journey.get("phase", "")) == ""
-	Hud.put("use", "hidden", not giver and not host)
-	if host:  # issue 1: a cup picture, no words
+	var well := water != null and not water.busy() and str(journey.get("bucket", "")) == "" and str(journey.get("phase", "")) == "" and WaterDraw.near_source(player, journey) != ""
+	Hud.put("use", "hidden", not giver and not host and not well)
+	if well and not host:  # issue 2: a bucket picture, no words
+		Hud.put("use", "html", '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 9h14l-2 11H7ZM5 9q7-7 14 0M12 2v4"/></svg>')
+	elif host:  # issue 1: a cup picture, no words
 		Hud.put("use", "html", '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 11h18q-1 8-9 8t-9-8Zm5 10h8M8 8c-3-3 2-3 0-6m5 6c-3-3 2-3 0-6m5 6c-3-3 2-3 0-6"/></svg>')
 	elif giver:
 		Hud.put("use", "html", '<span class="actionLabel" data-full="E  이야기"><span><span>E  </span>이야기</span></span>')  # actionLabel(use, '', 'E  ', '이야기')
@@ -868,6 +899,8 @@ func _process(dt: float) -> void:
 			_open_garden()
 		if guests and tea and garden == null and use and not _garden_use and str(journey.get("phase", "")) == "" and guests.near(player):
 			guests.open(false, journey)  # issue 1: E / #use beside the guest opens the cup pictures
+		if water and garden == null and use and not _garden_use:
+			water.use(player, journey)  # issue 2: E at a spout draws
 		# B10: main.js interact() at the fire (2.6 m; ponytail: the spring's 2.35 m check comes with its port),
 		# then journey tick (tea timers, tea clock) and brew().
 		if tea and garden == null and use and not _garden_use and str(journey.get("phase", "")) == "" \
@@ -881,7 +914,7 @@ func _process(dt: float) -> void:
 				Tea.tick_phase(journey, dt)
 			if str(journey.get("phase", "")) != "":
 				tea.brew(maxi(0, player.ground))  # autoplay-story: the tour brews at every island's fire
-			tea_hud.hud_off = guests != null and guests.busy()  # issue 1: no stick, jump or other HUD while a guest is served
+			tea_hud.hud_off = _held()  # issue 1: no stick, jump or other HUD while a guest is served (issue 2: or water is drawn)
 			var hands_free := not OS.has_feature("web") and not tea_hud.hud_off
 			if touch.controls != hands_free:
 				touch.controls = hands_free
@@ -890,7 +923,9 @@ func _process(dt: float) -> void:
 				tea_hud.show()  # main.js showCamp() every frame (Hud.put drops unchanged values)
 		player.diving = Input.is_action_pressed("jump") and not brewing  # main.js keys.has('Space')
 		pressed.clear()
-		var turning: bool = turn != null and garden == null and not brewing and not tour.running and turn.update(dt)
+		if turn:
+			turn.auto = tour.running
+		var turning: bool = turn != null and garden == null and not brewing and turn.update(dt)
 		var active: bool = combat != null and str(journey.get("phase", "")) == "" and not turning
 		if combat:
 			combat.begin(dt, active)  # main.js combatStep before the frame
@@ -905,9 +940,9 @@ func _process(dt: float) -> void:
 			_end_age += dt
 			if _end_age >= _end_need:  # the ending stays up long enough to read, then 여행 계속
 				tour.update(dt, player, journey, "end")
-		elif tour.running and guests and guests.busy():
-			pass  # issue 1: the tour waits while the guest is served and reacts
-		elif tour.running:
+		elif tour.running and _held():
+			pass  # issue 1: the tour waits while the guest is served and reacts (issue 2: and while water is drawn or poured)
+		elif tour.running and not turning:  # the duel picks and answers by itself (turn.auto)
 			travel = tour.update(dt, player, journey, "play")
 		if mode == "play" and player.won and not _course_seen:  # main.js: the course's end, once
 			_course_seen = true
@@ -918,7 +953,7 @@ func _process(dt: float) -> void:
 		if Probe.value("tourlog") == "1" and tour.running:
 			_tour_log()
 		if turning:
-			Journey.update_exits(player, journey, dt)  # the turn fight owns the wolf; a beaten one still walks off
+			Journey.update_exits(player, journey, dt)  # the duel holds the real-time fight; a beaten animal still walks off
 		elif combat:
 			combat.clock = t
 			combat.tick(dt)  # journey.js tick: timers, regrow, foes
@@ -926,7 +961,7 @@ func _process(dt: float) -> void:
 			# main.js: actionLabel($('tour'), 'Ⅱ ' + tour.label + ' · ', 'P ', '멈춤')
 			var full := "Ⅱ " + tour.label + " · P 멈춤"
 			Hud.put("tour", "html", '<span class="actionLabel" data-full="%s"><span>Ⅱ %s · <span>P </span>멈춤</span></span>' % [full, tour.label])
-		player.update(dt, Vector2.ZERO if garden or brewing or turning or (guests != null and guests.busy()) or travel != null or not _talk.is_empty() or mode == "end" else GameInput.move_vector(), travel)  # main.js: travel?.x ?? stick
+		player.update(dt, Vector2.ZERO if garden or brewing or turning or _held() or travel != null or not _talk.is_empty() or mode == "end" else GameInput.move_vector(), travel)  # main.js: travel?.x ?? stick
 		if combat and not turning:
 			combat.status()
 			if t > combat.notice_until and combat.notice_until > -INF:  # main.js: t > noticeUntil
@@ -937,6 +972,8 @@ func _process(dt: float) -> void:
 			cast.update(dt, player)
 		if guests and not journey.is_empty():
 			guests.update(dt, t, journey, player)
+		if water and not journey.is_empty():
+			water.update(dt, player, journey, hero != null and hero.visible, not (guests and guests.busy()))
 		if anhaesan:
 			anhaesan.update(dt, player)
 		if not journey.is_empty():
@@ -952,10 +989,12 @@ func _process(dt: float) -> void:
 			_clear_tea_view(Vector3.ZERO, Vector3.ZERO)
 		if garden:
 			garden.set("aspect", aspect)  # GardenMaking / GardenPottery move the camera between their stations
+		elif water and water.busy():
+			water.camera(cam, aspect)  # issue 2: the hands, the bucket and the stream
 		elif guests and guests.framing():
 			guests.camera(cam, aspect)  # issue 1: the guest while choosing, brewing for them and reacting
 		elif brewing:
-			var eye: Array[Vector3] = Tea.camera(_fire(), journey, aspect, tea.lesson)
+			var eye: Array[Vector3] = Tea.camera(_fire(), journey, aspect, tea.lesson) if player.ground <= 0 else _tea_side_shot(aspect)
 			cam.global_position = eye[0]
 			cam.look_at(eye[1], Vector3.UP)
 			_clear_tea_view(eye[0], eye[1])
@@ -975,7 +1014,7 @@ func _process(dt: float) -> void:
 			if anhaesan:
 				anhaesan.clear_camera(cam, player)  # gd-cast: a short, low boom on the 다원's roofed storeys
 		if hero:
-			hero.visible = (_talk.is_empty() or _talk_at.is_empty()) and not (guests and guests.hides_hero())  # main.js: hero hidden while a portrait talks; issue 1: his hands brew for the guest
+			hero.visible = (_talk.is_empty() or _talk_at.is_empty()) and not (guests and guests.hides_hero()) and not (water and water.hides_hero())  # main.js: hero hidden while a portrait talks; issue 1: his hands brew for the guest
 		if tea and ware_root >= 0:
 			Tea.Ware.pose(baked.rig_nodes, ware_root, ware.update(t, journey, brewing, tea.lesson))
 		if turn:
@@ -986,7 +1025,7 @@ func _process(dt: float) -> void:
 		sea.update(player, dt)  # reads the swimmer only
 		_sea_hud()
 		if not journey.is_empty():
-			narrative.update(dt, player, journey, "closet" if guests and guests.busy() else mode, tour.running)  # issue 1: no other narration over the guest
+			narrative.update(dt, player, journey, "closet" if _held() else mode, tour.running)  # issue 1: no other narration over the guest
 		Audio.update(t, dt, garden.call("sound_state") if garden else _sound_state())
 	rig.update(t, dt, _hero_state(), HeroRig.body(player, _hero_j()))  # b4 HeroRig: character.js update()
 	hero_parts.update(_hero_state())
@@ -1025,8 +1064,8 @@ func _sound_state() -> Dictionary:
 		return at.distance_to(Vector3(a.x, a.y, a.z))
 	var foes: Array = journey.get("foes", []) if journey.get("foes") is Array else []
 	var foe: Dictionary = foes[i] if i >= 0 and i < foes.size() and foes[i] is Dictionary else {}
-	if combat and not combat.stage.is_empty():
-		foe = combat.stage  # the turn fight's wolf: warn, ready and swing sounds
+	if turn and turn.phase == "foe":
+		foe = turn.stage  # the duel's foe: warn, ready and swing sounds
 	return {"mode": mode, "ground": i, "vx": player.vx, "vy": player.vy, "vz": player.vz, "swim": player.swim, "climb": player.climb, "glide": player.glide,
 		"fire_dist": dist.call("fire"), "spring_dist": dist.call("spring"), "phase": str(journey.get("phase", "")), "heat": float(journey.get("heat", 0)),
 		"slash": int(journey.get("slash", 0)), "build": int(journey.get("build", 0)), "style": str(journey.get("style", "")),
@@ -1225,6 +1264,21 @@ func _clear_tea_view(eye: Vector3, target: Vector3) -> void:
 			_tea_hidden.append(g)
 
 
+## autoplay-story: the tea close-up is framed for Soljae's baked teaware (FIRE only); at another
+## home's fire it only found the big kettle. There: 문길 and the fire from the side, both in frame.
+func _tea_side_shot(aspect: float) -> Array[Vector3]:
+	var f := _fire()
+	var h := Vector3(player.x, player.y, player.z)
+	var along := Vector2(f.x - h.x, f.z - h.z)
+	along = along.normalized() if along.length() > 0.3 else Vector2(0.0, -1.0)
+	var side := Vector3(-along.y, 0.0, along.x)
+	if side.x + side.z < 0.0:
+		side = -side  # the close-up's side (+x, +z of the fire)
+	var mid := h.lerp(f, 0.5) + Vector3(0.0, 0.75, 0.0)
+	var back := Vector3(along.x, 0.0, along.y) * (3.0 if aspect < 0.85 else 1.0)  # portrait: from behind his shoulder, so he and the fire line up in the narrow width
+	return [mid + side * 3.0 - back + Vector3(0.0, 1.4, 0.0), h.lerp(f, 0.3) + Vector3(0.0, 0.75, 0.0)]
+
+
 ## camp.js teaHouse() update: the empty tearoom's stages by j.build / style / finished.
 ## ponytail: no clearView cut-away (sections blocking the camera stay drawn) and no
 ## constrainHall walls; Yeoni (quiet style) has no bench model yet.
@@ -1322,7 +1376,7 @@ func _clear_crowns() -> void:
 			for tr: Dictionary in g.trees:
 				_crowns.append({"x": float(tr.x), "y": float(tr.y), "z": float(tr.z), "r": float(tr.r), "h": float(tr.h), "hidden": false})
 	var eye := cam.global_position
-	var me := guests.focus() if guests and guests.framing() else Vector3(player.x, player.y, player.z)  # issue 1: the guest or the table
+	var me := water.focus() if water and water.busy() else guests.focus() if guests and guests.framing() else Vector3(player.x, player.y, player.z)  # issue 1: the guest or the table; issue 2: the spout
 	var dx := eye.x - me.x
 	var dy := eye.y - me.y - 1.05
 	var dz := eye.z - me.z
