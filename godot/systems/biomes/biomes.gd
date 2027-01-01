@@ -9,7 +9,7 @@ extends Node3D
 ##  - props and the Blender trees (snow on what faces the sky),
 ##  - Fall: snowflakes and petals around the camera, where the kind has them,
 ##  - the mood at the camera: fog colour and distance, sunlight colour.
-## biome.on 0 (default) is the current picture; every change is uniforms or a small texture upload.
+## biome.on 1 (default, owner 2027-01-02) shows the kinds; 0 is the old picture; every change is uniforms or a small texture upload.
 
 const DIR := "res://systems/biomes/"
 const CONF := DIR + "biomes.json"
@@ -28,7 +28,7 @@ const PARAMS := [
 	["light", "햇빛 색 곱하기", 0, 0],
 ]
 const GENERAL := {
-	"biome.on": ["지형 종류 켜기 (0 = 지금 모습, 1 = 숲·밀밭·눈·꽃밭 구역)", 0.0, 1.0, 0.0],
+	"biome.on": ["지형 종류 켜기 (0 = 지금 모습, 1 = 숲·밀밭·눈·꽃밭 구역)", 0.0, 1.0, 1.0],
 	"biome.blend": ["구역 경계 섞이는 폭 (m)", 1.0, 24.0, 7.0],
 	"biome.mapview": ["지형 지도 보기 (위에서 본 그림, 1 = 보임)", 0.0, 1.0, 0.0],
 	"biome.fall": ["눈 내리는 양 (배수)", 0.0, 3.0, 1.0],
