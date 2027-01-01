@@ -1,0 +1,32 @@
+/* combat.turn draft: a turn fight in the field. No sentences: two bars, four skill pictures in thumb reach, one tap ring for the wolf's blow. */
+#tb{position:fixed;inset:0;z-index:6;pointer-events:none;color:#f4e2b4;font:600 15px/1.3 var(--serif,serif);text-shadow:0 1px 3px #061e28}
+#tb[hidden]{display:none}
+#tb svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tbBar{position:absolute;display:flex;align-items:center;gap:8px}
+.tbBar i{display:block;width:150px;height:7px;border-radius:4px;background:linear-gradient(90deg,var(--c) var(--v,100%),#0c1f2699 var(--v,100%));box-shadow:0 0 0 1px #e0c78a59;transition:background .3s}
+#tbFoe{top:calc(max(14px,env(safe-area-inset-top)) + 46px);left:50%;transform:translateX(-50%);--c:#d9623e}
+#tbFoe svg{width:22px;height:22px}
+#tbRage{width:9px;height:9px;border-radius:50%;background:#ff6a3c;box-shadow:0 0 8px #ff6a3c}
+#tbMe{left:max(18px,env(safe-area-inset-left));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 84px);--c:#e8cf8c}
+#tbLv{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1px solid #e0c78a99;background:#11292ecf;font:700 13px/1 system-ui}
+#tbName{position:absolute;left:0;right:0;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 122px);margin:0;text-align:center;letter-spacing:.08em;min-height:20px}
+#tbSkills{position:absolute;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:14px;transition:opacity .25s}
+#tbSkills button{pointer-events:auto;width:60px;height:60px;border-radius:50%;border:1px solid #e0c78a80;background:#11292ee0;color:inherit;display:grid;place-items:center;padding:0;position:relative}
+#tbSkills button svg{width:28px;height:28px}
+#tbSkills.off button{pointer-events:none;opacity:.32}
+#tbSkills button.on{background:#f1d492;color:#11262d}
+#tbSkills button.cool{opacity:.45}
+#tbSkills button.locked{opacity:.28}
+#tbSkills button.new{opacity:1;border:2px solid #ffe076;color:#ffe076;box-shadow:0 0 18px #ffe07699}
+#tbSkills button.new::after{display:none}
+#tbSkills button.locked::after{content:"";position:absolute;right:6px;bottom:6px;width:10px;height:8px;border-radius:2px;background:#e0c78a;box-shadow:0 -5px 0 -2px #11292e,0 -5px 0 -1px #e0c78a}
+#tbGuard{pointer-events:auto;position:absolute;left:50%;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 156px);width:92px;height:92px;margin-left:-46px;border-radius:50%;border:2px solid #d9623e;background:#2a14108a;color:#ffb59a;display:grid;place-items:center;padding:0}
+#tbGuard svg{width:52px;height:52px}
+#tbGuard.gold{border-color:#ffe076;background:#4a3a108a;color:#ffe076;box-shadow:0 0 22px #ffe07699}
+#tbGuard.used{opacity:.4}
+#tbWin{position:absolute;left:50%;top:21%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:14px}
+.tbExp{width:200px;height:8px;border-radius:4px;background:#0c1f2699;box-shadow:0 0 0 1px #e0c78a73;overflow:hidden}
+.tbExp i{display:block;height:100%;width:var(--v,0%);background:#e8cf8c;transition:width 1.2s ease-out}
+#tbUp{display:flex;align-items:center;gap:12px;color:#ffe076}
+#tbUp span{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;border:2px solid #ffe076;font:700 22px/1 system-ui;box-shadow:0 0 18px #ffe07680}
+#tbUp svg{width:40px;height:40px}

@@ -50,6 +50,7 @@ var _more := false  # morePanel open
 var journey: Dictionary = {}  # the save's j (read only here; main.js j)
 var obstacles: Obstacles
 var combat: Combat  # systems/combat.gd: journey.js fights, combat-space.js bodies, battleView
+var turn: CombatTurn  # systems/combat_turn.gd: the turn fight draft (tune combat.turn, --turn=1)
 var pressed: Array[String] = []
 var _clock: Array = []
 var _clock_raw := false  # --clock steps still need main.js's hit-stop
@@ -78,6 +79,7 @@ var _garden_use := false                 # interact held last frame
 var _actor := Wildlife.Actor.new()  # --replay=<animals.cjs trace>: the original's player, frame by frame
 
 func _ready() -> void:
+	CombatTurn.on = Probe.value("turn") == "1"  # desktop; the web build follows tune combat.turn
 	add_child(view)
 	view.pixel_ratio = minf(get_tree().root.content_scale_factor, Look.PIXEL_RATIO_CAP) if not Probe.active else float(Probe.value("ratio", "1"))
 	baked = BakedScene.open(Probe.value("bake", "res://baked/soljae.scn"))
@@ -308,6 +310,8 @@ func _on_pressed(id: String) -> void:
 				petting.act(player, _jj(), id == "bondPlay")
 		"bondExit":
 			petting.stop_bond(true)
+		_ when id.begins_with("tb") and turn != null:  # combat_turn.html
+			turn.press(id)
 		"cut", "heavy", "roll":  # #act buttons (390x844 touch HUD)
 			if combat and mode == "play":
 				combat.press(id)
@@ -397,6 +401,8 @@ func _set_journey(j: Dictionary) -> void:
 	if wildlife:
 		wildlife.guard_fox = combat.guard_fox  # combat-space.js guardFox
 	combat.chop = _chop
+	turn = CombatTurn.new(player, journey, combat)
+	turn.cue = Audio.cue
 	_show_pines()
 
 
@@ -630,7 +636,8 @@ func _process(dt: float) -> void:
 			tea_hud.show()  # main.js showCamp() every frame (Hud.put drops unchanged values)
 		player.diving = Input.is_action_pressed("jump") and not brewing  # main.js keys.has('Space')
 		pressed.clear()
-		var active: bool = combat != null and str(journey.get("phase", "")) == ""
+		var turning: bool = turn != null and garden == null and not brewing and not tour.running and turn.update(dt)
+		var active: bool = combat != null and str(journey.get("phase", "")) == "" and not turning
 		if combat:
 			combat.begin(dt, active)  # main.js combatStep before the frame
 		# autoplay-story: a talk advances once its subtitle had time to be read and the voice is done
@@ -647,15 +654,17 @@ func _process(dt: float) -> void:
 		lily.update(dt, tour.running)
 		if Probe.value("tourlog") == "1" and tour.running:
 			_tour_log()
-		if combat:
+		if turning:
+			Journey.update_exits(player, journey, dt)  # the turn fight owns the wolf; a beaten one still walks off
+		elif combat:
 			combat.clock = t
 			combat.tick(dt)  # journey.js tick: timers, regrow, foes
 		if tour.running:
 			# main.js: actionLabel($('tour'), 'Ⅱ ' + tour.label + ' · ', 'P ', '멈춤')
 			var full := "Ⅱ " + tour.label + " · P 멈춤"
 			Hud.put("tour", "html", '<span class="actionLabel" data-full="%s"><span>Ⅱ %s · <span>P </span>멈춤</span></span>' % [full, tour.label])
-		player.update(dt, Vector2.ZERO if garden or brewing or travel != null or not _talk.is_empty() else GameInput.move_vector(), travel)  # main.js: travel?.x ?? stick
-		if combat:
+		player.update(dt, Vector2.ZERO if garden or brewing or turning or travel != null or not _talk.is_empty() else GameInput.move_vector(), travel)  # main.js: travel?.x ?? stick
+		if combat and not turning:
 			combat.status()
 			if t > combat.notice_until and combat.notice_until > -INF:  # main.js: t > noticeUntil
 				Hud.put("toast", "text", "")
@@ -680,6 +689,8 @@ func _process(dt: float) -> void:
 			player.place_camera(cam, aspect)
 		if tea and ware_root >= 0:
 			Tea.Ware.pose(baked.rig_nodes, ware_root, ware.update(t, journey, brewing, tea.lesson))
+		if turn:
+			turn.camera(cam, dt)
 		if combat:
 			combat.camera(cam, dt, t, active)
 			combat.dress(t)
@@ -725,6 +736,8 @@ func _sound_state() -> Dictionary:
 		return at.distance_to(Vector3(a.x, a.y, a.z))
 	var foes: Array = journey.get("foes", []) if journey.get("foes") is Array else []
 	var foe: Dictionary = foes[i] if i >= 0 and i < foes.size() and foes[i] is Dictionary else {}
+	if combat and not combat.stage.is_empty():
+		foe = combat.stage  # the turn fight's wolf: warn, ready and swing sounds
 	return {"mode": mode, "ground": i, "vx": player.vx, "vy": player.vy, "vz": player.vz, "swim": player.swim, "climb": player.climb, "glide": player.glide,
 		"fire_dist": dist.call("fire"), "spring_dist": dist.call("spring"), "phase": str(journey.get("phase", "")), "heat": float(journey.get("heat", 0)),
 		"slash": int(journey.get("slash", 0)), "build": int(journey.get("build", 0)), "style": str(journey.get("style", "")),

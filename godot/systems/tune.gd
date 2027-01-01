@@ -147,6 +147,7 @@ func _init(g: Node) -> void:
 	_key("sky.cloudmesh", "각진 구름 덩어리 (0 = 숨김: 하늘에 그린 구름만, 1 = 보임)", 0, 1, 0.0)
 	_key("night.dark", "밤 어둡기 (0 = 원본 밤, 1 = 아주 캄캄; 등불·화덕은 그대로)", 0, 0.95, 0.6)
 	_key("time.warmth", "노을 따뜻함 0~1 (-1 = 원래)", -1, 1, -1.0)
+	_key("combat.turn", "턴제 전투 (켜기: 1 = 턴제 시안, 0 = 지금 실시간 전투)", 0, 1, 0.0)
 	_key("look.new", "새 모습 켜기 (0 = 원본, 1 = 새 모습)", 0, 1, 0.0)
 	_key("goto", "문길 위치: 섬 이름 또는 섬.fire|spring|den|resident", 0, 0, "")
 	for n in baked.rig_nodes:
@@ -310,6 +311,7 @@ func apply(data: Dictionary) -> void:
 		Emitters.set_values(ev)
 	if groups.has("vignette"):
 		Glow.set_vignette(_num("vignette.strength"), _num("vignette.size"), _num("vignette.soft"), _color("vignette.color"))
+	CombatTurn.on = _num("combat.turn") >= 0.5
 	cam_distance = _num("camera.distance")
 	cam_height = _num("camera.height")
 	fov = _num("camera.fov")
