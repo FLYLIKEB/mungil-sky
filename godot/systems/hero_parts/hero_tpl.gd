@@ -22,11 +22,14 @@ const SIT_FLAT := 0.4    # seated (thighs level) the hakama's depth round each t
 const MID_BLEND := 0.12  # |x| under this: the hakama's middle is shared by both legs
 const HEM := 0.84        # below the hips the hakama keeps this much of its length: the sandals show under the hem, as today
 const INSIDE := 0.4      # the hakama's inside (seen when a leg swings up): this much of its colour, lit as its own side
+const PLEAT_FLAT := 0.7  # the hakama's outside normals this far toward a round skirt's: each narrow pleat ridge caught the sun as a bright streak
 const HAKAMA_RIM := 0.15  # the hakama's share of the people rim light: a panel swung forward is one broad grazing surface and went silver
 const HEAD_K := 1.08     # the template head (with its hair and eyes) grows this much about the chin: today's short, baby head-to-body ratio
 const FACE_TOON := 0.5   # how much of the toon step the face skin takes (toon.face gives 0.15 to everyone else)
 const LIP := -0.119      # template lip line below the eye line (m), and the mouth's half width: HeroRig PROFILES for this face
 const LIP_W := 0.03
+const SHUT := 0.09        # a shut eye keeps this much of its height: a line in ink you can see, not a hair
+const SMILE_ARC := 0.35   # joy's shut eye: an arc bowed up this much of the eye's height (^ ^)
 const FRONT := 0.2       # head-space z of the face front in HeroRig._bind_face's mask
 # Expression channels: rig._pose index -> blend shape unit (shape = field x unit, weight = pose / unit).
 const MOOD_UNITS := [0.02, 0.02, 1.0, 0.02, 0.01, 0.01]
@@ -225,6 +228,22 @@ func _skin(mi: MeshInstance3D, at: Node3D, rests: Array, poses: Callable, weigh:
 ## kneel folds: level along the thigh, shortened to the knee), the middle shared; a little shorter (HEM).
 func _skin_lower(mi: MeshInstance3D, own: Material) -> void:
 	mi.material_override = _inside(own)
+	var src := mi.mesh as ArrayMesh
+	var zc := src.get_aabb().get_center().z
+	var flat := ArrayMesh.new()
+	for si in src.get_surface_count():
+		var a := src.surface_get_arrays(si)
+		var ps: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		for j in ns.size():
+			var r := Vector3(ps[j].x, 0.0, ps[j].z - zc)
+			if r.length() > 1e-4 and ns[j].dot(r) > 0.0:
+				ns[j] = ns[j].lerp(r.normalized(), PLEAT_FLAT).normalized()
+		a[Mesh.ARRAY_NORMAL] = ns
+		a[Mesh.ARRAY_TANGENT] = null
+		flat.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		flat.surface_set_material(si, src.surface_get_material(si))
+	mi.mesh = flat
 	var inv := rig.pivot.global_transform.affine_inverse()
 	var rests: Array = []
 	for l: Dictionary in rig.limbs:
@@ -437,10 +456,13 @@ func set_on(k: float) -> void:
 	on = want
 	_show()
 	if on:
-		_dye_check()
+		_recolour()
 		_hide()
 	else:
 		_unhide()
+		for e: Array in _eyes:
+			if e.size() > 4:
+				(e[4] as MeshInstance3D).visible = false
 
 
 ## hero.outfit (>= 0.5): the Tripo clothes with today's hakama under the template's head, hands and tail.
@@ -483,20 +505,32 @@ func update() -> void:
 		return
 	var k := (rig.eyes[0] as Node3D).scale.y if not rig.eyes.is_empty() else 1.0  # blink and the mood's aperture
 	var gaze := float(rig._pose[4]) if rig._pose.size() > 4 else 0.0
+	var happy := rig._pose.size() > 3 and float(rig._pose[3]) > 0.006  # joy's corner lift (calm is 0.004)
+	var cam := rig.head.get_viewport().get_camera_3d() if happy and rig.head.is_inside_tree() else null
+	if cam:  # the arc is drawn over everything: only while the face is toward the camera (else the far eye shows through the head)
+		var fwd := (rig.head.global_basis * Vector3(0.0, 0.0, 1.0)).normalized()
+		happy = fwd.dot((cam.global_position - rig.head.global_position).normalized()) > 0.6
 	for e: Array in _eyes:
 		var c: Vector3 = e[2]
-		var sy := maxf(k, 0.04)
+		var sy := maxf(k, SHUT)
 		var fold := Transform3D(Basis.from_scale(Vector3(1.0, sy, 1.0)), Vector3(0.0, c.y * (1.0 - sy), 0.0))  # scale y about the eye's centre line
 		(e[0] as MeshInstance3D).transform = Transform3D.IDENTITY.translated(Vector3(0.0, gaze, 0.0)) * (e[1] as Transform3D) * fold
 		if _shut == null:
 			_shut = StandardMaterial3D.new()
 			_shut.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			_shut.albedo_color = Color("2a1c1e")
+			_shut.cull_mode = BaseMaterial3D.CULL_DISABLED
 		var own: Material = e[3] if e.size() > 3 else null
 		if e.size() < 4:
 			e.append((e[0] as MeshInstance3D).material_override)
 			own = e[3]
+		var smiling := happy and k < 0.75
 		(e[0] as MeshInstance3D).material_override = _shut if sy < 0.15 else own
+		(e[0] as MeshInstance3D).visible = not smiling
+		if e.size() < 5:
+			e.append(_arc(e[0] as MeshInstance3D))
+		(e[4] as MeshInstance3D).visible = smiling
+		(e[4] as MeshInstance3D).transform = Transform3D.IDENTITY.translated(Vector3(0.0, gaze, 0.0)) * (e[1] as Transform3D)
 	var head := _parts.get("head") as MeshInstance3D
 	for c in _moods.size():
 		if _moods[c] >= 0 and c < rig._pose.size():
@@ -509,34 +543,53 @@ func update() -> void:
 		for i in poses.size():
 			(s[0] as Skeleton3D).set_bone_pose(i + 1, poses[i])
 	_tick -= 1
-	if _tick <= 0:  # hulls and Tripo parts can appear after the switch (Toon.install, hero.outfit); dyes can change
+	if _tick <= 0:  # hulls and Tripo parts can appear after the switch (Toon.install, hero.outfit)
 		_tick = 30
-		_dye_check()
 		_hide()
+
+
+## Joy's smiling eye for `eye`: an ink arc bowed upward across the eye's width, in the eye's own space, beside it.
+func _arc(eye: MeshInstance3D) -> MeshInstance3D:
+	var box := eye.get_aabb()
+	var c := box.get_center()
+	var w := box.size.x * 0.46
+	var h := box.size.y * SMILE_ARC
+	var th := box.size.y * 0.16
+	var z := box.end.z + 0.002  # on the eye's front (+z, the face front side)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 12
+	for i in n:
+		var row: Array[Vector3] = []
+		for u: float in [float(i) / n, float(i + 1) / n]:
+			var x := lerpf(-w, w, u)
+			var y := c.y - h + h * (1.0 - (x / w) * (x / w))  # the top on the shut line (the lid folds to the centre line), the corners down
+			var half := th * (0.5 + 0.5 * (1.0 - absf(x / w)))  # thicker in the middle, tapering to the corners
+			row.append_array([Vector3(c.x + x, y - half, z), Vector3(c.x + x, y + half, z)])
+		st.add_vertex(row[0]); st.add_vertex(row[2]); st.add_vertex(row[1])
+		st.add_vertex(row[1]); st.add_vertex(row[2]); st.add_vertex(row[3])
+	var out := MeshInstance3D.new()
+	out.mesh = st.commit()
+	var ink := _shut.duplicate() as StandardMaterial3D
+	ink.no_depth_test = true  # the lower lid's skin stands in front of the eye's centre line: drawn over it (update shows it face-on only)
+	ink.render_priority = 2
+	out.material_override = ink
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	out.layers = eye.layers
+	out.visible = false
+	eye.get_parent().add_child(out)
+	_keep.append(out)
+	return out
 
 
 # --- dyes ----------------------------------------------------------------------------
 
-## The dye the rig wears now: the most of its shown cloth colours that are one dye's coat, pants or inner.
-func _dye_check() -> void:
-	var votes := {}
-	for n: Node in rig.root.find_children("*", "GeometryInstance3D", true, false):
-		var g := n as GeometryInstance3D
-		if g.name == &"toon hull" or not g.is_visible_in_tree() or _kept(g):
-			continue
-		for m: ShaderMaterial in Toon._materials(g):
-			var v: Variant = m.get_shader_parameter(&"diffuse")
-			var c := Color(v.x, v.y, v.z) if v is Vector3 else (v as Color) if v is Color else Color.BLACK
-			var hex := c.linear_to_srgb().to_rgba32() >> 8
-			for id: String in DYES:
-				if (DYES[id] as Array).has(hex):
-					votes[id] = int(votes.get(id, 0)) + 1
-	var best := "ink"
-	for id: String in votes:
-		if int(votes[id]) > int(votes.get(best, 0)):
-			best = id
-	if best != dye:
-		dye = best
+## hero_parts.dress(id) (the title's robe swatches, a loaded save): the template's clothes to character.js dye `id`.
+func set_dye(id: String) -> void:
+	if not DYES.has(id) or id == dye:
+		return
+	dye = id
+	if on:
 		_recolour()
 
 

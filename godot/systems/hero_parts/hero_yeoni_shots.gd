@@ -100,7 +100,7 @@ func _ready() -> void:
 				if st.begins_with("walk") and st.length() == 5:
 					quarter = int(st.substr(4)) - 1
 					st = "walk"
-				var real: String = {"runback": "run", "walk": "run", "kneel": "drink", "hug": "idle", "sit": "idle", "sittop": "idle", "sitside": "idle", "counter": "slash"}.get(st, st)  # kneel: drink on the knees (petting.gd's seated pose); hug: no Godot hug, both arms forward
+				var real: String = {"runback": "run", "walk": "run", "kneel": "drink", "hug": "idle", "pet": "idle", "ride": "idle", "kiss": "idle", "sit": "idle", "sittop": "idle", "sitside": "idle", "counter": "slash"}.get(st, st)  # kneel: drink on the knees (petting.gd's seated pose); hug: no Godot hug, both arms forward
 				var jj := {"speed": 5.0 if st == "run" or st == "runback" else (1.6 if st == "walk" else 0.0), "slash": 0.15, "drink": 0.5, "dodge": 0.2, "counter": 0.3 if st == "counter" else 0.0}
 				for l: Dictionary in rig.limbs:  # the seated pose shortens the pleats and rig.update never resets them (the game lerps them back on standing)
 					(l.pleats as Node3D).scale = Vector3.ONE
@@ -140,6 +140,30 @@ func _ready() -> void:
 				elif st == "hug":
 					for l: Dictionary in rig.limbs:
 						(l.arm as Node3D).rotation = Vector3(-1.25, 0.0, -float(l.s) * 0.45)
+				elif st == "kiss":  # no Godot kiss (coop.gd has the verb only): leaning in, head turned and tipped to a cheek, eyes open
+					rig.torso.rotation = Vector3(0.14, 0.0, 0.0)
+					rig.head.rotation = Vector3(0.16, 0.42, 0.12)
+					for l: Dictionary in rig.limbs:
+						(l.arm as Node3D).rotation = Vector3(-0.9, 0.0, -float(l.s) * 0.3)
+				elif st == "pet":  # petting.gd at full kneel: the right hand raised to the fox
+					rig.pivot.position.y = 0.47
+					rig.torso.rotation = Vector3(0.51, 0.07, -0.04)
+					rig.head.rotation = Vector3(0.24, 0.18, -0.04)
+					for l: Dictionary in rig.limbs:
+						Petting.kneel_legs(l, 1.0)
+						(l.arm as Node3D).rotation.x = -2.05 if float(l.s) > 0.0 else -0.48
+				elif st == "ride":  # ride_giant.gd pose() with the leap done: low, leaning into the wind, fists on the grip
+					rig.pivot.position.y = 0.3
+					rig.pivot.rotation = Vector3(0.62, 0.0, 0.0)
+					for l: Dictionary in rig.limbs:
+						var s := float(l.s)
+						(l.leg as Node3D).rotation = Vector3(-PI / 2.0, 0.0, s * 0.1)
+						(l.knee as Node3D).rotation = Vector3(3.0, 0.0, 0.0)
+						(l.pleats as Node3D).rotation = Vector3(1.1, 0.0, 0.0)
+						(l.pleats as Node3D).scale = Vector3(1.0, 0.55, 1.0)
+						var arm := l.arm as Node3D
+						arm.quaternion = HeroRig._arc_q(HeroRig.DOWN, (Vector3(s * 0.08, 0.3, 0.48) - arm.position).normalized())
+					rig.head.rotation.x = -0.5
 				parts.call(&"update", real)
 				var mid := rig.root.global_position + Vector3(0, 0.8, 0)
 				cam.look_at_from_position(mid + basis * Vector3(2.6, 0.9, 3.0), mid, Vector3.UP)
@@ -152,10 +176,16 @@ func _ready() -> void:
 					cam.look_at_from_position(hd + basis * Vector3(1.1, 0.15, -1.3), hd + Vector3(0, -0.12, 0), Vector3.UP)
 			if v.begins_with("e_"):  # expressions: HeroRig.express(mood) held, face-on
 				for k in 20:
+					for e: Node3D in rig.eyes:  # rig.update resets the lids each frame before express scales them; held here, they compounded shut
+						e.scale.y = 1.0
 					rig.express(v.substr(2), 0.0, 1.0 / 60.0)
 				parts.call(&"update", "idle")
 				cam.look_at_from_position(eye + basis * Vector3(0, 0.0, 1.75), eye + Vector3(0, -0.05, 0), Vector3.UP)
-			if Probe.args.has("dye"):  # gallery_shots' wardrobe: the rig's cloth colours to a character.js dye
+			if Probe.args.has("dye") and parts.has_method(&"dress"):  # night-ui's one outfit hook (the title's swatches): both looks
+				parts.call(&"dress", Probe.value("dye"))
+				for k in 2:
+					parts.call(&"update", "idle")
+			elif Probe.args.has("dye"):  # gallery_shots' wardrobe: the rig's cloth colours to a character.js dye
 				var g: Object = (load("res://tools/gallery_shots.gd") as GDScript).new()
 				g.call(&"_dye", rig.root, rig.torso, Probe.value("dye"), dye_keep)
 				g.free()

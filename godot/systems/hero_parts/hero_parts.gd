@@ -183,9 +183,11 @@ func set_look(k: float) -> void:
 
 ## night-ui: 문길 wears dye `id` (character.js setOutfit: ink, rust, moss, snow, plum, ash, river, ember).
 ## The one place every outfit change goes through (title swatches, a loaded save). Today's base
-## (hero.look 0) is recoloured by HeroDye; hero.look 3 (hero_tpl.gd) has no dyes yet: hook it here.
+## (hero.look 0) is recoloured by HeroDye; hero.look 3 by hero_tpl.gd's set_dye (both, so a look switch keeps the robe).
 func dress(id: String) -> void:
 	dye.apply(id)
+	if tpl:
+		tpl.call(&"set_dye", id)
 
 
 ## New outfit on/off (tune.gd hero.outfit, >= 0.5 = on).
