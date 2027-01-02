@@ -72,6 +72,9 @@ func reset() -> void:
 	sea_off = ""
 	_lap = 0
 	_wet = false
+	era_kinds = {}
+	era_count = {}
+	_rush_dead = {}
 	_fresh()
 
 
@@ -169,14 +172,11 @@ func plan(tour: Tour, p: Object, j: Dictionary) -> void:
 	if tour.home == 0 and ride_lap != tour.laps and int(Tour._n(p.get("ground"))) == 0 and Tour._t(_ask("ride_ready", [])):
 		ride_lap = tour.laps
 		add.append("운룡")
-	if hurry:  # stage20c: the story has waited HURRY_AFTER visits: leave the chores done many times over, go on to the one it waits for
-		var keep: Array[String] = []
-		var cut: Array[String] = []
-		for l: String in add:
-			(cut if _chore(l) else keep).append(l)
+	if hurry:  # stage20c: the story has waited (stage22: HURRY_S): leave the chores done many times over, go on to the one it waits for
+		var cut := _cuts(add, false, tour.tasks)
 		if not cut.is_empty():
 			_record(tour, cut[0], "이야기 기다림: 잡일 %d개 건너뜀" % cut.size())
-		add = keep
+		add = add.filter(func(l: String) -> bool: return not cut.has(l))
 	_missing = ""
 	var end := tour.tasks.find("출발")
 	for l: String in add:
@@ -185,21 +185,25 @@ func plan(tour: Tour, p: Object, j: Dictionary) -> void:
 			end += 1
 	_acts(tour, j)
 	var to := rush(j)
-	if to >= 0 and to != tour.home and tour.tasks.has("출발"):  # stage20f: on the way to the last words, only the departure
-		for l: String in tour.tasks:
-			if l != "출발":
-				_record(tour, l, "곧장 %s로" % str(Tour.world.names[to]))
-		tour.tasks.assign(["출발"])
+	if to >= 0 and to != tour.home and tour.tasks.has("출발"):  # stage20f: on the way, only the departure (stage22: and this era's first bond, sea, climb, tea)
+		var cut := _cuts(tour.tasks, true, [])
+		for l: String in cut:
+			_record(tour, l, "곧장 %s로" % str(Tour.world.names[to]))
+		tour.tasks.assign(tour.tasks.filter(func(l: String) -> bool: return not cut.has(l)))
+	var at := _rush_entry(j)
+	if not at.is_empty() and int(at[1]) == tour.home:
+		_arrived(tour, at)
 
 
-var _calm := 0  # stage20c: plans since the story last closed a step (Acts.waiting)
+var _calm_t := 0.0  # stage22: clock when the story last closed a step (Acts.waiting); was a count of plans
 var _calm_closed := -1
 var _calm_ride := false  # the step waited for is the ride's (2-13): 운룡 stays
-const HURRY_AFTER := 3
+const HURRY_S := 120.0  # stage22: s the story waits before chores are left out and RUSH flies (was 3 planned visits)
+var clock := 0.0  # stage22: s of tour time (Tour.update adds dt)
 const CHORES := ["다원", "쉼 · ", "묵념 · ", "밤 · ", "달맞이 · ", "돌탑 · ", "숯 · ", "찻자리 · ", "물 긷기 · ", "꾸미기 · ", "제다 · 이어"]
 
 
-## stage20c: true once the same story step has waited HURRY_AFTER planned visits (not after the last step;
+## stage20c: true once the same story step has waited HURRY_S (stage22; not after the last step;
 ## only with the story's systems connected, cast_due: the fakes of tools/tour_ext_check.gd run the full lap).
 func _hurry(j: Dictionary) -> bool:
 	if systems == null or not systems.has_method("cast_due"):
@@ -207,11 +211,87 @@ func _hurry(j: Dictionary) -> bool:
 	var w := Acts.waiting(j)
 	if int(w[0]) != _calm_closed or str(w[1]) == "":
 		_calm_closed = int(w[0])
-		_calm = 0
+		_calm_t = clock
 		return false
-	_calm += 1
 	_calm_ride = str(w[2]).contains("ride")
-	return _calm > HURRY_AFTER
+	return clock - _calm_t > HURRY_S
+
+
+## stage22: the play kinds the tour keeps once an era however long the story waits.
+func kind(l: String) -> String:
+	if bonding(l):
+		return "교감"
+	if l == "바다로" or l == "바다 헤엄" or TourTable.sea(l):
+		return "바다"
+	if l.begins_with("벼랑 오르기"):
+		return "오르기"
+	if l == "차 한 잔" or l.begins_with("찻자리") or l.begins_with("제다") or l.begins_with("다원"):
+		return "차"
+	return ""
+
+
+var era_kinds := {}  # stage22: kind → the era it was last done in
+var era_count := {}  # kind → times this era (the 놀이 line)
+var _era := -1
+var _saw := ""
+var _saw_closed := -1
+
+
+## stage22 (Tour.update, each frame with the label in force): a bond or a tea begun counts for the era
+## (the sea once in the water, the climb once up: _did in water and 벼랑 오르기); one 놀이 line as an era ends.
+func saw(tour: Tour, label: String, j: Dictionary) -> void:
+	if systems != null and systems.has_method("cast_due"):
+		var w := Acts.waiting(j)
+		if int(w[0]) != _saw_closed:  # stage22: a RUSH step opened while here (its errand was planned away, 답례 at 솔재)
+			_saw_closed = int(w[0])
+			var at := _rush_entry(j)
+			if not at.is_empty() and int(at[1]) == tour.home:
+				_arrived(tour, at, true)
+	var e := Acts.era(j)
+	if e != _era:
+		if _era >= 0 and systems != null and systems.has_method("cast_due"):
+			print("놀이 시대 %d: 교감 %d · 바다 %d · 오르기 %d · 차 %d" % [_era, era_count.get("교감", 0), era_count.get("바다", 0), era_count.get("오르기", 0), era_count.get("차", 0)])
+		_era = e
+		era_count = {}
+	if label != _saw:
+		_saw = label
+		var k := kind(label)
+		if k == "교감" or k == "차":
+			_did(k)
+
+
+func _did(k: String) -> void:
+	era_kinds[k] = _era
+	era_count[k] = int(era_count.get(k, 0)) + 1
+
+
+## stage22: which of labels to leave out while the story waits: the chores (rushing: all but 출발), save the
+## first of each kind not done this era nor in have (바다로 keeps its swim up to the climb back).
+func _cuts(labels: Array, rushing: bool, have: Array) -> Array[String]:
+	var kept := {}
+	for l: Variant in have:
+		if kind(str(l)) != "":
+			kept[kind(str(l))] = true
+	var cut: Array[String] = []
+	var sea_run := false
+	for l: String in labels:
+		if l == "출발":
+			sea_run = false
+			continue
+		if sea_run:
+			sea_run = not l.begins_with("벼랑 오르기")
+			continue
+		if not (rushing or _chore(l)):
+			continue
+		var k := kind(l)
+		if k != "" and int(era_kinds.get(k, -1)) != _era and not kept.has(k):
+			kept[k] = true
+			if l == "바다로":
+				sea_run = true
+				kept["오르기"] = true
+			continue
+		cut.append(l)
+	return cut
 
 
 ## stage20c: an ext errand that only repeats (bonds, garden, rests, the ride unless the story waits for it).
@@ -225,18 +305,67 @@ func _chore(l: String) -> bool:
 
 
 ## stage20f: a story step whose next thing is on one island: the tour goes there hop by hop instead of round the
-## lap. Keyed by what the step still lacks ("" = its keys all open): 6-7 waits for the 손님 차 at the 빈 다실 (3),
-## then 센리큐's last words at 솔재's 만남 (0).
-const RUSH := {"6-7": {"not truce waiting": 3, "": 0}}
+## lap. Keyed by what the step still lacks ("" = its keys all open) → [island, the errand there that closes it].
+## 6-7 waits for the 손님 차 at the 빈 다실 (3), then 센리큐's last words at 솔재's 만남 (0). stage22: 2-13 the ride
+## at 솔재 (ride open), the merchant's closing 답례 at 솔재, 5-4 the witness at 5 then 다인's quest at 4, 5-6 the
+## witness at 4. Only after HURRY_S; an errand missing on arrival (_arrived) stops that step's rush for good.
+const RUSH := {
+	"2-13 끊긴 다리": {"": [0, "운룡", true]},
+	"상인: 셈을 닫는 날": {"": [0, "답례", false]},
+	"5-4 찻물에 비친 잔영": {"memory 5": [5, "찻길의 기억", true], "": [4, "이야기", false]},
+	"5-6 차나무를 심다": {"": [4, "찻길의 기억", true]},
+	"6-7": {"not truce waiting": [3, "", false], "": [0, "", false]},
+}
+var _rush_dead := {}  # stage22: steps whose errand was not there on arrival
 
 
-## stage20f: the island RUSH sends the tour to now, or -1 (story systems only, as _hurry).
-func rush(j: Dictionary) -> int:
+## stage22: RUSH's [step, island, errand, first] for the step waited for now, or [] (story systems only, as _hurry).
+func _rush_entry(j: Dictionary) -> Array:
 	if systems == null or not systems.has_method("cast_due"):
-		return -1
+		return []
 	var w := Acts.waiting(j)
 	var to: Dictionary = RUSH.get(str(w[1]), {})
-	return int(to.get(", ".join(PackedStringArray(w[3] as Array)), -1))
+	var r: Variant = to.get(", ".join(PackedStringArray(w[3] as Array)))
+	return [str(w[1])] + (r as Array) if r is Array else []
+
+
+## stage20f: the island RUSH sends the tour to now, or -1 (stage22: only once the story has waited HURRY_S).
+func rush(j: Dictionary) -> int:
+	var r := _rush_entry(j)
+	if r.is_empty() or Acts.waiting(j)[0] != _calm_closed or clock - _calm_t <= HURRY_S or _rush_dead.has(str(r[0])):
+		return -1
+	return int(r[1])
+
+
+## stage22: on the step's island, the check: the errand that closes it is in this visit's plan (the ride put back
+## when it already went this lap); first = it goes before the chores (the ride and the witness came last of 20-odd
+## and the story waited on them), after the meetings. Missing = that step is not flown to again (no back and forth).
+func _arrived(tour: Tour, e: Array, late := false) -> void:
+	var l := str(e[2])
+	if l == "" or late and tour.label == l:
+		return
+	var how := "있음"
+	if not tour.tasks.has(l) and l == "운룡" and Tour._t(_ask("ride_ready", [])):
+		ride_lap = tour.laps
+		tour.tasks.insert(maxi(0, tour.tasks.find("출발")), l)
+		how = "넣음"
+	elif not tour.tasks.has(l) and late and l != "운룡":
+		tour.tasks.insert(maxi(0, tour.tasks.find("출발")), l)
+		how = "넣음(머무는 중 열림)"
+	elif not tour.tasks.has(l):
+		if late:
+			return
+		how = "없음"
+		_rush_dead[str(e[0])] = true
+		_record(tour, "출발", "%s에 %s 없음" % [str(Tour.world.names[tour.home]), l])
+	if how != "없음" and bool(e[3]):
+		tour.tasks.erase(l)
+		var at := 0
+		while at < tour.tasks.size() and (tour.tasks[at].begins_with("만남") or tour.tasks[at] == "이야기"):
+			at += 1
+		tour.tasks.insert(at, l)
+		how += ", 앞으로"
+	print("RUSH %.1f %s: %s에서 %s %s" % [clock, str(e[0]), str(Tour.world.names[tour.home]), l, how])
 
 
 ## stage20f: the first hop from home towards to on Tour.world.paths (breadth first).
@@ -425,6 +554,7 @@ func step(tour: Tour, p: Object, j: Dictionary, dt: float, _narrating: bool) -> 
 		# On the ground again: the summit, or a rescue (§5: both end the errand).
 		if _wet:
 			climbs += 1
+			_did("오르기")
 			_wet = false
 			sea.stage = ""
 			_finish(tour)
@@ -544,6 +674,7 @@ func water(tour: Tour, p: Object, j: Dictionary, dt: float) -> Variant:
 	if l == "바다로":
 		plunging = false
 		_wet = true
+		_did("바다")  # stage22: in the sea this era
 		sea.stage = "물속"
 		_finish(tour)
 		return null

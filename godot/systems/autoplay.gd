@@ -207,6 +207,8 @@ static func stick(v: Dictionary, yaw: float) -> Vector2:
 func update(dt: float, p: Object, j: Dictionary, mode: String, narrating := false, companion: Object = null) -> Variant:
 	if not running:
 		return null
+	if ext:
+		ext.clock += dt  # stage22: the story's wait clock (TourExt.HURRY_S; soljae sets it to its elapsed)
 	wait -= dt
 	dt_last = dt
 	_row_t += dt  # wall time on this row (age only counts frames without a button wait)
@@ -289,6 +291,8 @@ func update(dt: float, p: Object, j: Dictionary, mode: String, narrating := fals
 		age = 0.0
 	var f := _foe(j, home)
 	label = tasks[0] if not tasks.is_empty() else "출발"
+	if ext:
+		ext.saw(self, label, j)  # stage22: the era's bonds and teas (TourExt._cuts keeps one of each)
 	var site: Variant = world.homes.get(home)
 	if ext and inside(site, p):  # coordinator: stuck on indoor furniture for 3 s → step out of the door
 		if _stuck(p, dt) and not visiting_now(site, j):

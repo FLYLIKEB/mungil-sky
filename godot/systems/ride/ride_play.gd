@@ -823,7 +823,7 @@ func _sounds(p: Player, dt: float) -> void:
 # ---------------------------------------------------------------- tour
 ## TourAnimals.ride_ready: an errand for the tour now (the call is open, or the back is docked).
 func tour_ready() -> bool:
-	return enabled and (stage() == "open" or (stage() == "dock" and giant.holding == "dock"))
+	return enabled and (stage() == "open" or (stage() == "dock" and (giant.holding == "dock" or _scene_cd <= 0.0)))  # stage22: at the dock stage the tour walks up to the spur itself (the back comes there; it waited for him to pass by, 2-13 stood 230-330 s)
 
 
 ## TourExt "운룡": {x, z} to walk, {} while it plays by itself, null when it cannot (or is over).

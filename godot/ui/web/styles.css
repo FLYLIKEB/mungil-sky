@@ -886,3 +886,7 @@ html:not(.touchInput) #mgUi .mgCap.bar {width:23px;color:transparent}
 :where(#mgUi button:has(>.mgCap)) {position:relative}
 #mgUi button:has(>.mgCap) :is(kbd,.actionLabel>span>span),#choices button:has(>.mgCap)>span:first-child,#repairs button:has(>.mgCap)>span>span:first-child {display:none}
 @media(min-width:941px) and (pointer:fine){html:not(.touchInput) #hud #act button[data-slot]:not([data-key=""])::after {content:attr(data-short)}}
+/* night-ui 21: a caption with no line (a chapter's title card, a line this build has no text for) never leaves an empty band:
+   it folds away with its title (the header's foldAway above), and on a phone, where the title is not shown, it is not drawn */
+html #teaStory:has(#teaStoryLine:empty) {animation:foldAway .6s 3.5s forwards;overflow:hidden}
+@media(max-width:760px) {html #teaStory:has(#teaStoryLine:empty) {display:none}}

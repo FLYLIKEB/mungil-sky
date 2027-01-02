@@ -1605,6 +1605,8 @@ func _process(dt: float) -> void:
 			_tour_log()
 		if tour.running:
 			_stuck_watch()
+			if tour.ext:
+				tour.ext.clock = elapsed  # stage22: the story's wait in game time (the ride and the talks too)
 		if turning:
 			Journey.update_exits(player, journey, dt)  # the duel holds the real-time fight; a beaten animal still walks off
 		elif combat:
@@ -2033,6 +2035,10 @@ const STUCK_S := 180.0
 
 ## stage20a: the autoplay's safety line. 180 s of game time with no new line and no new order step (acts.json
 ## order.steps) prints "막힘: <era>, <what it waits for>" once a window. It does not push the story on.
+var _step_t := 0.0  # stage22: when the last step closed, and the one waited for since
+var _step_name := ""
+
+
 func _stuck_watch() -> void:
 	if journey.is_empty():
 		return
@@ -2042,8 +2048,12 @@ func _stuck_watch() -> void:
 		print("시대 %.1f: %s%d (닫힌 단계 %d)" % [elapsed, "" if _era_seen < 0 else "%d → " % _era_seen, era, int(w[0])])
 		_era_seen = era
 	if int(w[0]) != _news_step:
+		if _news_step >= 0 and elapsed - _step_t > 180.0:  # stage22: the story's long waits, one line each
+			print("긴 기다림 %.1f: %s %.0f초 (시대 %d)" % [elapsed, _step_name, elapsed - _step_t, Acts.era(journey)])
 		_news_step = int(w[0])
 		_news_t = elapsed
+		_step_t = elapsed
+		_step_name = str(w[1])
 	if elapsed - _news_t < STUCK_S:
 		return
 	_news_t = elapsed
