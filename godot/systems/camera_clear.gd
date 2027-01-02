@@ -13,6 +13,7 @@ const MIN_BOOM := 1.3     # m: a pull never ends closer to the subject than this
 const RADIUS := {"hare": 0.35, "bird": 0.2, "cat": 0.35, "dog": 0.42, "fox": 0.45}
 
 static var _off := Vector3.ZERO
+static var bodies: Array = []  # [centre, radius] of big bodies near him this frame (RidePlay: the 운룡's body while he is not on it)
 static var _mats: Array[ShaderMaterial] = []
 
 ## Inserted into a program's uniforms; call cam_clear_keep(world position, CAMERA_POSITION_WORLD) in the colour pass.
@@ -75,7 +76,7 @@ static func apply(cam: Camera3D, subject: Variant, solids: Array, animals: Array
 ## Wildlife animals and pets on this island as [centre, radius] (the one being framed is skipped by the caller's line:
 ## the test starts 0.8 m from the subject).
 static func animals_of(w: Wildlife, ground: int) -> Array:
-	var out: Array = []
+	var out: Array = bodies.duplicate()
 	if w == null:
 		return out
 	for a: Variant in w.animals + w.pets:

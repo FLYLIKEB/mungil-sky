@@ -301,8 +301,8 @@ func _story(p: Player, dt: float) -> void:
 		elif giant.holding == "dock" and (stage() != "dock" or giant.back().origin.distance_to(me) > float(story.dock.see) * 1.5):
 			giant.swim(_glimpse_route(), "rest")
 		return
-	if giant.state != "rest" or _scene_cd > 0.0 or not _on_spur(p):
-		return
+	if giant.state != "rest" or _scene_cd > 0.0 or not _on_spur(p) or _settle > 0.0:
+		return  # (not in his first seconds after a load or a warp: the start screen is him)
 	var me := Vector3(p.x, p.y, p.z)
 	match stage():
 		"glimpse":
@@ -396,8 +396,12 @@ func _save() -> void:
 # ---------------------------------------------------------------- frame
 func _process(dt: float) -> void:
 	if giant == null or not enabled:
+		CameraClear.bodies = []
 		return
 	var p: Player = game.get("player")
+	var here := Vector3(p.x, p.y, p.z)
+	_settle = SETTLE if _last_me == Vector3.INF or here.distance_to(_last_me) > 30.0 or not _free_camera() else maxf(_settle - dt, 0.0)
+	_last_me = here
 	if p.ride_glide and (p.ground >= 0 or p.swim or p.climb):
 		p.ride_glide = false  # landed: Flight's rescue rule is back
 		p.auto = false  # stage20a: the tour's glide (auto) ends here too; Flight only clears it on a new island, and the leap lands on 솔재, where it left (the tour waited on it for good)
@@ -428,7 +432,10 @@ func _process(dt: float) -> void:
 	_watch = _watch and _shot_t > 0.0
 	var me := Vector3(p.x, p.y, p.z)
 	_ripples(dt)
+	giant.keep_from = Vector3.INF if giant.riding() else me  # its rest loop bends round him
+	CameraClear.bodies = [] if giant.riding() or not giant.visible else _body_near(me, 40.0)  # his walk camera pulls in before it (the game calls CameraClear.apply next frame)
 	_rode_t = _rode_t + dt if giant.riding() else 0.0
+	var glimpsing := false
 	if giant.riding():
 		hero.global_transform = Transform3D(Basis.from_euler(Vector3(giant.rider_tilt.x, giant.rider_yaw, giant.rider_tilt.z), EULER_ORDER_YXZ), giant.rider_at)
 		giant.pose(game.get("rig") as HeroRig)
@@ -465,8 +472,25 @@ func _process(dt: float) -> void:
 	elif giant.state == "swim" and _scene == "glimpse" and _glimpse_near(p) != Vector3.INF and _glimpse_seen < 5.0:
 		_glimpse_seen += dt
 		_frame(cam, p, _glimpse_near(p), dt, "high")
+		glimpsing = true  # the controls step away while it passes
 	else:
 		_eye = Vector3.INF
+	_hud_off(glimpsing)
+
+
+const SETTLE := 8.0  # s of free play after a load or a warp before a story scene may start
+var _settle := SETTLE
+var _last_me := Vector3.INF
+var _hud_hidden := false
+
+
+func _hud_off(off: bool) -> void:
+	if off == _hud_hidden:
+		return
+	_hud_hidden = off
+	var h := get_node_or_null(^"/root/Hud")  # autoload, looked up at run time (see _cue)
+	if h:
+		h.call(&"put", "hud", "hidden", off)
 
 
 const TAKEOFF := 3.5  # s after he gets on: still the two-shot, then the ride camera
@@ -658,6 +682,16 @@ func _body() -> Array:
 	return out
 
 
+## Its body within r of him as CameraClear spheres (the head's spheres wider: horns and mane).
+func _body_near(me: Vector3, r: float) -> Array:
+	var out: Array = []
+	for bp: Array in _body():
+		var c: Vector3 = bp[0]
+		if c.distance_to(me) < r + 4.0:
+			out.append([c, float(bp[1]) + (2.0 if c.distance_to(giant.head) < 5.0 else 0.3)])
+	return out
+
+
 ## The ride camera never inside its body (the wave lifts the back round it): up until clear.
 func _lift_out(cam: Camera3D) -> void:
 	var body := _body()
@@ -734,7 +768,16 @@ func _frame(cam: Camera3D, p: Player, target: Vector3, dt: float, how := "") -> 
 			if s.dot(me - mid) > 0.0:  # from out over the cloud sea, looking back at it against the mountain: no pines in the way
 				s = -s
 			var span := maxf(along.length(), 20.0)
-			eye = mid + s * clampf(span * 0.9, 26.0, 60.0) + Vector3(0, 9.0, 0)  # the whole risen length across the frame
+			eye = mid + s * clampf(span * 0.9, 45.0, 80.0) + Vector3(0, 12.0, 0)  # the whole risen length across the frame
+			var path: Array = Array(giant.spine)
+			path.append_array(_glimpse_route())
+			for k in 6:  # not where its body is or will swim: it passes at a distance, never across the lens
+				var near := INF
+				for i in range(0, path.size(), 4):
+					near = minf(near, (path[i] as Vector3).distance_to(eye))
+				if near >= 28.0:
+					break
+				eye += s * 12.0 + Vector3(0, 5.0, 0)
 			at = mid
 			me = at
 	elif how == "side":  # drinking: side on to its head bowed to the water, from his side of it

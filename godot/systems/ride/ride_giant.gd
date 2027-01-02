@@ -68,8 +68,17 @@ func setup(at: Vector3, giant_look: Node3D) -> void:
 
 
 ## The rest loop: a wide oval around the centre, mostly under the cloud top, the back breaking it.
+## keep_from (RidePlay: him on foot): the loop bends round him at KEEP, so the body never sweeps past his walk camera.
+var keep_from := Vector3.INF
+const KEEP := 45.0
 func _rest_point(a: float) -> Vector3:
-	return centre + Vector3(cos(a) * 95.0, -6.0 + 4.5 * sin(a * 3.0), sin(a) * 70.0)
+	var q := centre + Vector3(cos(a) * 95.0, -6.0 + 4.5 * sin(a * 3.0), sin(a) * 70.0)
+	if keep_from != Vector3.INF:
+		var d := Vector2(q.x - keep_from.x, q.z - keep_from.z)
+		if d.length() < KEEP:
+			d = (d if d.length() > 0.1 else Vector2(centre.x - keep_from.x, centre.z - keep_from.z)).normalized() * KEEP
+			q = Vector3(keep_from.x + d.x, q.y, keep_from.z + d.y)
+	return q
 
 
 func swim(points: Array[Vector3], then := "rest", hold := "") -> void:
