@@ -32,7 +32,7 @@ var _grip: MeshInstance3D
 var _grip_at := Vector3.INF  # world: between his fists (RideGiant.pose)
 var _whiskers: Array[Dictionary] = []  # {mesh, rest (head-local), pts (world), s}
 var _last_t := -1.0
-var _wave_spine := PackedVector3Array()
+var _wave_spine := PackedVector3Array()  # the body as drawn (path + wave), head first
 var _hull_mat := ShaderMaterial.new()
 
 
@@ -241,6 +241,7 @@ func pose(path: PackedVector3Array, t: float) -> void:
 		var w := smoothstep(back_at + 0.1, back_at + 0.3, f) * (1.0 - 0.6 * smoothstep(0.8, 1.0, f))  # flat under him and behind him in the ride camera
 		w += 0.45 * smoothstep(0.0, 0.05, f) * (1.0 - smoothstep(back_at - 0.1, back_at - 0.04, f))
 		spine[i] = path[i] + Vector3(0, wave * w * sin(TAU * (f * length - back_at * length) / wave_len - t * 1.3), 0)
+	_wave_spine = spine  # (a packed array: the local above is a copy) the posed body, for RidePlay's camera
 	_frames.resize(n)
 	var up := Vector3.UP
 	for i in n:

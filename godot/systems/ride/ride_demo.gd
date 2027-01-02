@@ -489,8 +489,11 @@ func _story_run(scene: String) -> void:
 			await _wait(func() -> bool: return giant.state == "rest", 60.0)
 			print("RIDE story-glimpse-gone t=%.1f can_call=%s" % [_clock - t0, rp.can_call(p)])
 		"drink":
-			var d: Vector3 = rp._at(rp.story.drink.at_uv)
+			var d: Vector3 = rp._creek_point(rp._at(rp.story.drink.at_uv), 0.0)  # where it drinks (the creek)
 			var st := rp._at([74.0, -4.0])
+			var away := Vector3(st.x - d.x, 0.0, st.z - d.z).normalized()
+			st = Vector3(d.x + away.x * 22.0, 0.0, d.z + away.z * 22.0)
+			st.y = Terrain.height(0, st.x, st.z)
 			_put(st, d)
 			await _wait(func() -> bool: return giant.state == "hold", 60.0)
 			print("RIDE story-drink-arrived t=%.1f head=%s state=%s" % [_clock - t0, giant.head, giant.state])
@@ -504,12 +507,13 @@ func _story_run(scene: String) -> void:
 			await get_tree().create_timer(2.5).timeout
 			print("RIDE story-drink-past t=%.1f" % (_clock - t0))
 		"dock":
-			var sp: Vector3 = rp._at(rp.story.dock.stand_uv)
-			var b: Array = rp.story.dock.back_uv
-			_put(sp, rp._at([float(b[0]), float(b[1])]))
+			var sp: Vector3 = rp._dock_stand()
+			_put(sp, rp._dock_frame()[0])
 			await _wait(func() -> bool: return giant.state == "hold", 60.0)
 			print("RIDE story-dock-arrived t=%.1f reach=%.1f back=%s me=%s head=%s len=%.0f" % [_clock - t0, giant.reach(p), giant.back().origin, Vector3(p.x, p.y, p.z), giant.head, giant.length])
+			print("RIDE dock-cam %s pick=%s" % [(game.get("cam") as Camera3D).global_position, rp._pick_eye])
 			await get_tree().create_timer(3.0).timeout
+			print("RIDE dock-cam %s pick=%s" % [(game.get("cam") as Camera3D).global_position, rp._pick_eye])
 			print("RIDE story-dock-waiting t=%.1f mountable=%s" % [_clock - t0, rp.mountable(p)])
 			game.call(&"_jump")
 			await get_tree().create_timer(2.0).timeout

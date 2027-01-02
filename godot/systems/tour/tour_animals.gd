@@ -313,14 +313,19 @@ func meeting(home: int, skip: Array = []) -> Variant:
 	if c == null:
 		return null
 	var best := {}
+	var j: Dictionary = game.get("journey") if game != null else {}
 	if home == 5:
-		if int(c.progress.get("rower", 0)) == 0 and int(c.progress.get("sowol", 0)) == 1:
+		if int(c.progress.get("rower", 0)) == 0 and int(c.progress.get("sowol", 0)) == 1 and Acts.meet(j, "rower", 1):
 			best = c.person("rower")
 	elif home == 4:
 		best = _memory_duel(4)
 		if not best.is_empty():
 			return best
 	elif home == 3:
+		if int(c.progress.get("yeoni", 0)) == 3 and Acts.meet(j, "yeoni", 4) and not c.away.get("yeoni", false):  # stage18 (4-7): 연이 comes down as the hall's guest
+			best = c.person("yeoni")
+			var at3: Vector3 = best.at
+			return {"id": best.id, "x": at3.x, "z": at3.z}
 		best = _drawn_duel(3)
 		if best.is_empty():
 			best = _peace_talk(3)
@@ -342,8 +347,10 @@ func meeting(home: int, skip: Array = []) -> Variant:
 		for id: String in TourCast.ORDER:
 			var q := c.person(id)
 			var n := int(c.progress.get(id, 0))
-			if id == "rikyu" or id == "shrine":
-				continue  # 구름문: _cloud_due only; the shrine ledge has no checked path yet
+			if id == "rikyu":
+				continue  # 구름문: _cloud_due only
+			if not Acts.meet(j, id, n + 1) or (id == "yeoni" and n == 3):
+				continue  # stage18: not yet in the story's order (acts.json meet); 연이's fourth is at the hall (home 3)
 			if id == "sowol" and n == 1 and int(c.progress.get("rower", 0)) == 0:
 				continue  # REPORT 00-2 7-1: the rower on 돌샘 comes between 소월's first and second talk
 			if not q.is_empty() and not skip.has(id) and (TourCast.stop(id) >= 0 or TourCast.OFF.has(id)) and n < (q.talk as Array).size() and n < low:
@@ -378,7 +385,7 @@ func _memory_duel(home: int) -> Dictionary:
 		return {}
 	for k: String in t.duels:
 		var x: Dictionary = t.duels[k]
-		if x.has("after_memory") and int(x.island) == home and Tour._flag(t.j, "memories", int(x.after_memory)) and not t._won(k):
+		if x.has("after_memory") and int(x.island) == home and Tour._flag(t.j, "memories", int(x.after_memory)) and Acts.open(t.j, "duel", k) and not t._won(k):
 			return {"id": "duel." + k, "x": float(site.gate.x), "z": float(site.gate.z)}
 	return {}
 
@@ -405,8 +412,8 @@ var _told := {}  # session: the last line after a duel's peace, heard once
 func _cloud_due(c: Cast) -> bool:
 	var t: CombatTurn = game.get("turn") if game != null else null
 	var j: Dictionary = game.get("journey") if game != null else {}
-	if t == null or c.finished("rikyu") or not c.cloud_gate(j) or str(j.get("truce", "")) != "peace":
-		return false
+	if t == null or c.finished("rikyu") or not c.cloud_gate(j):
+		return false  # stage18: cloud_gate reads acts.json "cloud" (the spar won, the cup brewed again: the peace line resets truce to "")
 	return _peace_talk(int(t.duels.get("rikyu", {}).get("island", 3))).is_empty()
 
 

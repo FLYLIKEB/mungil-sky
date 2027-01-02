@@ -58,9 +58,11 @@ func _ready() -> void:
 	summit = Vector3(top.x, Terrain.height(0, top.x, top.y), top.y)
 	var out := Anhaesan.world(Anhaesan.U1 + 60.0, 0.0)
 	sea.setup(Vector3(out.x, CloudSea.TOP, out.y))
+	_sea_c = Vector3(out.x, CloudSea.TOP, out.y)
 	game.add_child(sea)
 	giant = RideGiant.new()
 	giant.setup(Vector3(out.x, CloudSea.TOP, out.y), RideDragonLook.new(_material()))
+	_make_water()
 	_skin({})
 	game.add_child(giant)
 	giant.mounted.connect(_mounted)
@@ -124,13 +126,18 @@ func _cond(c: Dictionary) -> bool:
 	return true
 
 
+## autoplay-story stage18: the story's own time from acts.json "ride" when it has one, else ride_story.json "after".
+func _after(scene: String) -> bool:
+	return Acts.open(_journey(), "ride", scene) if Acts.has("ride", scene) else _cond(story[scene].after)
+
+
 ## glimpse | drink | dock | open (MASTER.md 5장; each later one needs the one before it in the story).
 func stage() -> String:
 	if opened():
 		return "open"
-	if _cond(story.dock.after):
+	if _after("dock"):
 		return "dock"
-	if _cond(story.drink.after):
+	if _after("drink"):
 		return "drink"
 	return "glimpse"
 
@@ -138,7 +145,7 @@ func stage() -> String:
 ## 구름문 (autoplay's sequence calls this once 센리큐 is named): the back comes to him wherever he
 ## stands, he is carried up and set down on the summit by the cloud gate; done() then.
 func carry_to_gate(p: Player, done: Callable) -> bool:
-	if not enabled or not _cond(story.gate.after) or giant.riding():
+	if not enabled or not _after("gate") or giant.riding():
 		return false
 	_gate = {"done": done}
 	_scene = "gate"
@@ -170,10 +177,67 @@ func _glimpse_route() -> Array[Vector3]:
 ## 2. Down out of the sky to the creek's fall on the west rim, the body arcing back up behind.
 func _drink_route() -> Array[Vector3]:
 	var d: Array = story.drink.at_uv
-	var at := _at(d, 1.1)
+	var at := _creek_point(_at(d, 1.1), 0.9)  # its head just over the creek's water, the muzzle in it when it bows
 	var u := float(d[0])
 	var v := float(d[1])
 	return [_uv(u + 40, v - 90, 96.0), _uv(u - 20, v - 70, 90.0), _uv(u - 10, v - 30, at.y + 14.0), _uv(u, v - 9, at.y + 1.6), at]
+
+
+## 산하's waterway (the 다원 creek, PathProps: x -10..10, z 13.5..16.5 in the 다원 frame, the water at WATER):
+## the point of its middle line nearest q, lift above the water.
+func _creek_point(q: Vector3, lift: float) -> Vector3:
+	var site := Anhaesan.site()
+	var l := site.affine_inverse() * q
+	return site * Vector3(clampf(l.x, -9.0, 9.0), PathProps.WATER + lift, 15.0)
+
+
+## The creek's water: the game's flowing water over its bed (the bed alone read as a blue board), and
+## rings spreading from the muzzle while it drinks.
+var _rings: Array[MeshInstance3D] = []
+
+
+func _make_water() -> void:
+	var site := Anhaesan.site()
+	var sheet := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(3.0, 20.6)  # turned below: the streaks (UV y) run down the creek
+	pm.subdivide_width = 3
+	pm.subdivide_depth = 20
+	sheet.mesh = pm
+	sheet.material_override = WaterDraw.water_mat(Color(0.56, 0.8, 0.86), false)
+	sheet.name = "ride creek water"
+	game.add_child(sheet)
+	sheet.global_transform = site * Transform3D(Basis(Vector3.UP, PI / 2), Vector3(0.0, PathProps.WATER + 0.15, 15.0))
+	var rm := StandardMaterial3D.new()
+	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rm.albedo_color = Color(1, 1, 1, 0.0)
+	rm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for i in 3:
+		var ring := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.92
+		tm.outer_radius = 1.0
+		tm.rings = 24
+		tm.ring_segments = 3
+		ring.mesh = tm
+		ring.material_override = rm.duplicate()
+		ring.visible = false
+		game.add_child(ring)
+		_rings.append(ring)
+
+
+func _ripples(dt: float) -> void:
+	var on := giant.state == "hold" and giant.holding == "drink" and (giant.look as RideDragonLook).dip > 0.5
+	var mouth := _creek_point(giant.head + Vector3(giant.forward.x, 0.0, giant.forward.z).normalized() * 2.6, 0.17)
+	for i in _rings.size():
+		var ring := _rings[i]
+		ring.visible = on
+		if not on:
+			continue
+		var t := fmod(giant.hold_t * 0.55 + i / 3.0, 1.0)  # each ring 1.8 s out from the muzzle, three at once
+		ring.global_transform = Transform3D(Basis().scaled(Vector3(0.4 + 2.6 * t, 0.05, 0.4 + 2.6 * t)), mouth)
+		(ring.material_override as StandardMaterial3D).albedo_color.a = 0.55 * (1.0 - t) * smoothstep(0.0, 0.15, t)
 
 
 ## 2. Away past him: up along the rim beside him, then out over the clouds and under.
@@ -187,12 +251,40 @@ func _leave_route() -> Array[Vector3]:
 
 ## 3. In from the open air east of the path, the back laid beside the rim, the head towards the summit.
 func _dock_route() -> Array[Vector3]:
-	var b: Array = story.dock.back_uv
-	var stand := _at(story.dock.stand_uv)
-	var y := stand.y + 0.3 - (giant.look as RideDragonLook).back_lift  # the back's top level with where he stands
-	var u := float(b[0])
-	var v := float(b[1])
-	return [_uv(160, 60, CloudSea.TOP - 4.0), _uv(u - 30, v + 45, y), _uv(u - 12, v + 12, y), _uv(u, v, y), _uv(u + 24, v, y)]
+	var fr := _dock_frame()
+	var b: Vector3 = fr[0]
+	var out: Vector3 = fr[1]
+	var along: Vector3 = fr[2]
+	var y := b.y
+	var at := func(o: float, a: float, h: float) -> Vector3:
+		var q := b + out * o + along * a
+		return Vector3(q.x, h, q.z)
+	return [at.call(70.0, -60.0, CloudSea.TOP - 4.0), at.call(30.0, -35.0, y), at.call(4.0, -14.0, y), at.call(0.0, 0.0, y), at.call(0.0, 24.0, y)]
+
+
+## ride_story.json dock.stand_xz (one place, world x z): where he stands. The back lies 6.5 m off it
+## towards where the ground falls away, the body along the rim, the head towards the summit.
+func _dock_stand() -> Vector3:
+	var xz: Array = story.dock.stand_xz
+	return Vector3(float(xz[0]), Terrain.height(0, float(xz[0]), float(xz[1])), float(xz[1]))
+
+
+func _dock_frame() -> Array:
+	var st := _dock_stand()
+	var out := Vector3(1, 0, 0)
+	var low := INF
+	for k in 24:
+		var d := Vector3(cos(TAU * k / 24.0), 0.0, sin(TAU * k / 24.0))
+		var h := Terrain.height(0, st.x + d.x * 9.0, st.z + d.z * 9.0) + Terrain.height(0, st.x + d.x * 16.0, st.z + d.z * 16.0)
+		if h < low:
+			low = h
+			out = d
+	var along := out.cross(Vector3.UP).normalized()
+	if (st + along * 24.0).distance_to(summit) > (st - along * 24.0).distance_to(summit):
+		along = -along
+	var b := st + out * 6.5
+	b.y = st.y + 0.3 - (giant.look as RideDragonLook).back_lift  # the back's top level with where he stands
+	return [b, out, along]
 
 
 func _story(p: Player, dt: float) -> void:
@@ -224,7 +316,7 @@ func _story(p: Player, dt: float) -> void:
 				_scene = "drink"
 				_scene_cd = float(story.drink.cooldown)
 		"dock":
-			if _at(story.dock.stand_uv).distance_to(me) < float(story.dock.see):
+			if _dock_stand().distance_to(me) < float(story.dock.see):
 				giant.swim(_dock_route(), "hold", "dock")
 				_scene = "dock"
 
@@ -333,24 +425,266 @@ func _process(dt: float) -> void:
 	var hero: Node3D = game.get("hero")
 	_shot_t -= dt
 	_watch = _watch and _shot_t > 0.0
+	var me := Vector3(p.x, p.y, p.z)
+	_ripples(dt)
+	_rode_t = _rode_t + dt if giant.riding() else 0.0
 	if giant.riding():
 		hero.global_transform = Transform3D(Basis.from_euler(Vector3(giant.rider_tilt.x, giant.rider_yaw, giant.rider_tilt.z), EULER_ORDER_YXZ), giant.rider_at)
 		giant.pose(game.get("rig") as HeroRig)
-		giant.camera(cam, dt, cam_far)
-		_eye = Vector3.INF
+		if _rode_t < TAKEOFF and _eye != Vector3.INF:  # the moment he gets on and it lifts away: him and its head, from a clear spot
+			_view(cam, giant.rider_at, giant.head, dt)
+			giant.set(&"_eye", _eye)  # the ride camera goes on from here
+		else:
+			giant.camera(cam, dt, cam_far)
+			_lift_out(cam)
+			_eye = Vector3.INF
+			_pick_eye = Vector3.INF
 	elif not _free_camera():
 		_eye = Vector3.INF
-	elif giant.state == "come" and giant.back().origin.distance_to(Vector3(p.x, p.y, p.z)) < NEAR_CAM and p.ground >= 0:
-		_frame(cam, p, giant.back().origin, dt)
+		_pick_eye = Vector3.INF
+	elif (giant.state == "come" and giant.head.distance_to(me) < NEAR_CAM * 2.5 and p.ground >= 0) \
+			or (giant.state == "swim" and _scene == "dock" and giant.head.distance_to(me) < 90.0) \
+			or (giant.state == "hold" and giant.holding == "dock"):
+		_view(cam, me, giant.head, dt)  # coming, laid by the rim, waiting: him and its head together
 	elif _watch and _shot_t > 0.0:  # set down by the gate: him, and it going
 		_frame(cam, p, giant.head, dt, "beside")
 	elif giant.state == "hold" and _shot_t > 0.0:
-		_frame(cam, p, giant.head if giant.holding == "drink" else giant.back().origin, dt, "side" if giant.holding == "drink" else "")
+		if giant.holding == "drink":  # its head bowed to the water and the rings: from a clear spot
+			var fw := Vector3(giant.forward.x, 0.0, giant.forward.z).normalized()
+			var m := _creek_point(giant.head + fw * 2.6, 0.0)
+			var e := _creek_eye(m, giant.head)
+			if e == Vector3.INF:
+				_view(cam, m - Vector3(0, 1.0, 0), giant.head + Vector3(0, 1.5, 0), dt, fw.cross(Vector3.UP), 16.0)  # from its side
+			else:
+				_eye = e if _eye == Vector3.INF or _eye.distance_to(e) > 20.0 else _eye.lerp(e, 1.0 - exp(-2.5 * dt))
+				cam.global_position = _eye
+				cam.look_at(m.lerp(giant.head, 0.15), Vector3.UP)
+		else:
+			_frame(cam, p, giant.back().origin, dt)
 	elif giant.state == "swim" and _scene == "glimpse" and _glimpse_near(p) != Vector3.INF and _glimpse_seen < 5.0:
 		_glimpse_seen += dt
 		_frame(cam, p, _glimpse_near(p), dt, "high")
 	else:
 		_eye = Vector3.INF
+
+
+const TAKEOFF := 3.5  # s after he gets on: still the two-shot, then the ride camera
+var _rode_t := 0.0
+var _pick_eye := Vector3.INF  # the spot _view chose
+var _pick_t := 0.0
+var _crowns: Array = []       # [centre, radii] of the tree crowns near the ride's places
+var _crowns_done := false
+var _sea_c := Vector3.ZERO  # the cloud sea's centre (its mask)
+
+
+## Low over the creek itself, along it, at the muzzle on the water (the banks and the 다원's decks stay
+## out of the line): the first clear of a few spots up- and downstream; INF when none is.
+func _creek_eye(m: Vector3, head: Vector3) -> Vector3:
+	if not _crowns_done:
+		_crowns_done = true
+		_gather_crowns()
+	_near_solids(m, 30.0)
+	var site := Anhaesan.site()
+	var lx := (site.affine_inverse() * m).x
+	var body := _body()
+	for lift: float in [3.4, 2.4]:
+		for dx: float in [9.0, -9.0, 12.0, -12.0, 6.0, -6.0]:
+			var e := site * Vector3(clampf(lx + dx, -9.5, 9.5), PathProps.WATER + lift, 15.0)
+			if e.distance_to(m) > 4.0 and _clear(e, m + Vector3(0, 0.6, 0), head, body):
+				return e
+	return Vector3.INF
+
+
+## A camera for him and its head together: a spot from where both sit in the frame and nothing (the
+## ground, a tree's crown, its own body) stands between; re-chosen a few times a second or when blocked.
+func _view(cam: Camera3D, me: Vector3, head: Vector3, dt: float, face := Vector3.ZERO, wide := 8.0) -> void:
+	var a := me + Vector3(0, 1.0, 0)
+	if not _crowns_done:
+		_crowns_done = true
+		_gather_crowns()
+	var body := _body()
+	_pick_t -= dt
+	if _pick_eye == Vector3.INF or _pick_t <= 0.0 or not _clear(_pick_eye, a, head, body):
+		_pick_t = 0.3
+		_pick_eye = _best_eye(cam, a, head, body, face, wide)
+	if _eye == Vector3.INF or _eye.distance_to(_pick_eye) > 35.0:
+		_eye = _pick_eye
+	else:
+		_eye = _eye.lerp(_pick_eye, 1.0 - exp(-2.5 * dt))
+		if not _clear(_eye, a, head, body):  # gliding through something: go straight there
+			_eye = _pick_eye
+	cam.global_position = _eye
+	cam.look_at(a.lerp(head, 0.45), Vector3.UP)
+
+
+func _best_eye(cam: Camera3D, a: Vector3, b: Vector3, body: Array, face := Vector3.ZERO, wide := 8.0) -> Vector3:
+	var c := a.lerp(b, 0.5)
+	var sep := maxf(a.distance_to(b), wide)
+	var to := Vector3(b.x - a.x, 0.0, b.z - a.z)
+	var yaw0 := atan2(to.x, to.z) if to.length() > 0.5 else 0.0
+	var best := Vector3.INF
+	var score := -INF
+	_near_solids(c, sep + 50.0)
+	for k in 16:
+		var yaw := yaw0 + PI + TAU * k / 16.0  # k = 0: from behind him, looking past him to it
+		var dir := Vector3(sin(yaw), 0.0, cos(yaw))
+		for dist: float in [sep * 0.5 + 4.0, sep * 0.5 + 7.0, sep * 0.8 + 6.0, sep * 1.3 + 9.0]:  # the first two: over his shoulder
+			for h: float in [0.06, 0.18, 0.42, 0.75]:  # low ones stay under the cloud sheets at a rim
+				var e := c + dir * dist + Vector3(0, dist * h, 0)
+				e.y = maxf(e.y, Terrain.height(0, e.x, e.z) + 2.0)
+				if not _framed(cam, e, a, b) or not _clear(e, a, b, body):
+					continue
+				var sc := (e.distance_to(b) - e.distance_to(a)) * 0.25  # him nearer than it
+				if _misty(e, a, b):
+					sc -= 8.0  # washed white: only when nothing clear frames them
+				sc -= absf(atan2(e.y - c.y, Vector2(e.x - c.x, e.z - c.z).length()) - 0.38) * 6.0  # about 20° down
+				sc -= dist * 0.12  # as close as it goes: him readable on the phone
+				if face != Vector3.ZERO:
+					sc += absf(dir.dot(face)) * 5.0  # along this axis (the head's side), so it doesn't hide what it touches
+				if _pick_eye != Vector3.INF:
+					sc -= e.distance_to(_pick_eye) * 0.08  # stay put if it still works
+				if sc > score:
+					score = sc
+					best = e
+	if best == Vector3.INF:  # nothing clear: high over him
+		best = a + Vector3(0, sep + 12.0, 0) - Vector3(to.x, 0.0, to.z).normalized() * 6.0
+	return best
+
+
+## Both in the picture (a margin inside the edges; portrait on the phone).
+func _framed(cam: Camera3D, e: Vector3, a: Vector3, b: Vector3) -> bool:
+	var f := (a.lerp(b, 0.45) - e).normalized()
+	var r := f.cross(Vector3.UP).normalized()
+	var u := r.cross(f)
+	var vp := cam.get_viewport().get_visible_rect().size if cam.get_viewport() else Vector2(390, 844)
+	var ty := tan(deg_to_rad(cam.fov) * 0.5) * 0.82
+	var tx := ty * vp.x / maxf(vp.y, 1.0)
+	for q: Vector3 in [a, b]:
+		var d := q - e
+		var z := d.dot(f)
+		if z < 3.0 or absf(d.dot(r)) / z > tx or absf(d.dot(u)) / z > ty:
+			return false
+	return true
+
+
+## No ground, crown or body on the lines from e to him (a) and to its head (b), and e not in any of them.
+func _clear(e: Vector3, a: Vector3, b: Vector3, body: Array) -> bool:
+	if _blocked(e, body, 0.0):
+		return false
+	for end: Array in [[a, 1.2], [b, 3.6]]:  # stop short of him (on its back) and of the head (in its body)
+		var q: Vector3 = end[0]
+		var d := e.distance_to(q)
+		var n := clampi(int(d / 2.5), 4, 14)
+		for i in range(1, n):
+			var s := e.lerp(q, float(i) / n)
+			if s.distance_to(q) < float(end[1]):
+				break
+			if _blocked(s, body, 0.0):
+				return false
+	return true
+
+
+## Seen through the cloud sea (the eye in it, or a line to him or it crossing a sheet where it shows).
+func _misty(e: Vector3, a: Vector3, b: Vector3) -> bool:
+	if _in_cloud(e):
+		return true
+	for q: Vector3 in [a, b]:
+		for y: float in [CloudSea.TOP, CloudSea.TOP - 3.2]:  # where the line crosses the sheet's height
+			if (e.y - y) * (q.y - y) < 0.0 and _in_cloud(e.lerp(q, (e.y - y) / (e.y - q.y))):
+				return true
+	return false
+
+
+## In the cloud sea's two sheets (y TOP and TOP - 3.2) over open air where they show (cloud_sea.gd's mask):
+## a line through them turns the picture white.
+func _in_cloud(q: Vector3) -> bool:
+	if not (enabled and sea and sea.visible) or q.y > CloudSea.TOP + 1.5 or q.y < CloudSea.TOP - 4.7:
+		return false
+	if Terrain.height(0, q.x, q.z) > q.y - 0.5:
+		return false
+	var u := q.x * -0.848 + q.z * 0.530  # cloud_sea.gd spur_dir
+	return smoothstep(112.0, 140.0, u) * (1.0 - smoothstep(0.7 * 260.0, 260.0, Vector2(q.x - _sea_c.x, q.z - _sea_c.z).length())) > 0.15
+
+
+func _blocked(q: Vector3, body: Array, pad: float) -> bool:
+	if q.y < Terrain.height(0, q.x, q.z) + 0.5:
+		return true
+	for cr: Array in _crowns:
+		var o: Vector3 = cr[0]
+		var r: Vector3 = cr[1]
+		var d := q - o
+		if absf(d.x) < r.x and absf(d.z) < r.z and (d.x / r.x) ** 2 + (d.y / r.y) ** 2 + (d.z / r.z) ** 2 < 1.0:
+			return true
+	for bp: Array in body:
+		if q.distance_to(bp[0]) < float(bp[1]) + 0.8 + pad:
+			return true
+	var ah: Variant = game.get(&"anhaesan")
+	if ah != null:  # the 다원's decks and bridges (walkable floors, not boxes): the deck and its railing
+		for ref: float in [q.y, q.y - 1.5]:  # (floor_at finds a floor within 0.9 m of ref)
+			var fy: float = ah.floor_at(q.x, q.z, ref)
+			if not is_nan(fy) and q.y > fy - 0.6 and q.y < fy + 2.4:  # (a camera never stands on a deck)
+				return true
+	for b: Dictionary in _solids:  # railings, walls, trunks (the map's boxes)
+		var ox := q.x - float(b.x)
+		var oz := q.z - float(b.z)
+		var c: float = b.get("c", 1.0)
+		var sn: float = b.get("s", 0.0)
+		if absf(ox * c - oz * sn) < float(b.w) + 0.3 and absf(ox * sn + oz * c) < float(b.d) + 0.3 \
+				and q.y > float(b.get("bottom", -INF)) - 0.3 and q.y < float(b.get("top", INF)) + 0.3:
+			return true
+	return false
+
+
+var _solids: Array = []  # the map's boxes near the shot (player.solids), gathered per pick
+
+
+func _near_solids(c: Vector3, r: float) -> void:
+	_solids.clear()
+	var pl: Object = game.get("player")
+	for b: Dictionary in (pl.get("solids") as Array if pl else []):
+		if absf(float(b.x) - c.x) < r and absf(float(b.z) - c.z) < r and b.has("top"):
+			_solids.append(b)
+
+
+## Its body as drawn (the wave), every few rings: [point, radius].
+func _body() -> Array:
+	var out: Array = []
+	var look := giant.look as RideDragonLook
+	var pts: PackedVector3Array = look._wave_spine if look._wave_spine.size() == giant.spine.size() else PackedVector3Array(giant.spine)
+	var n := pts.size()
+	for i in range(0, n, 2):
+		out.append([pts[i], RideDragonLook.radius(float(i) / maxf(n - 1, 1))])
+	return out
+
+
+## The ride camera never inside its body (the wave lifts the back round it): up until clear.
+func _lift_out(cam: Camera3D) -> void:
+	var body := _body()
+	var e := cam.global_position
+	var k := 0
+	while k < 8 and _blocked(e, body, 0.6):
+		e.y += 1.5
+		k += 1
+	if k > 0:
+		cam.global_position = e
+		giant.set(&"_eye", e)
+		cam.look_at(giant.back().origin + Vector3(Vector3(giant.forward.x, 0, giant.forward.z).normalized() * 16.0) + Vector3(0, 0.5, 0), Vector3.UP)
+
+
+## The crowns round the ride's places, once: 안개산's planted trees (Anhaesan.crowns) and the baked groves.
+func _gather_crowns() -> void:
+	var raw: Array = []
+	var an: Object = game.get("anhaesan")
+	if an and an.get("crowns") is Array:
+		raw.append_array(an.get("crowns"))
+	var baked: Object = game.get("baked")
+	if baked:
+		for g: Dictionary in ((baked.get("manifest") as Dictionary).get("obstacles", {}) as Dictionary).get("groves", []):
+			raw.append_array(g.get("trees", []))
+	for tr: Dictionary in raw:
+		var h := float(tr.get("h", 6.0))
+		var r := float(tr.get("r", 2.0))
+		_crowns.append([Vector3(float(tr.x), float(tr.y) + 0.68 * h, float(tr.z)), Vector3(r + 0.5, 0.39 * h + 0.6, r + 0.5)])
 
 
 ## No talk, tea, making or held moment has the camera.
@@ -460,7 +794,7 @@ func tour_step(p: Player, _j: Dictionary, dt: float) -> Variant:
 			for w: Variant in TourCast.PASS:
 				_path.append(TourCast.point(w))
 			if dock:
-				var s: Vector3 = _at(story.dock.stand_uv)
+				var s: Vector3 = _dock_stand()
 				_path.append(Vector2(s.x, s.z))
 			else:
 				var u := 110.0

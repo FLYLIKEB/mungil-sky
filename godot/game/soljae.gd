@@ -692,7 +692,7 @@ func _serve_guest(id: String, _ware: String) -> void:
 
 ## issue 1 / issue 2: a guest is served or water is drawn: no HUD, no narration, the tour and the stick wait.
 func _held() -> bool:
-	return _sixth >= 0.0 or (guests != null and guests.busy()) or (water != null and water.busy()) or (vista != null and vista.busy()) or (charcoal != null and charcoal.busy()) or (decor != null and decor.busy()) or (night != null and night.busy()) or (rest_spots != null and rest_spots.busy()) or (haru != null and haru.busy()) or (war != null and war.busy())  # issue 12: the tour's 묵념; char-future-girl: 하루's arrival; issue 11: the tour's 쉼 (a few breaths on the 평상); issue 8: the tour's 등롱; issue 3: the 찻자리 too; issue 4: the 숯가마; issue 7: 꾸미기
+	return _sixth >= 0.0 or _bench_shot >= 0.0 or (guests != null and guests.busy()) or (water != null and water.busy()) or (vista != null and vista.busy()) or (charcoal != null and charcoal.busy()) or (decor != null and decor.busy()) or (night != null and night.busy()) or (rest_spots != null and rest_spots.busy()) or (haru != null and haru.busy()) or (war != null and war.busy())  # issue 12: the tour's 묵념; char-future-girl: 하루's arrival; issue 11: the tour's 쉼 (a few breaths on the 평상); issue 8: the tour's 등롱; issue 3: the 찻자리 too; issue 4: the 숯가마; issue 7: 꾸미기
 
 
 ## main.js interact() for the tour's "use": the making spots, the fire, the rest through _interact (talks, gathering).
@@ -714,6 +714,9 @@ func _use() -> void:
 	if paths and paths.use(player, journey):
 		return  # issue 10: the tour's 돌탑 · 솔재 (a press within 1.5 m of the cairn), one stone a lap
 	if _open_garden(true):
+		return
+	if tour.label.begins_with("만남") and cast and cast.near(player) != "":
+		_interact(true)  # stage18: 연이 on the hall's bench (4-7) sits within the fire's reach: the meeting, not a cup
 		return
 	if Tour.near(player, journey) == "fire":
 		if guests and player.ground == 3 and guests.stage == "wait" and TearoomGuests.can_brew(journey):
@@ -744,6 +747,8 @@ func _gather() -> void:
 func _repair(style: String) -> void:
 	if str(journey.get("phase", "")) != "build" or int(journey.get("build", 0)) >= 3 or int(journey.get("timber", 0)) <= 0:
 		return
+	if not Acts.open(journey, "build", str(int(journey.get("build", 0)) + 1)):
+		return  # stage18 (stage19 3): one stage at each era's end (acts.json build), not whenever timber is in hand
 	var felled: Array = journey.get("felled", []) if journey.get("felled") is Array else []
 	if felled.size() > int(journey.get("pineUsed", 0)):
 		journey.pineUsed = int(journey.get("pineUsed", 0)) + 1
@@ -966,6 +971,7 @@ func _sixth_camera() -> void:
 
 const PATH_EYE := Vector3(3.2, 0.0, 21.0)  # beside the path just outside the gate, a 3/4 view down it (not through the gate posts)
 const PATH_AIM := Vector3(-0.3, 0.0, 27.5)
+const BENCH_SHOT := 3.6  # stage19 (6-7): s on the empty bench before the tour goes up to the 구름문
 const ARRIVE := 7.4  # s after the path shot turns when the last walker has stopped at the gate (0.5 × 2 + WALK_S, a little over)
 const GATE_EYE := Vector3(0.35, 0.0, 18.4)  # inside the gate, just off its middle (a post and its lantern stand to either side), looking out at the three
 const GATE_AIM := Vector3(-0.2, 0.0, 24.0)
@@ -1085,7 +1091,7 @@ static func _ending(j: Dictionary) -> String:
 ## Screen text for a talk line: the story room's layer (lines.json "=화자　줄"),
 ## and the owner's rule that the hero is 문길 on screen (2027-01-01).
 static func _shown(entry: Array) -> Array:
-	var full := StoryLive.swap(str(entry[0]) + "　" + str(entry[1])).replace("무차우", "문길")
+	var full := StoryLive.swap(str(entry[0]) + "　" + Acts.screen(str(entry[1]))).replace("무차우", "문길")
 	var cut := full.find("　")
 	return [full.substr(0, cut), full.substr(cut + 1)] if cut >= 0 else [str(entry[0]), full]
 
@@ -1124,10 +1130,12 @@ func _next_line() -> void:
 			if not journey.get("memories") is Dictionary:
 				journey.memories = {}
 			journey.memories[str(_witness)] = true
-			_announce("B 기록 · " + QuestTalk.chapter(_witness))
+			_announce("B 기록 · " + Acts.screen(QuestTalk.chapter(_witness)))
 		return _bye()
 	var raw: Array = _talk[_line]
 	_line += 1
+	if raw.size() == 2 and (Acts.skip("=" + str(raw[0]) + "　" + str(raw[1])) or Acts.screen(str(raw[1])) == ""):
+		return _next_line()  # stage18: a cut line or a hidden note (acts.json skip_lines, moved_from, screen)
 	_mute_talk()
 	if raw.size() == 3 and cast:  # gd-cast: a choice, the buttons are nextLine (E) and lesson
 		var labels: Array = raw[1]
@@ -1145,6 +1153,7 @@ func _next_line() -> void:
 	Hud.put("talk", "class:choice", false)
 	Hud.put("lesson", "hidden", true)
 	var entry := _shown(raw)
+	_glance = 0.0 if cast and str(entry[0]) == "문길" and str(entry[1]) == str(cast._split(cast.person("sanha"), "npc.sanha.2")[1]) else -1.0
 	if Probe.value("tourlog") == "1":
 		print("TALK %.1f %s｜%s" % [elapsed, entry[0], entry[1]])
 	Hud.put("speaker", "text", str(entry[0]))
@@ -1170,7 +1179,7 @@ func _advance() -> void:
 	if _talk_choice() and elapsed - _choice_at < 0.5:
 		return
 	if _talk_choice():
-		_choose(0)
+		_choose(Acts.choose(str(cast._choice.get("id", ""))) if tour and tour.running else 0)  # stage18: the autoplay's branch (acts.json choose)
 	else:
 		_next_line()
 
@@ -1192,6 +1201,31 @@ func _choose(k: int) -> void:
 	_next_line()
 
 
+## autoplay-story stage18 (systems/story/acts.json, 00-spine 9장): the era (an old save infers it from what it
+## has heard), 연이's letter on the night of the first cup on 솔재 (1-7), and 연이 down at the hall as its
+## guest once the hall's second stage stands (4-7; she gives her seat to the guests' own 연이 once it is finished).
+func _acts_step(busy: bool) -> void:
+	journey["era"] = Acts.era(journey)
+	if not busy and int(cast.progress.get("letter", 0)) == 0 and Acts.ok(journey, Acts.gate("letter") as Array, player.ground):
+		cast.progress["letter"] = 1  # castHeard: kept by _bye's save like any meeting
+		_letter_back = SkyState.nearest(Daylight.hour)
+		_hour_to(SkyState.HOURS[3])  # the night the first lamp is lit; the morning again once it is read (_bye)
+		_duel_talk([cast._split(cast.person("sign"), "npc.yeoni.1")], {})
+	var yeoni := cast.person("yeoni")
+	if not yeoni.is_empty() and not _yeoni_down and Acts.meet(journey, "yeoni", 4) and (player.ground != 3 or int(cast.progress.get("yeoni", 0)) >= 4):
+		_yeoni_down = true
+		var hall: Dictionary = Tour.world.places[3].fire
+		cast.move(yeoni, Transform3D(Basis.IDENTITY, Vector3(float(hall.x), float(hall.y), float(hall.z)) + TearoomGuests.SEAT))
+	if _yeoni_down:
+		cast.set_away("yeoni", Tour._t(journey.get("finished")))
+	var empty := Tour._flag(journey, "duels", "rikyu") and str(journey.get("truce", "")) == "" and not cast.finished("rikyu")  # his last line said (it sets truce back to "")
+	if empty != _bench_empty and (not empty or _talk.is_empty()):  # he leaves once his last line is said
+		_bench_empty = empty
+		_hall_key = ""  # _show_hall again: 센리큐 off the bench, or back after the 구름문
+		if empty and player.ground == 3 and _talk.is_empty():
+			_bench_shot = 0.0
+
+
 ## main.js $('bye').onclick (the save itself is the lead's save path)
 func _bye() -> void:
 	if str(journey.get("truce", "")) == "waiting":
@@ -1200,6 +1234,9 @@ func _bye() -> void:
 	Audio.pause(_reading)
 	_reading = {}
 	_talk = []
+	if _letter_back >= 0.0:
+		_hour_to(_letter_back)  # stage18: the letter read, the next morning (2-1)
+		_letter_back = -1.0
 	Hud.put("lesson", "hidden", true)
 	Hud.put("talk", "hidden", true)
 	Hud.put("hud", "hidden", false)
@@ -1488,6 +1525,12 @@ func _process(dt: float) -> void:
 				anhaesan.inn.call("set_mungil_lit", true)
 				if not _talk.is_empty():
 					Audio.cue("spark")
+		if _glance >= 0.0:
+			_glance += dt
+		if _bench_shot >= 0.0:
+			_bench_shot = _bench_shot + dt if _bench_shot + dt < BENCH_SHOT else -1.0
+		if cast and not journey.is_empty():
+			_acts_step(mode != "play" or garden != null or brewing or turning or _held() or not _talk.is_empty() or _sixth >= 0.0)
 		if cast and not _sixth_dusk and _sixth < 0.0 and cast.finished("rikyu") and not cast.finished("sixth"):
 			var room: Dictionary = cast.person("sixth")
 			var at: Vector3 = room.at if not room.is_empty() else Vector3.INF
@@ -1575,6 +1618,21 @@ func _process(dt: float) -> void:
 			var a: Dictionary = Tour.world.places[3].fire
 			cam.global_position = Vector3(float(a.x) + 3.0, float(a.y) + 2.6, float(a.z) + (12.0 if aspect < 0.8 else 6.6))
 			cam.look_at(Vector3(float(a.x), float(a.y) + 0.85, float(a.z) - 2.0), Vector3.UP)
+		elif _bench_shot >= 0.0 and player.ground == 3:  # stage19 (6-7): the empty bench and the warm kettle, then up to the 구름문
+			var f: Dictionary = Tour.world.places[3].fire
+			var fire := Vector3(float(f.x), float(f.y), float(f.z))
+			var drift := smoothstep(0.0, BENCH_SHOT, _bench_shot)
+			cam.global_position = fire + Vector3(1.3 - 0.3 * drift, 2.1, 2.4 - 0.3 * drift)  # past the warm kettle (near) to his end of the bench (far), now empty
+			cam.look_at(fire + Vector3(-0.9, 0.45, -1.4), Vector3.UP)
+		elif _glance >= 0.0 and not _talk.is_empty() and rig != null:  # stage19 (2-7): 문길's eye goes down to his own sword
+			var fwd := Vector3(sin(player.heading), 0.0, cos(player.heading))
+			var hilt := rig.hilt.global_position
+			var face := Vector3(player.x, player.y + 1.45, player.z)
+			var side := fwd.cross(Vector3.UP)
+			if side.dot(hilt - face) < 0.0:
+				side = -side
+			cam.global_position = face + fwd * 0.75 + side * 1.25 - Vector3(0.0, 0.25, 0.0)  # in front of him on the sword side: his face, then the eye drops to the hilt
+			cam.look_at(face.lerp(hilt, smoothstep(0.4, 1.6, _glance)), Vector3.UP)
 		elif not _talk.is_empty() and not _talk_at.is_empty():
 			# main.js mode 'talk': a portrait of the speaker's face from in front (phone r 1.83, wide 1.52)
 			var r := 1.83 if aspect < 0.8 else 1.52
@@ -1589,7 +1647,7 @@ func _process(dt: float) -> void:
 			if anhaesan:
 				anhaesan.clear_camera(cam, player)  # gd-cast: a short, low boom on the 다원's roofed storeys
 		if hero:
-			hero.visible = (_talk.is_empty() or _talk_at.is_empty()) and not (guests and guests.hides_hero()) and not (water and water.hides_hero())  # main.js: hero hidden while a portrait talks; issue 1: his hands brew for the guest
+			hero.visible = (_talk.is_empty() or _talk_at.is_empty() or _glance >= 0.0) and _bench_shot < 0.0 and not (guests and guests.hides_hero()) and not (water and water.hides_hero())  # main.js: hero hidden while a portrait talks; issue 1: his hands brew for the guest
 		if tea and ware_root >= 0:
 			Tea.Ware.pose(baked.rig_nodes, ware_root, ware.update(t, journey, brewing, tea.lesson))
 		if turn:
@@ -1847,6 +1905,11 @@ func _tour_log() -> void:
 var _pine_mesh := {}  # pine id -> baked mesh node (world.js trunks)
 
 
+var _yeoni_down := false  # stage18: 연이 moved to the hall's bench (4-7)
+var _letter_back := -1.0  # stage18: the hour before 연이's letter (1-7)
+var _glance := -1.0  # stage19 (2-7): s into 문길's "내가 끊었어" line: the eye goes down to his own sword
+var _bench_empty := false  # stage19 (6-7): after the cup brewed again the long bench is empty (센리큐 is up at the 구름문)
+var _bench_shot := -1.0  # stage19 (6-7): s into the shot of the empty bench and the warm kettle
 var _hall := {}  # camp.js teaHouse stage role -> baked meshes named 'hall <role>' (tools/ref/bake.cjs)
 var _hall_key := ""
 var _elder: Node3D  # 센리큐 on the long bench (camp.js teaHouse guest)
@@ -1931,7 +1994,7 @@ func _show_hall() -> void:
 		if living:
 			Cast._dress(_elder, living)
 	if _elder:
-		_elder.visible = elder_on
+		_elder.visible = elder_on and not _bench_empty
 
 
 ## world.restoreTrees / fell: a felled pine's mesh is hidden.

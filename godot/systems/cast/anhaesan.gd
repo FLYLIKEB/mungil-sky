@@ -52,6 +52,7 @@ static var _storey := -1e9  # the storey 문길 stands on (world y), -1e9 on the
 static var _reach := PackedFloat32Array()
 
 var solids: Array = []   # scenery.js boxes for Obstacles (the 다원 walls come from anhaesan.json)
+var crowns: Array = []   # ride-giant: the planted trees {x, y, z, h, r}, so a camera can keep out of their crowns
 var inn: RefCounted = null  # DawonInn, when bundles/dawon-inn is in (set_mungil_lit for chapter 8)
 var floors: Array = []   # [x0, x1, z0, z1, y at z0, y at z1] in the 다원 frame (data/dawon_walk.json)
 var _frame_inv := Transform3D()
@@ -491,6 +492,7 @@ func plant(grove: TreeGrove) -> void:
 			var k := rng.randf_range(0.85, 1.15)
 			var y := Terrain.height(0, p.x, p.y)
 			list.append({"kind": kind, "age": age, "x": p.x, "y": y - 0.15, "z": p.y, "h": float(sz[0]) * k, "r": float(sz[1]) * k, "maple": 0, "start": 0, "end": 0})
+			crowns.append({"x": p.x, "y": y - 0.15, "z": p.y, "h": float(sz[0]) * k, "r": float(sz[1]) * k})  # ride-giant
 			taken.append(p)
 			solids.append({"x": p.x, "z": p.y, "c": 1.0, "s": 0.0, "w": 0.3, "d": 0.3, "bottom": y - 0.5, "top": y + 3.0})
 		u += 3.2

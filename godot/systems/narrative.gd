@@ -17,7 +17,11 @@ var _shown := false
 var _screen := ""  # a freshly mounted page snapshot shows #teaStory with its own (old) text until narrative speaks
 
 
-func _add(id: String) -> void:
+func _add(id: String, by_acts := false) -> void:
+	if Acts.skip("scene." + id):
+		return  # autoplay-story stage18: lines-polish CHANGES 4-1, a cut scene line
+	if Acts.has("scene", id) and not by_acts:
+		return  # autoplay-story stage18: a moved scene comes only at its acts.json time
 	if not seen.has(id) and id != current and not queue.has(id):
 		queue.append(id)
 
@@ -133,6 +137,9 @@ func update(dt: float, p: Player, j: Dictionary, mode: String, automatic: bool) 
 			_add(k)
 		if [0, 1, 2, 4].all(func(n: int) -> bool: return done.get(str(n), false)):
 			_add("together")
+	for k: String in Acts._load().get("scene", {}):  # stage18: the moved scenes (crossing, green, ruins, floor, sword)
+		if k != "_" and Acts.open(j, "scene", k, i):
+			_add(k, true)
 	target = objective(p, j)
 	var foes: Array = j.get("foes", []) if j.get("foes") is Array else []
 	var fighting: bool = i >= 0 and i < foes.size() and foes[i] is Dictionary and foes[i].get("active", false)

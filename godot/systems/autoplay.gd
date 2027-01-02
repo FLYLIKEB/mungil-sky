@@ -155,7 +155,7 @@ func plan(p: Object, j: Dictionary) -> void:
 	tasks = []
 	var c := {
 		"tour": self, "p": p, "j": j, "home": home, "tasks": tasks, "tea": "",
-		"quest": world.places[home].resident != null and not _flag(j, "questDone", home),
+		"quest": world.places[home].resident != null and not _flag(j, "questDone", home) and (_flag(j, "questStarted", home) or Acts.open(j, "quest", str(home))),  # autoplay-story stage18: a quest waits for its era (acts.json)
 		"first": not _t(j.get("finished")), "won": _t(p.get("won")),
 		"fox": wildlife.call("spot", j) if wildlife else null,
 		"fights": ext.fights(j) if ext else [0, 1, 4],
@@ -446,6 +446,8 @@ func _cleared(_p: Object, _j: Dictionary, _narrating: bool) -> Variant:
 
 func _depart(p: Object, j: Dictionary, narrating: bool) -> Variant:
 	if narrating:
+		return null
+	if ext and ext.holds(self, p, j):  # autoplay-story stage18: the era's story is not done on this island yet
 		return null
 	# Return the second infusion to the herbalist before leaving the east branch.
 	var gift := home == 0 and _flag(j, "questTea", 4) and not _flag(j, "questDone", 4)

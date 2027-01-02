@@ -11,7 +11,7 @@ extends SceneTree
 ## --duel=mujin (확정 대본 §6): the 군령장 meeting with 무진 in his room (use, 다음),
 ##   which sends him to the 고갯마루; 문길 is then set on the path below it and
 ##   walks up (the stick) until the duel opens. --how=held answers every blow
-##   (one wrong on purpose), struck taps 베기 in the second beat, auto starts
+##   (one wrong on purpose), struck taps 베기 in the second beat (stage19: he lowers his sword and waits; 거두기 goes on to the end), auto starts
 ##   the tour when the duel opens and lets it play itself.
 ## Prints "DUEL DEMO <t> <event> f<frame>" lines; exits 1 on a failure.
 
@@ -252,6 +252,10 @@ func _process(dt: float) -> bool:
 		_picks += 1
 		_say("tap tbCut (strike first)")
 		_hud.call("press", "tbCut")
+	if _which == "mujin" and _phase == "yield" and _turn._t > 1.6 and _picks == 1:  # stage19: he waits, the sword down; 거두기 goes on
+		_picks += 1
+		_say("yield: tbCut is %s, tap it (거두기)" % str(_turn._sheathe))
+		_hud.call("press", "tbCut")
 	var line: int = _game.get("_line")
 	if line != _line_was or talk.size() != _size_was:
 		_line_was = line
@@ -295,7 +299,7 @@ func _process(dt: float) -> bool:
 		var cast: Cast = _game.get("cast")
 		_say("end won %s (%s) lv%d moved %.1f m after%s" % [str(won), _turn._end, _turn.level, moved, (" mujin progress %d later %s" % [int(cast.progress.get("mujin", 0)), str(cast.person("mujin").later != null)]) if _which == "mujin" else ""])
 		_write()
-		if not won or (_drive in ["tour", "auto"] and moved < 1.0 and _which != "rikyu") or (_which == "rikyu" and _drive != "auto" and _tea < 4) or (_which == "rikyu" and _drive == "auto" and not str(j.get("truce", "")) in ["waiting", "peace", ""]) or (_which == "mujin" and _turn._end != ("struck" if _drive == "struck" else "held")):
+		if not won or (_drive in ["tour", "auto"] and moved < 1.0 and _which != "rikyu") or (_which == "rikyu" and _drive != "auto" and _tea < 4) or (_which == "rikyu" and _drive == "auto" and not str(j.get("truce", "")) in ["waiting", "peace", ""]) or (_which == "mujin" and (_turn._end != "held" or (_drive == "struck" and _picks < 2))):
 			_say("FAILED")
 			quit(1)
 		print("DUEL DEMO DONE")

@@ -173,6 +173,50 @@ func plan(tour: Tour, p: Object, j: Dictionary) -> void:
 		tour.tasks.insert(end if end >= 0 else tour.tasks.size(), l)
 		if end >= 0:
 			end += 1
+	_acts(tour, j)
+
+
+## stage18: the original errands that move the story wait for their time in acts.json (00-spine 9장):
+## the 빈 다실's next stage (one per era's end), the merchant's closing, and a witness's memory (the
+## original waits for the finished hall; the story hears 다이묘, the monk and 다인 in eras 3 and 5).
+func _acts(tour: Tour, j: Dictionary) -> void:
+	if tour.tasks.has("재건") and not Acts.open(j, "build", str(int(Tour._n(j.get("build"))) + 1)):
+		tour.tasks.erase("재건")
+	if tour.home == 0 and tour.tasks.has("답례") and not Acts.open(j, "quest_done", "0"):
+		tour.tasks.erase("답례")
+	if tour.tasks.has("손님") and int(Tour._n(j.get("build"))) < 3:
+		tour.tasks.erase("손님")  # the bench's guest talk is the hall's (era 6); before it, 연이's lines there would come early
+	var g := str(tour.home)
+	if Tour.world.places[tour.home].witness == null or Tour._flag(j, "memories", tour.home) or not Acts.has("memory", g):
+		return
+	if not Acts.open(j, "memory", g):
+		tour.tasks.erase("찻길의 기억")
+	elif not tour.tasks.has("찻길의 기억"):
+		var end := tour.tasks.find("출발")
+		tour.tasks.insert(end if end >= 0 else tour.tasks.size(), "찻길의 기억")
+
+
+var _held := 0  # stage18: departures held on this island (acts.json hold)
+const HOLD_MAX := 40
+
+
+## stage18 (acts.json hold): before the old chapter moves on, 솔재 is not left while its era lasts (the
+## 안개산 story is all there). The visit is planned again after a short wait; HOLD_MAX holds at most.
+func holds(tour: Tour, p: Object, j: Dictionary) -> bool:
+	var g: Variant = Acts.gate("hold", str(tour.home))
+	if g == null or int(Tour._n(p.get("stage"))) >= 3 or not Acts.ok(j, g as Array, tour.home):
+		_held = 0
+		return false
+	if _held > HOLD_MAX:
+		if _held == HOLD_MAX + 1:
+			_held += 1
+			_record(tour, "출발", "시대 %d에 묶였으나 %d번 기다려도 안 풀림" % [Acts.era(j), HOLD_MAX])
+		return false
+	tour.plan(p, j)
+	if not tour.tasks.has("만남 · 안개산"):
+		_held += 1  # only the idle holds count (nobody due yet: a scene or the letter still to come)
+	tour.wait = 2.5
+	return true
 
 
 func _wanted(tour: Tour, l: String, add: Array[String]) -> bool:
@@ -568,7 +612,7 @@ func _meet(tour: Tour, p: Object, dt: float) -> Variant:
 			var out := _out_of_room(tour, p)
 			if not out.is_empty():
 				return out
-			var v := _walk_path(tour, p, dt, 0.12 if TourCast.stop(_who) >= 0 and _path.size() > 0 and not TourCast.in_back(_path[-1]) else 0.9)
+			var v := _walk_path(tour, p, dt, 0.12 if TourCast.stop(_who) >= 0 and _path.size() > 0 and not TourCast.in_back(_path[-1]) and int(Tour._n(p.get("ground"))) == 0 else 0.9)  # stage18: off the 다원 (연이 at the hall) a seated body is not stood on
 			if not v.is_empty():
 				return v
 			_sub = 3
@@ -630,6 +674,9 @@ func _meet(tour: Tour, p: Object, dt: float) -> Variant:
 ## spur points and the person's own spot (the elder on 솔재: down the chain, then straight).
 func _meet_path(p: Object, who: String, spot: Vector2) -> Array[Vector2]:
 	var s := TourCast.stop(who)
+	if s >= 0 and int(Tour._n(p.get("ground"))) != 0:  # stage18: a 다원 person met elsewhere (연이 at the hall, 4-7): straight there
+		var there: Array[Vector2] = [spot]
+		return there
 	if s >= 0 and TourCast.in_back(spot) and int(Tour._n(p.get("ground"))) == 0:  # moved to the back yard after the first talk (cast later)
 		var out_back := TourCast.path(p, TourCast.YARD)
 		out_back.append_array(TourCast.back_path(spot))

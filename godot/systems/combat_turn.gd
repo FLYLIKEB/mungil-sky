@@ -32,6 +32,9 @@ const STYLE := {"lane": "rush", "fan": "sweep", "ring": "slam"}  # CombatFx tell
 const WIND := 1.15    # s the foe winds up (the last parry_window of it is gold)
 const WIND_DROP := 1.5  # the overhead drop is slower, the sword high
 const MEET := 2.2     # s walking out, the bow, the guard
+const BEAT := 1.4     # stage19 (2-11): 무진 strikes his own chest after the bow, before he comes on (endure only)
+const SHEATHE := "거두기"  # stage19 (2-11): the one button left once 베기 is pressed in an endure bout
+const CUT_ICON := '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M15 5h4v4"></path></svg>'  # ui/web/combat_turn.html #tbCut
 const CHANCE := 1.3   # s the endure beat where 베기 alone shows (striking first)
 
 var p: Player
@@ -83,6 +86,9 @@ var cast: Cast  # soljae: systems/cast (a "cast" duel's body and lines)
 var elder: Callable = func() -> Node3D: return null  # soljae: 센리큐 on the long bench ("elder": true)
 var _end := ""      # endure: "held" | "struck"
 var _low := -1.0    # endure win: when he began to lower his sword (-1 = still up)
+var _beat := false  # stage19: his chest struck (the thump said once)
+var _free := 0.0  # stage19: s of the meet since its talk ended (the chest beat is seen, not under the talk box)
+var _sheathe := false  # stage19: #tbCut shows 거두기
 var _said_n := 0
 var _wait := 0.0   # s before a lost cast duel opens again
 var _fw := 1.3     # s the foe walks out (longer paths walk longer, not faster)
@@ -124,7 +130,7 @@ func due(ground: int) -> String:
 	for k: String in duels:
 		var x: Dictionary = duels[k]
 		var won: bool = j.get("duels") is Dictionary and (j.duels as Dictionary).get(k) == true
-		if x.has("after_quest") and int(x.island) == ground and Tour._flag(j, "questDone", int(x.after_quest)) and not won:
+		if x.has("after_quest") and int(x.island) == ground and (Acts.open(j, "duel", k) if Acts.has("duel", k) else Tour._flag(j, "questDone", int(x.after_quest))) and not won:  # stage18: oribe after the three shards (acts.json)
 			return k
 	return ""
 
@@ -193,6 +199,8 @@ func open(which: String) -> bool:
 	foe_hp = foe_max
 	_end = ""
 	_low = -1.0
+	_beat = false
+	_free = 0.0
 	_said_n = 0
 	_turn = 0
 	_fire_cool = 0
@@ -276,7 +284,7 @@ func _watch(dt: float) -> void:
 		return
 	for k: String in duels:
 		var x: Dictionary = duels[k]
-		if _won(k) or not (x.has("_home") or (x.has("after_memory") and Tour._flag(j, "memories", int(x.after_memory)))):
+		if _won(k) or not (x.has("_home") or (x.has("after_memory") and Tour._flag(j, "memories", int(x.after_memory)) and Acts.open(j, "duel", k))):
 			continue
 		var at := _xz(x.get("near_at", x.foe_at))
 		if Vector2(p.x - at.x, p.z - at.y).length() < float(x.get("near", 4.5)) and p.ground == int(x.island):
@@ -348,7 +356,14 @@ func _dress() -> void:
 
 ## Hud.pressed ids of the duel (tb*).
 func press(button: String) -> void:
-	if phase == "pick":
+	if phase == "pick" and endure() and button == "tbCut":
+		_go("yield")  # stage19 (2-11): no blade lands on 무진: he lowers his sword and waits, the neck given
+		cue.call("select")
+		_hud("tbName", "text", "")
+	elif phase == "yield" and button == "tbCut":
+		cue.call("ceramic")  # 거두기: the bout goes on (only blocking and dodging to its end)
+		_foe_turn()
+	elif phase == "pick":
 		for s: Array in SKILLS:
 			if s[1] == button and _open(s) and (not endure() or s[0] == "cut"):
 				_act = s[0]
@@ -418,6 +433,7 @@ func update(dt: float) -> bool:
 	if p.ground != int(d.island):  # the tour flew off mid-bout (or 문길 fell): no bout, the body home
 		_finish()
 		return false
+	_free = 0.0 if talking.call() else _free + dt
 	if talking.call():
 		_pose_foe(dt)
 		_ui()
@@ -427,7 +443,7 @@ func update(dt: float) -> bool:
 			var k := smoothstep(0.0, _fw, _t)
 			_walk(_along(smoothstep(0.0, _hw, _t), _hero_path))
 			_place(_along(k))
-			if _t > maxf(_fw, _hw) + MEET - 1.3:
+			if _t > maxf(_fw, _hw) + MEET - 1.3 and (not endure() or _free > BEAT):
 				if endure():
 					_foe_turn()
 				else:
@@ -715,6 +731,15 @@ func _pose_foe(dt: float) -> void:
 			if t > bow and t < bow + 0.6:  # the bow before the bout
 				lean = 0.38 * sin(PI * (t - bow) / 0.6)
 				swing = 0.9
+			elif endure() and t > bow + 0.6 and _free > 0.25 and _free < 1.05:  # stage19 (2-11): once the talk is over, the hilt struck to his own chest, then he comes on
+				var k := sin(PI * (_free - 0.25) / 0.8)
+				swing = lerpf(-1.4, 1.5, k)
+				lean = -0.26 * k  # chest out to the blow
+				twist = 0.45 * k
+				step = 0.18 * k  # and a half step in
+				if not _beat and _free > 0.65:
+					_beat = true
+					cue.call("hit")
 		"foe":
 			match _tell:
 				"lane":  # a straight cut: draw back, then the long step in
@@ -748,6 +773,9 @@ func _pose_foe(dt: float) -> void:
 				"":  # the sip: sword lowered, a tilt back to drink
 					swing = 0.9
 					lean = -0.2 * sin(PI * clampf((t - 0.2) / 1.2, 0.0, 1.0))
+		"yield":  # stage19 (2-11): the sword lowered, the head bowed: the neck given to 문길's blade
+			swing = lerpf(-1.0, 1.1, smoothstep(0.0, 0.8, t))
+			lean = 0.75 * smoothstep(0.5, 1.3, t)  # deeper than the 'win' bow (0.5): the neck given, not a greeting
 		"win" when endure():  # 무진 lowers his sword once the held line is said, then bows his head
 			var k := 0.0 if _low < 0.0 else smoothstep(0.0, 0.9, t - _low)
 			swing = lerpf(-1.0, 1.1, k)
@@ -887,7 +915,11 @@ func _ui() -> void:
 	_hud("tbFoeHp", "style:--v", "%d%%" % roundi(100.0 * foe_hp / foe_max))
 	_hud("tbMeHp", "style:--v", "%d%%" % roundi(100.0 * hp / maxf(1.0, hp_max)))
 	_hud("tbLv", "text", str(level))
-	_hud("tb", "class:me", phase == "pick" or phase == "hero")
+	_hud("tb", "class:me", phase == "pick" or phase == "hero" or phase == "yield")
+	if _sheathe != (phase == "yield"):
+		_sheathe = phase == "yield"
+		_hud("tbCut", "html", "<span>%s</span>" % SHEATHE if _sheathe else CUT_ICON)
+		_hud("tbCut", "attr:aria-label", SHEATHE if _sheathe else "베기")
 	_hud("tb", "class:foe", phase == "foe")
 	_hud("tbSkills", "class:off", phase != "pick")
 	_hud("tbSkills", "hidden", phase == "foe" or (phase == "win" and not _leveled) or phase == "lost" or phase == "home" or (endure() and phase == "meet") or talking.call())  # the talk box owns the bottom

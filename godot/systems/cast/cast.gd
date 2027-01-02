@@ -33,7 +33,8 @@ func finished(id: String) -> bool:
 ## the 빈 다실 (j.introduced) and 산하 (the first water, meeting 3) and 무진 (the hot tea, meeting 4) have lit their
 ## own lamps. Once met this session he stays.
 func cloud_gate(j: Dictionary) -> bool:
-	return int(progress.get("rikyu", 0)) > 0 or (j.get("introduced") == true and int(progress.get("sanha", 0)) >= 3 and int(progress.get("mujin", 0)) >= 4)
+	# autoplay-story stage18: and after the cup brewed again (6-6, truce "peace"): acts.json "cloud".
+	return int(progress.get("rikyu", 0)) > 0 or (j.get("introduced") == true and Acts.ok(j, Acts.gate("cloud") as Array))
 
 
 func set_away(id: String, on: bool) -> void:
@@ -196,7 +197,7 @@ func _lines(q: Dictionary, items: Array) -> Array:
 			var labels: Array = []
 			for o: Array in (it as Dictionary).options:
 				var t := str(o[0])
-				labels.append(_split(q, _line_id(q, t))[1] if t.is_valid_int() or t.contains(".") else t)  # a line number / id, or the button's own words ("…", 8장's two ways)
+				labels.append(_split(q, _line_id(q, t))[1] if t.is_valid_int() or t.contains(".") else StoryLive.swap(t))  # a line number / id, or the button's own words ("…", 8장's two ways)
 			_choice = {"id": q.id, "options": (it as Dictionary).options}
 			out.append(["선택", labels, q.id])
 			break  # the rest comes from choose()

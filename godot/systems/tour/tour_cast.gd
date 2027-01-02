@@ -71,11 +71,16 @@ const CHAIN := [
 	["lookout", Vector3(0.6, 10.8, -1.6)],
 ]
 ## Script order (REPORT 00-2). The rower (돌샘) is met on that island between 소월's first and second talk.
-const ORDER := ["elder", "host", "sign", "yeoni", "daon", "mukyeon", "sowol", "sanha", "mujin", "shrine", "rikyu"]
+## stage18: 00-spine 9장's order among those due at once (acts.json meet gates who is due).
+const ORDER := ["elder", "host", "sign", "yeoni", "mujin", "shrine", "sanha", "mukyeon", "daon", "sowol", "rikyu"]
 ## People off the chain: [the chain stop to leave from, the extra points (Vector2 u, v on the spur)].
 ## ponytail: host and elder only; shrine and rikyu (spur u 118.5 and the cloud gate u 138) have no
 ## checked path yet, so they are left for later (skipped with a record).
-const OFF := {"host": [1, [Vector2(52.0, -4.6)]], "sign": [3, []], "elder": [-1, []], "duel.mujin": [5, PASS], "rikyu": [5, PASS + SUMMIT]}
+const OFF := {"host": [1, [Vector2(52.0, -4.6)]], "sign": [3, []], "elder": [-1, []], "duel.mujin": [5, PASS], "rikyu": [5, PASS + SUMMIT],
+	"shrine": [5, PASS + SHRINE]}
+## autoplay-story stage18 (2-4, 2-10): the west ledge below the peak (Anhaesan half_width's shrine bulge), off the
+## summit path at u 118 straight down the slope to the keeper (u 118.5, v -19.6). Walked back the same way.
+const SHRINE := [Vector2(110.0, 3.29), Vector2(114.0, -0.2), Vector2(118.0, -3.41), Vector2(118.3, -11.0), Vector2(118.5, -17.6)]
 ## autoplay-story: 구름문 (7장): from the top of 무진's pass up the summit path (Anhaesan._path_v, which
 ## winds ±3.5 m; trees stand off it) to the mat before 센리큐 (u 138). Walked back the same way.
 const SUMMIT := [Vector2(110.0, 3.29), Vector2(114.0, -0.2), Vector2(118.0, -3.41), Vector2(122.0, -1.75), Vector2(126.0, 2.4),
@@ -158,6 +163,10 @@ static func path(p: Object, to: int) -> Array[Vector2]:
 	var from := on_chain(p)
 	if from < 0 and behind(p):  # on 무진's pass: back round the 다원 to the yard
 		var u := Anhaesan.uv(float(p.x), float(p.z)).x
+		if Anhaesan.uv(float(p.x), float(p.z)).y < -6.0:  # stage18: on the shrine ledge, back up its slope first
+			out.append(point(SHRINE[3]))
+			out.append(point(SHRINE[2]))
+			u = 117.9
 		for k in range(SUMMIT.size() - 1, -1, -1):  # autoplay-story: down from the 구름문 along the summit path first
 			if (SUMMIT[k] as Vector2).x < u - 1.0:
 				out.append(point(SUMMIT[k]))
