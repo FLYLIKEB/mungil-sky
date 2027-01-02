@@ -13,7 +13,11 @@ const SPOTS := [  # [id, island, facing (rad, +Z = (sin, cos)), metres in from t
 	["herb", 4, 0.0, 2.0],
 	["stone", 5, 6.11, 2.0],
 ]
-const LABELS := {"soljae": "찻자리 · 솔재 벼랑", "herb": "찻자리 · 약초섬 끝", "stone": "찻자리 · 돌샘 벼랑"}
+const LABELS := {"soljae": "찻자리 · 솔재 벼랑", "herb": "찻자리 · 약초섬 끝", "stone": "찻자리 · 돌샘 벼랑", "dawon": "찻자리 · 안개산 다원"}
+## systems/taste: the 찻자리 before the 안개산 다원, on the spur below its shelf, looking down the spur (the 다원's
+## frame: x, z, facing). Not a rim spot: no stamp; the tour sits there only for 맑음's cup (Taste.ready).
+const DAWON := Vector3(4.5, 27.0, 0.0)
+const VIEW_EYES := {"dawon": Vector3(1.6, 2.4, -3.6)}  # the view shot's lens, nearer: the shelf's face stands behind him
 ## issue 8: after dark the same mat is 달맞이 차: it turns on its spot to face the moon (the night sky's moon
 ## stands to the north, behind all three rims) and the last shot looks over his shoulder at it. j.moons keeps
 ## the spots seen so.
@@ -54,6 +58,8 @@ var _stream: MeshInstance3D
 var _steam: CPUParticles3D
 var _sword: Node3D  # his sheathed sword, laid on the mat at his right while he sits
 var _marks := {}  # id -> the rolled mat left at a visited spot
+var taste: Taste  # systems/taste: the first cup tastes of nothing, the next brings back 맑음
+var end := DONE  # DONE, or later while he looks into a tasted cup (Taste.begin)
 var _mats := {}
 
 
@@ -61,6 +67,10 @@ var _mats := {}
 static var _frames := {}
 static func frame(k: String) -> Transform3D:
 	if _frames.has(k):
+		return _frames[k]
+	if k == "dawon":
+		var w := Anhaesan.site() * Vector3(DAWON.x, 0.0, DAWON.y)
+		_frames[k] = Transform3D(Anhaesan.site().basis * Basis(Vector3.UP, DAWON.z), Vector3(w.x, Terrain.height(0, w.x, w.z), w.z))
 		return _frames[k]
 	for s: Array in SPOTS:
 		if s[0] == k:
@@ -79,6 +89,8 @@ static func frame(k: String) -> Transform3D:
 
 
 static func island_of(k: String) -> int:
+	if k == "dawon":
+		return 0
 	for s: Array in SPOTS:
 		if s[0] == k:
 			return int(s[1])
@@ -87,7 +99,7 @@ static func island_of(k: String) -> int:
 
 ## The spot he stands at, or "".
 static func near(p: Object) -> String:
-	for s: Array in SPOTS:
+	for s: Array in SPOTS + [["dawon", 0]]:
 		if int(p.get("ground")) != int(s[1]):
 			continue
 		var at := frame(str(s[0])).origin
@@ -141,7 +153,8 @@ static func moon_spot(j: Dictionary, home: int, label: String) -> Variant:
 ## The tour's stop for "찻자리 · …": an unvisited spot on this island, if a cup can be made.
 static func spot(j: Dictionary, home: int, label: String) -> Variant:
 	for k: String in LABELS:
-		if LABELS[k] == label and island_of(k) == home and not visited(j).has(k) and can_sit(j):
+		var open := Taste.ready(j) if k == "dawon" else not visited(j).has(k)  # systems/taste: the 다원's only for 맑음's cup
+		if LABELS[k] == label and island_of(k) == home and open and can_sit(j):
 			var at := frame(k) * SIT
 			return {"x": at.x, "z": at.z, "act": "use", "kind": k}
 	return null
@@ -196,7 +209,6 @@ func _box(x: float, y: float, z: float) -> BoxMesh:
 
 func _ready() -> void:
 	var reed := Color(0.78, 0.68, 0.45)
-	var cup := Color(0.86, 0.83, 0.74)
 	_scene = Node3D.new()
 	_scene.visible = false
 	add_child(_scene)
@@ -216,13 +228,13 @@ func _ready() -> void:
 	_scene.add_child(_kettle)
 	TeaTools.make("kettle", _kettle)  # issue 9: the iron kettle (Blender): body, spout to the cup (-X), bail handle
 	_cup = Node3D.new()
-	_cup.position = Vector3(0.12, 0.24, 0.55)  # on the tray, in line with the kettle's spout
+	_cup.position = CUP_AT  # on the tray, in line with the kettle's spout
 	_scene.add_child(_cup)
-	_part(_cup, WaterDraw._cyl(0.045, 0.032, 0.05, 12), cup, Vector3(0, 0.0, 0))
+	TeaTools.make("crack_bowl", _cup)  # systems/taste: 문길's cracked bowl (Blender, assets/tea_tools/blender/crack_bowl.py): no handle, held in both hands, foot at 0
 	var tea := MeshInstance3D.new()
-	tea.mesh = WaterDraw._cyl(0.04, 0.04, 0.004, 12)
+	tea.mesh = WaterDraw._cyl(BOWL_FILL_R, BOWL_FILL_R, 0.003, 48)
 	tea.material_override = WaterDraw.water_mat(Color(0.62, 0.7, 0.3), true)
-	tea.position = Vector3(0, 0.02, 0)
+	tea.position = Vector3(0, BOWL_FILL_Y, 0)
 	tea.name = "tea"
 	_cup.add_child(tea)
 	_stream = MeshInstance3D.new()
@@ -264,6 +276,9 @@ func _ready() -> void:
 	_part(_sword, _box(0.05, 0.045, 0.82), Color(0.12, 0.11, 0.12), Vector3(0, 0, 0))  # the scabbard, along the mat's right edge
 	_part(_sword, _box(0.09, 0.02, 0.03), Color(0.55, 0.45, 0.2), Vector3(0, 0.005, 0.43))  # the guard
 	_part(_sword, _box(0.04, 0.04, 0.2), Color(0.2, 0.16, 0.14), Vector3(0, 0, 0.55))  # the grip
+	taste = Taste.new()
+	add_child(taste)
+	taste.build(tea)
 
 
 ## A rolled mat and three stones where he has sat (the record, drawn).
@@ -308,6 +323,7 @@ func use(p: Object, j: Dictionary) -> bool:
 	_mat.scale = Vector3(1, 1, 0.02)
 	_kettle.rotation = Vector3.ZERO
 	_sword.visible = str(j.get("sword", "")) != "melted"  # the sword he takes off (pose() hides the one on his belt); none once melted (8장)
+	end = DONE + taste.begin(j, "" if moon else k)  # 달맞이 차 stays as it was
 	_stand(p)
 	return true
 
@@ -322,6 +338,7 @@ func _stand(p: Object) -> void:
 
 
 func update(dt: float, p: Object, j: Dictionary) -> void:
+	taste.step(self, dt, p, j)
 	for k: String in visited(j) if not j.is_empty() else {}:
 		if k != id or stage == "":
 			_mark(k)
@@ -334,19 +351,19 @@ func update(dt: float, p: Object, j: Dictionary) -> void:
 	var pour := _age > POUR and _age < DRINK - 0.4
 	_kettle.rotation.z = lerpf(_kettle.rotation.z, 0.75 if pour else 0.0, minf(1.0, dt * 5.0))
 	var lip := _at * (_kettle.position + Basis(Vector3(0, 0, 1), _kettle.rotation.z) * Vector3(-0.2, 0.06, 0))
-	var into := _at * (_cup.position + Vector3(0, 0.03, 0))
+	var into := _at * (_cup.position + Vector3(0, BOWL_FILL_Y, 0))
 	_stream.visible = pour and _kettle.rotation.z > 0.5
 	if _stream.visible:
 		var d := into - lip
 		_stream.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())).scaled(Vector3(1, d.length(), 1)), lip + d * 0.5)
 	if _age > POUR + 0.5:
 		_cup.get_node("tea").visible = true
-	_cup.visible = _age < DRINK or _age > VIEW - 0.4  # in his hand (the rig's cup) while he drinks
+	_cup.visible = true  # systems/taste: the same bowl from the tray to his mouth and back (the rig's own cup stays hidden)
 	if _age >= DRINK and _age - dt < DRINK:
 		record(j, id)
 		j.drink = 1.6
 		_cue(p, "drink")
-	if _age >= DONE:
+	if _age >= end:
 		stage = ""
 		_scene.visible = false
 		_steam.emitting = false
@@ -363,21 +380,41 @@ func _cue(_p: Object, name: String) -> void:
 
 ## Seiza on the mat: thighs forward, shins folded under, the hakama draped over the knees; hands on the
 ## thighs while the kettle heats, then the cup held in both hands under his chin. The sword lies on the mat.
-const HOLD := Vector3(0.0, 0.6, 0.27)  # the cup in the torso's frame, at his mouth (head from 0.72)
-const GRIP := Vector3(0.085, 0.52, 0.25)  # each hand under the cup's side (x mirrored); the arm shortens to reach it, elbows low
+const HOLD := Vector3(0.0, 0.55, 0.23)  # the bowl's foot in the torso's frame, its rim at his mouth (head from 0.72)
+const HOLD_TILT := 0.5  # rad: the far rim lifts as he drinks
+const GRIP := Vector3(0.06, 0.54, 0.2)  # each palm under the bowl (x mirrored); the arm shortens to reach it, elbows low
+const BOWL_FILL_Y := 0.05  # crack_bowl.py FILL_Y: the liquid's height over the foot
+const BOWL_FILL_R := 0.0564  # ... and the inner wall's radius there
 const ARM := 0.47
 var _cup_home := Vector3.INF
+## systems/taste, the look into a tasted cup: held in both hands out over his knees (clear of the coat that falls over his lap), head bowed over it.
+const LOOK_HOLD := Vector3(0.0, 0.3, 0.38)  # the bowl's foot
+const LOOK_GRIP := Vector3(0.075, 0.31, 0.36)  # the wrists at the bowl's sides: both hands round its belly, seen from above
+const LOOK_HEAD := 0.5
+const CUP_AT := Vector3(0.12, 0.24, 0.55)  # on the tray
+var _rig: HeroRig
+
+
+## Where his eyes are (the reflection aims there).
+func eyes() -> Vector3:
+	if _rig == null or _rig.eyes.is_empty():
+		return _at * Taste.FACE_FALLBACK
+	var sum := Vector3.ZERO
+	for e: Node3D in _rig.eyes:
+		sum += e.global_position
+	return sum / _rig.eyes.size()
 
 
 func pose(rig: HeroRig) -> void:
 	if rig == null or rig.pivot == null:
 		return
+	_rig = rig
 	if _cup_home == Vector3.INF:
 		_cup_home = rig.cup.position
 	if stage == "":
 		rig.cup.position = _cup_home
 		return
-	var b := clampf((_age - LAY) / (KNEEL - LAY), 0.0, 1.0) * clampf((DONE - _age) / 0.8, 0.0, 1.0)
+	var b := clampf((_age - LAY) / (KNEEL - LAY), 0.0, 1.0) * clampf((end - _age) / 0.8, 0.0, 1.0)
 	b = b * b * (3.0 - 2.0 * b)
 	rig.pivot.position.y = lerpf(rig.pivot.position.y, SEAT_H, b)
 	rig.pivot.rotation = rig.pivot.rotation.lerp(Vector3.ZERO, b)
@@ -385,6 +422,8 @@ func pose(rig: HeroRig) -> void:
 	var drinking := _age > DRINK and _age < VIEW - 0.4
 	var sip := clampf(minf(_age - DRINK, VIEW - 0.4 - _age) / 0.6, 0.0, 1.0)
 	sip = sip * sip * (3.0 - 2.0 * sip)
+	var lk := clampf((_age - DONE) / 0.5, 0.0, 1.0) if end > DONE else 0.0  # systems/taste: the look
+	lk = lk * lk * (3.0 - 2.0 * lk)
 	for l: Dictionary in rig.limbs:
 		var s := float(l.s)
 		var leg := l.leg as Node3D
@@ -395,16 +434,20 @@ func pose(rig: HeroRig) -> void:
 		pl.scale = Vector3.ONE.lerp(Vector3(1.0, PLEAT_S, 1.0), b)
 		var arm := l.arm as Node3D
 		var knee_top := Vector3(s * 0.12, -0.02, 0.3)  # on his thigh
-		var hand := knee_top.lerp(Vector3(s * GRIP.x, GRIP.y, GRIP.z), sip)
+		var hand := knee_top.lerp(Vector3(s * GRIP.x, GRIP.y, GRIP.z), sip).lerp(Vector3(s * LOOK_GRIP.x, LOOK_GRIP.y, LOOK_GRIP.z), lk)
 		var q := HeroRig._arc_q(HeroRig.DOWN, (hand - arm.position).normalized())
 		arm.quaternion = arm.quaternion.slerp(q, b)
-		arm.scale = Vector3.ONE.lerp(Vector3(1, (hand - arm.position).length() / ARM, 1), sip * b)  # one rigid piece: shorter reads as a bent elbow from the front
+		arm.scale = Vector3.ONE.lerp(Vector3(1, (hand - arm.position).length() / ARM, 1), maxf(sip, lk) * b)  # one rigid piece: shorter reads as a bent elbow from the front
 	for i in rig.skirts.size():
 		var panel := rig.skirts[i]
 		panel.rotation.x = lerpf(panel.rotation.x, SKIRT_X, b)  # the coat's front falls over his lap
-	rig.cup.visible = drinking and sip > 0.05
-	rig.cup.position = _cup_home.lerp(HOLD, sip) if drinking else _cup_home
-	rig.head.rotation.x = lerpf(rig.head.rotation.x, 0.12 - 0.08 * sip, b)  # chin up to the cup: eyes and cup both seen
+	rig.cup.visible = false  # systems/taste: the bowl itself goes to his mouth (below), not the rig's small cup
+	rig.cup.position = _cup_home
+	rig.head.rotation.x = lerpf(rig.head.rotation.x, lerpf(0.12 - 0.08 * sip, LOOK_HEAD, lk), b)  # chin up to the cup: eyes and cup both seen; bowed over it in the look
+	var tray := _scene.global_transform * CUP_AT
+	var at := tray.lerp(rig.torso.global_transform * HOLD, sip) if drinking else tray
+	_cup.global_position = at.lerp(rig.torso.global_transform * LOOK_HOLD, lk)  # in his hands to drink, then held out to look into
+	_cup.global_basis = Basis(_at.basis.x, -HOLD_TILT * (sip if drinking else 0.0)) * _at.basis
 
 
 ## The companion's place: at his left on the mat's edge, looking out with him.
@@ -441,11 +484,14 @@ func camera(cam: Camera3D, aspect: float) -> void:
 			eye = eye.lerp(e, k)
 			look = look.lerp(e + ((him - e).normalized() * (1.0 + 0.6 * float(MOON_LIFT.get(id, 0.0))) + sky).normalized() * 4.0, k)  # lifted: aim a little more at him, so he stays above the frame's foot
 		else:
-			eye = eye.lerp(_at * (VIEW_EYE if portrait else VIEW_EYE * Vector3(1, 0.8, 0.8)), k)  # far behind and to his right: the two of them small at the foot of the frame
+			var ve: Vector3 = VIEW_EYES.get(id, VIEW_EYE)
+			eye = eye.lerp(_at * (ve if portrait else ve * Vector3(1, 0.8, 0.8)), k)  # far behind and to his right: the two of them small at the foot of the frame
 			look = look.lerp(_at * VIEW_LOOK, k)  # out over the rim: the view fills the frame
 	cam.global_position = eye
 	cam.look_at(look, Vector3.UP)
+	if _age > DONE and not moon:
+		taste.camera(self, cam)  # systems/taste: down into the cup on the tray
 
 
 func state() -> Dictionary:
-	return {"stage": stage, "id": id, "age": snappedf(_age, 0.01), "moon": moon}
+	return {"stage": stage, "id": id, "age": snappedf(_age, 0.01), "moon": moon, "taste": taste.state()}

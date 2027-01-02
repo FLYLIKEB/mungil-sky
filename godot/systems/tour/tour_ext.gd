@@ -100,7 +100,7 @@ func handles(label: String) -> bool:
 
 ## Sea legs may start past the island rim, so the "back to the village" walk stays off.
 func roams(label: String) -> bool:
-	return TourTable.sea(label) or label in ["만남 · 안개산", "물 긷기 · 안개산", "만남 · 숲의 다실", "만남 · 돌샘", "운룡"] or label.begins_with("묵념")  # autoplay-story: the 다원 and its creek are past 솔재's rim  # ride-giant: the summit and the ride are past the rim; 묵념: the 나루터 is on the NW rim (issue 12)
+	return TourTable.sea(label) or label in ["만남 · 안개산", "물 긷기 · 안개산", "만남 · 숲의 다실", "만남 · 돌샘", "운룡", "찻자리 · 안개산 다원"] or label.begins_with("묵념")  # autoplay-story: the 다원 and its creek are past 솔재's rim  # ride-giant: the summit and the ride are past the rim; 묵념: the 나루터 is on the NW rim (issue 12)
 
 
 func bonding(label: String) -> bool:
@@ -147,6 +147,7 @@ func plan(tour: Tour, p: Object, j: Dictionary) -> void:
 		if tour.home == 0 and _ask("meeting", [0]) != null and _wanted(tour, "만남 · 안개산", add):  # autoplay-story: the 안개산 people from the first visit, right after the visit's own story errand
 			var after := tour.tasks.find("이야기")
 			tour.tasks.insert(after + 1 if after >= 0 else maxi(0, tour.tasks.find("출발")), "만남 · 안개산")
+			tour.tasks.insert(tour.tasks.find("만남 · 안개산") + 1, "찻자리 · 안개산 다원")  # systems/taste: 맑음's cup right after 산하's water (skips at once otherwise)
 		if tour.home == 4:
 			var at := tour.tasks.find("차 한 잔")
 			for l: String in ["제다 · 녹차", "다원 · 따기 · 재래종"]:
@@ -754,10 +755,15 @@ func _craft(tour: Tour, p: Object, j: Dictionary, dt: float) -> Variant:
 		_finish(tour)
 		return null
 	if _sub == 0:
-		if tour.label == "물 긷기 · 안개산" and not _roaded:  # autoplay-story: off 솔재 by the road, not into the elder's broken wall
+		if tour.label in ["물 긷기 · 안개산", "찻자리 · 안개산 다원"] and not _roaded:  # autoplay-story: off 솔재 by the road, not into the elder's broken wall; systems/taste: up to the 다원's 찻자리 the same way
 			if _path.is_empty():
 				_path = TourCast.approach(p)
-				_path.append(TourCast.at(0))
+				if tour.label != "찻자리 · 안개산 다원":
+					_path.append(TourCast.at(0))
+				elif not _path.is_empty():
+					_path.append_array([TourCast.at(0), TourCast.at(1), TourCast.at(2)])
+				else:
+					_path.append(TourCast.at(2))  # already out on the spur (after the 다원's meetings): down to its foot
 			var v := _walk_path(tour, p, dt, 0.35)
 			if not v.is_empty():
 				return v

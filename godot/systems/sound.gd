@@ -918,7 +918,7 @@ func update(t: float, dt: float, s: Dictionary) -> void:
 	_bed("breeze", (0.064 + wind * 0.19) * gust * focus, 220 + wind * 380)
 	_bed("leaf", (0.018 + wind * 0.044) * gust * focus, 1600 + 620 * gust)
 	_bed("lift", 0.077 if up else 0.0, 550 + maxf(0.0, vy) * 25)
-	_bed("brook", 0.07 + speed * 0.014 if swim else spring * 0.036 * focus)
+	_bed("brook", (0.07 + speed * 0.014 if swim else spring * 0.036 * focus) + Taste.brook)  # systems/taste: 회감, the water sounds near
 	_bed("fire", flame * 0.056)
 	var kettle: float = s.get("kettle", 0.0)  # char-future-girl v3: 하루's time machine boiling as it comes down
 	_bed("steam", maxf(kettle * 0.05, 0.016 if whisking else (0.042 if pouring else (heat * 0.00067 if boiling else 0.0))), 1300 + heat * 24 + kettle * 900)

@@ -1585,6 +1585,7 @@ func _process(dt: float) -> void:
 			hero.rotation.y = player.heading
 		if not brewing and not _tea_hidden.is_empty():
 			_clear_tea_view(Vector3.ZERO, Vector3.ZERO)
+		var follow := false  # the orbit camera behind him (ClearView.props)
 		if _sixth >= 0.0:
 			_sixth_camera()  # autoplay-story (8장): the 다원 from below in the evening mist, six lights
 		elif haru and haru.framing():
@@ -1641,11 +1642,17 @@ func _process(dt: float) -> void:
 			cam.global_position = Vector3(at.x + r * sin(ang), at.y + 0.09, at.z + r * cos(ang))
 			cam.look_at(Vector3(at.x, at.y - 0.24, at.z), Vector3.UP)
 		else:
+			follow = true
+			if bridge:
+				bridge.frame_camera(player, dt)  # 끊긴 백합교: by the bridgehead the camera looks along the bridge
 			player.place_camera(cam, aspect)
 			if rest_spots:
 				rest_spots.clear_camera(cam, player)  # issue 11: under the 처마 the boom stays below the eave
 			if anhaesan:
 				anhaesan.clear_camera(cam, player)  # gd-cast: a short, low boom on the 다원's roofed storeys
+			if bridge:
+				bridge.clear_camera(cam, player)  # 끊긴 백합교: not inside a pier or the tower
+		ClearView.props(self, cam.global_position if follow else Vector3.INF, hero)  # systems/taste: small things the follow camera would pass through step aside
 		if hero:
 			hero.visible = (_talk.is_empty() or _talk_at.is_empty() or _glance >= 0.0) and _bench_shot < 0.0 and not (guests and guests.hides_hero()) and not (water and water.hides_hero())  # main.js: hero hidden while a portrait talks; issue 1: his hands brew for the guest
 		if tea and ware_root >= 0:
@@ -2069,6 +2076,7 @@ func _clear_crowns() -> void:
 		var k := pow((tr.r + 0.38) / (0.39 * tr.h + 0.22), 2.0)
 		var u := clampf((vx * dx + vy * dy * k + vz * dz) / (dx * dx + dy * dy * k + dz * dz + 0.0001), 0.0, 1.0)
 		tr.hidden = (vx - u * dx) ** 2 + k * (vy - u * dy) ** 2 + (vz - u * dz) ** 2 < (tr.r + (0.52 if tr.hidden else 0.36)) ** 2
+		tr.hidden = tr.hidden or (Vector2(tr.x - eye.x, tr.z - eye.z).length() < tr.r + (0.7 if tr.hidden else 0.5) and eye.y < tr.y + tr.h + 0.3)  # systems/taste: the lens in its crown or at its trunk (PathProps CLUMP_CLEAR's rule)
 		if tr.hidden and out.size() < 4:
 			out.append(Vector4(tr.x, tr.z, tr.r + 0.25, tr.y))
 	# ponytail: 4 slots; the original hides any number. Raise when a view line crosses more trees.

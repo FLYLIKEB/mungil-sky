@@ -58,10 +58,7 @@ static func gap(i: int, x: float, z: float) -> float:
 
 static func height(i: int, x: float, z: float) -> float:
 	var h := height0(i, x, z)
-	if BrokenBridge.deck_gap(i, x, z) > 0.0:
-		return h
-	var a := island(i)
-	return BrokenBridge.height(i, x, z, h, Vector2(x - a.x, z - a.z).length() <= radius(i, atan2(z - a.z, x - a.x)))  # 끊긴 백합교
+	return BrokenBridge.height(i, x, z, h) if BrokenBridge.on else h  # 끊긴 백합교: the deck's line
 
 
 static func _point(i: int, angle: float, r: float) -> Vector2:

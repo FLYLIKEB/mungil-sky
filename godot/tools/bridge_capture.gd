@@ -15,18 +15,22 @@ var at := 0
 var k := 0
 var seq := 0
 var rec := false
+var once := {}
 
 const V := [  # name, eye (across, along, up from the deck), aim
-	["sea", Vector3(36.0, 6.0, 9.0), Vector3(0.0, 10.0, -16.0)],
-	["strait", Vector3(-32.0, 2.0, 4.0), Vector3(0.0, 10.0, -20.0)],
-	["pad", Vector3(-4.55, -3.56, 1.7), Vector3(0.0, 9.8, -1.5)],
+	["sea", Vector3(22.0, 4.0, 26.0), Vector3(0.0, 9.0, -20.0)],
+	["sea-low", Vector3(18.0, 6.0, -38.0), Vector3(0.0, 9.0, -28.0)],
+	["bird", Vector3(-4.0, 9.0, 30.0), Vector3(0.0, 9.0, -10.0)],
+	["path", Vector3(1.5, -7.0, 1.8), Vector3(0.0, 8.0, 0.0)],
 	["head", Vector3(0.6, -4.2, 1.6), Vector3(0.0, 9.0, 0.2)],
 	["end", Vector3(0.9, 5.6, 1.5), Vector3(0.0, 13.0, -1.2)],
 	["gap", Vector3(4.0, 9.6, 6.0), Vector3(0.0, 9.9, -42.0)],
 	["banner", Vector3(2.0, 4.6, 1.7), Vector3(-1.75, 6.2, 1.9)],
-	["boat", Vector3(14.0, 7.8, -43.0), Vector3(0.0, 8.0, -36.0)],
-	["stump", Vector3(-7.5, 12.5, -42.2), Vector3(0.0, 10.0, -41.0)],
-	["far", Vector3(0.4, 21.6, -2.6), Vector3(0.0, 6.0, -0.4)],
+	["boat", Vector3(22.0, 8.0, -41.5), Vector3(0.0, 8.0, -30.0)],
+	["stump", Vector3(-9.0, 14.0, -42.5), Vector3(0.0, 10.0, -40.0)],
+	["dive", Vector3(-3.0, 12.5, -47.0), Vector3(0.5, 12.0, -47.5)],
+	["far", Vector3(0.3, 16.5, 1.6), Vector3(0.0, 5.0, 0.5)],
+	["stair", Vector3(3.0, 24.5, -2.6), Vector3(0.0, 17.0, -1.6)],
 ]
 
 
@@ -79,6 +83,7 @@ func _process(_d: float) -> bool:
 		(g.journey as Dictionary).merge({"introduced": true, "sharedTea": true, "hp": 6.0}, true)
 		g.player.stage = 3
 		g.player.won = true
+		g._course_seen = true  # no end screen (it holds him)
 		part = only if only != "" else "V"
 		at = n
 		_put(-1.0)
@@ -100,20 +105,34 @@ func _process(_d: float) -> bool:
 				part = "W" if only == "" else "end"
 				at = n
 		"W":
+			var p: Object = g.player
+			var l := BrokenBridge.local(p.x, p.z)
 			if t == 1:
 				_put(-4.5)
 				g.set_process(true)
 				rec = true
 			if t == 10:
 				Input.action_press("move_forward")
-			for s: int in [30, 60, 90, 110, 125, 140, 160, 200]:
-				if t == s:
-					_shot("walk-%03d" % s)
-			if t == 200:
+			for m: Array in [["steps", -2.2], ["deck", 2.5], ["end", 6.9]]:
+				if t > 10 and l.y >= float(m[1]) and not once.has(m[0]):
+					once[m[0]] = n
+					_shot(str(m[0]))
+			if int(p.ground) < 0 and not once.has("fall"):
+				once["fall"] = n
+			if once.has("fall") and n == int(once["fall"]) + 8:
+				_shot("falling")
+			if once.has("fall") and n == int(once["fall"]) + 30:
+				_shot("falling-2")
+			if bool(p.swim) and not once.has("swim"):
+				once["swim"] = n
 				Input.action_release("move_forward")
-			if t == 260:
+			if once.has("swim") and n == int(once["swim"]) + 45:
 				_shot("swim")
 				rec = false
+				part = "end"
+			if t > 30 * 25:
+				print("W timeout")
+				Input.action_release("move_forward")
 				part = "end"
 		"end":
 			print("bridge_capture done ", k, " shots")

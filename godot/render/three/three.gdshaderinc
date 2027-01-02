@@ -31,6 +31,8 @@ global uniform mat4 three_shadow_matrix; // world → [0,1]³ shadow coordinates
 global uniform vec4 three_shadow_params; // map size, bias, radius, intensity
 global uniform float three_shadow_normal_bias;
 global uniform float three_time;
+global uniform vec4 three_lamp;        // systems/taste: a soft local light (xyz world, w reach in m; 0 = off)
+global uniform vec3 three_lamp_color;  // linear rgb × intensity
 
 const float THREE_PI = 3.141592653589793;
 const float THREE_PI2 = 6.283185307179586;
@@ -116,6 +118,12 @@ vec3 three_lambert(vec3 albedo, vec3 emissive, vec3 n_view, vec3 world_pos, mat4
 	vec3 n_world = normalize((inv_view * vec4(n_view, 0.0)).xyz);
 	float shadow = receive_shadow ? three_shadow(world_pos, n_world, frag) : 1.0;
 	vec3 direct = max(dot(n_world, three_sun_dir), 0.0) * three_sun_color * shadow;
+	if (three_lamp.w > 0.0) {  // systems/taste: the bowl's light (his hands and the bowl while he looks into it)
+		vec3 to_lamp = three_lamp.xyz - world_pos;
+		float dist = length(to_lamp);
+		float fall = 1.0 - smoothstep(0.0, three_lamp.w, dist);
+		direct += three_lamp_color * (0.35 + 0.65 * max(dot(n_world, to_lamp / max(dist, 1e-4)), 0.0)) * fall * fall;
+	}
 	vec3 irradiance = mix(three_hemi_ground, three_hemi_sky, 0.5 * n_world.y + 0.5);
 	if (use_env) irradiance += THREE_PI * three_env(n_world, three_env_info.w) * three_env_info.z;
 	return (direct + irradiance) * albedo / THREE_PI + emissive;

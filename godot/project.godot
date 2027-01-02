@@ -67,6 +67,8 @@ three_shadow_matrix={"type":"mat4","value":Projection(1, 0, 0, 0, 0, 1, 0, 0, 0,
 three_shadow_params={"type":"vec4","value":Vector4(1024, -0.0003, 1.95, 1)}
 three_shadow_normal_bias={"type":"float","value":0.018}
 three_time={"type":"float","value":0.0}
+three_lamp={"type":"vec4","value":Vector4(0, 0, 0, 0)}
+three_lamp_color={"type":"vec3","value":Vector3(0, 0, 0)}
 
 [debug]
 gdscript/warnings/untyped_declaration=2

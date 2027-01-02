@@ -459,10 +459,14 @@ func _depart(p: Object, j: Dictionary, narrating: bool) -> Variant:
 		dest = int(world.paths[home][0]) if home > 3 else (home - 1 if home > stage else home + 1)
 	else:
 		dest = CIRCUIT[(route + 1) % CIRCUIT.size()]
+	var next := 1 if gift else (route + 1) % CIRCUIT.size()
+	if ext and not gift and stage >= 3 and Taste.heading(j) >= 0 and Taste.heading(j) != home and (world.paths[home] as Array).has(float(Taste.heading(j))):
+		dest = Taste.heading(j)  # systems/taste: the place the clear cup showed, once this landing's errands (and meetings) are done
+		next = CIRCUIT.find(dest)
 	var hops: Array = world.paths[home]
 	var to: int = dest if hops.has(float(dest)) else int(hops[0])
 	p.set("dest", to)
-	pending = {"from": home, "to": to, "next": 1 if gift else (route + 1) % CIRCUIT.size(), "retries": 0}
+	pending = {"from": home, "to": to, "next": next, "retries": 0}
 	label = "비행 · " + str(world.names[to])
 	flying = true
 	_act("guide", 0.1)

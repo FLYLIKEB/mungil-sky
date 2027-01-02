@@ -67,7 +67,7 @@ func _initialize() -> void:
 	ok(not VistaTea.can_sit({"leaves": 3, "water": 0, "phase": ""}), "no water, no cup")
 	for row: Array in TourTable.ROWS:
 		for l: String in row[3]:
-			if l.begins_with("찻자리"):
+			if l.begins_with("찻자리") and l != "찻자리 · 안개산 다원":  # systems/taste: the 다원 찻자리 is no rim spot (taste_check)
 				var k := ""
 				for key: String in VistaTea.LABELS:
 					if VistaTea.LABELS[key] == l:

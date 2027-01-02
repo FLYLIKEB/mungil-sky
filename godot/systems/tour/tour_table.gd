@@ -46,7 +46,7 @@ const FIGHTS_AFTER := [0, 1, 2, 4, 5]  # §1 #5, j.finished
 
 const ROWS := [
 	[1, 0, 0, [], 0.0, "", ""],
-	[2, 0, 0, ["만남 · 안개산", "교감 · 고양이"], 15.0, "skip", ""],  # 만남: autoplay-story, the story before the chores (up to six 안개산 talks a visit, TourCast); was row 10
+	[2, 0, 0, ["만남 · 안개산", "찻자리 · 안개산 다원", "교감 · 고양이"], 15.0, "skip", ""],  # 만남: autoplay-story, the story before the chores (up to six 안개산 talks a visit, TourCast); was row 10
 	[3, 0, 0, ["교감 · 강아지"], 15.0, "skip", ""],
 	[4, 0, 0, ["교감 · 산토끼"], 15.0, "again", ""],
 	[5, 0, 0, ["교감 · 산새"], 15.0, "skip", ""],
@@ -126,6 +126,8 @@ static func timeout(r: Array, label: String) -> float:
 		return 40.0  # issue 8: a walk to the post (or the rim) and the lantern's beat or the 13.5 s cup
 	if label.begins_with("숯"):
 		return 30.0  # issue 4: a pine on the way, the 15 s burn
+	if label == "찻자리 · 안개산 다원":
+		return 75.0  # systems/taste: the road up the spur and the cup (맑음's, only once 산하's water runs)
 	if label.begins_with("찻자리"):
 		return 30.0  # issue 3: a walk to the rim and the 14 s scene
 	if label.begins_with("물 긷기"):

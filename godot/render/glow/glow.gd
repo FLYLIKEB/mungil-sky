@@ -26,6 +26,7 @@ static var _globals := false
 static var _on := false
 static var _vignette := false
 static var _emit := false  # render/glow/emitters.gd has lights to draw
+static var _taste := false  # systems/taste: colour lost, far veil or 회감's warmth
 
 
 static func install(baked: Node3D) -> void:
@@ -35,6 +36,8 @@ static func install(baked: Node3D) -> void:
 		&"glow_more": [RenderingServer.GLOBAL_VAR_TYPE_VEC2, Vector2.ZERO],
 		&"glow_vignette": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ZERO],
 		&"glow_vignette_shape": [RenderingServer.GLOBAL_VAR_TYPE_VEC2, Vector2(0.45, 0.6)],
+		&"taste_air": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ZERO],  # systems/taste
+		&"taste_clear": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(0, 0, 0, -1)],
 	}
 	for k: StringName in values:
 		var e: Array = values[k]
@@ -78,6 +81,16 @@ static func set_vignette(strength: float, size: float, soft: float, color: Color
 	_show()
 
 
+## systems/taste: air = colour lost (the four grains), far veil, 회감 warmth, veil distance (m);
+## clear = 맑음's dull colour, pale sky, the clearing front (m), its progress (-1 = not yet, 0..1).
+static func taste(air: Vector4, clear: Vector4) -> void:
+	if _globals:
+		RenderingServer.global_shader_parameter_set(&"taste_air", air)
+		RenderingServer.global_shader_parameter_set(&"taste_clear", clear)
+	_taste = air.x > 0.0 or air.y > 0.0 or air.z > 0.0 or clear.x > 0.0 or clear.y > 0.0
+	_show()
+
+
 ## The pass's material, for Emitters' per-frame points.
 static func material() -> ShaderMaterial:
 	return _quad.material_override as ShaderMaterial if is_instance_valid(_quad) else null
@@ -91,4 +104,4 @@ static func emitting(on: bool) -> void:
 
 static func _show() -> void:
 	if is_instance_valid(_quad):
-		_quad.visible = _on or _vignette or _emit
+		_quad.visible = _on or _vignette or _emit or _taste

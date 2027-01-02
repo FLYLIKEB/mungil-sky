@@ -129,6 +129,9 @@ func _init(g: Node) -> void:
 	for k: String in Cast.KEYS:  # systems/cast: the people's idle motion and talk reach (gd-cast)
 		var d: Array = Cast.KEYS[k]
 		_key(k, d[0], d[1], d[2], d[3])
+	for k: String in Taste.KEYS:  # systems/taste: the lost taste, the clear cup, 회감
+		var d: Array = Taste.KEYS[k]
+		_key(k, d[0], d[1], d[2], d[3])
 	for k: String in TearoomGuests.KEYS:  # systems/guests: the hall's guests (issue 1)
 		var d: Array = TearoomGuests.KEYS[k]
 		_key(k, d[0], d[1], d[2], d[3])
@@ -319,6 +322,8 @@ func apply(data: Dictionary) -> void:
 		(game.anhaesan as Anhaesan).set_mist(_num("npc.mist"), _num("npc.mistrise"))
 	if groups.has("npc") and game.get("cast"):
 		(game.cast as Cast).tune(_num)
+	if groups.has("taste"):
+		Taste.tune(_num)
 	if groups.has("guest") and game.get("guests"):
 		(game.guests as TearoomGuests).tune(_num)
 	if groups.has("leaf"):

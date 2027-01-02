@@ -14,6 +14,8 @@ global uniform vec4 glow_haze;   // rgb haze colour (display), haze strength
 global uniform vec2 glow_more;   // haze distance (m, half full), backlit edges
 global uniform vec4 glow_vignette;  // rgb dark colour (display), strength
 global uniform vec2 glow_vignette_shape;  // clear centre (0..1 of the way to a corner), edge softness
+global uniform vec4 taste_air;  // systems/taste: colour lost (four grains), far veil, 회감 warmth, veil distance (m)
+global uniform vec4 taste_clear;  // systems/taste: 맑음's dull colour, pale sky, clearing front (m), its progress (-1 = lost)
 // render/glow/emitters.gd (data/emitters.json): the nearest lights, set every frame.
 uniform vec4 emit_at[8];     // view-space centre (m), warm pool radius (m)
 uniform vec4 emit_tint[8];   // display rgb x level (strength, hour, flicker), halo radius (m)
@@ -166,6 +168,21 @@ void fragment() {
 		c = vec3(0.5) + (c - vec3(0.5)) * (1.0 - 0.22 * glow.w);
 		float lit_side = smoothstep(-0.2, 0.9, dot(ray, sun)) * day;
 		c += glow.w * (1.0 - y) * mix(vec3(-0.015, -0.01, 0.0), haze_col * 0.09, lit_side);  // warm towards the sun, cooler away
+	}
+	// 4b. Taste (systems/taste): until 맑음 returns a pale veil over the far land, a whitish sky and duller
+	// colour; at its cup these clear as a front from near to far (the sky last). The four other grains'
+	// loss stays everywhere, and 회감's warm light lies over all.
+	if (taste_air.x + taste_air.y + taste_air.z + taste_clear.x + taste_clear.y > 0.0) {
+		float lk = taste_clear.w < 0.0 ? 1.0 : (p.w > 0.5 ? 1.0 - smoothstep(0.7, 1.0, taste_clear.w) : smoothstep(taste_clear.z * 0.6, taste_clear.z + 0.5, dist));
+		float far = p.w > 0.5 ? 0.0 : 1.0 - exp(-0.693 * dist / max(taste_air.w, 1.0));
+		float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+		if (p.w > 0.5) {
+			c = mix(c, vec3(0.84, 0.86, 0.88) * (0.9 + 0.12 * luma), taste_clear.y * lk);
+		}
+		c = mix(c, vec3(0.78, 0.8, 0.82) * (0.86 + 0.16 * c), clamp(taste_air.y * far * lk, 0.0, 0.92));
+		luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+		c = mix(c, vec3(luma), clamp(taste_air.x + taste_clear.x * lk, 0.0, 1.0));
+		c = mix(c, c * vec3(1.14, 1.03, 0.8) + vec3(0.07, 0.04, 0.0), taste_air.z);
 	}
 	// 5. Vignette: the 3D view darkens softly towards its edges (an ellipse of the screen's
 	// own shape, portrait or landscape), into a dim colour rather than black. The UI is drawn
