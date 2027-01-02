@@ -15,6 +15,33 @@ const KEYS := {
 	"choice_5": [KEY_5], "choice_6": [KEY_6], "choice_7": [KEY_7], "tea_auto": [KEY_A], "confirm": [KEY_ENTER, KEY_KP_ENTER], "cancel": [KEY_ESCAPE],
 }
 
+## night-ui 18: HUD button id -> the action that is its key. The one table: WebLayer draws each
+## button's keycap from it (caps()), soljae / TeaHud / CombatTurn / the prologue answer the same
+## actions. A button that is not here shows no key. Buttons never on screen together may share a key.
+const BUTTONS := {
+	"use": "interact", "jump": "jump", "cut": "cut", "roll": "roll", "heavy": "heavy",
+	"bond": "choice_1", "bondPlay": "choice_2", "bondExit": "cancel", "belly": "belly", "playFox": "play_fox",
+	"hour": "time_of_day", "tour": "tour", "stopTrip": "tour", "gtLeave": "cancel", "dcClose": "cancel",
+	"nextLine": "jump", "lesson": "choice_2", "bye": "cancel",
+	"green": "choice_1", "white": "choice_2", "yellow": "choice_3", "oolong": "choice_4", "red": "choice_5", "dark": "choice_6", "matcha": "choice_7",
+	"autoTea": "tea_auto", "serve": "interact", "leave": "cancel", "openHall": "interact", "quietHall": "choice_2",
+	"tbCut": "choice_1", "tbBreath": "choice_2", "tbFire": "choice_3", "tbWind": "choice_4",
+	"tbDodge": "choice_1", "tbBlock": "choice_2", "tbCounter": "choice_3",
+	"resume": "confirm", "continue": "confirm",
+	"ruinsAuto": "tour", "ruinsSkip": "cancel", "ruinsUse": "jump", "ruinsLeft": "move_left", "ruinsRight": "move_right",
+}
+const SHORT := {KEY_SPACE: "␣", KEY_ESCAPE: "Esc", KEY_ENTER: "↵", KEY_COMMA: ",", KEY_PERIOD: "."}
+
+
+## button id -> its keycap text, the first key of its action (KEYS).
+func caps() -> Dictionary:
+	var out := {}
+	for id: String in BUTTONS:
+		var k := int(KEYS[BUTTONS[id]][0])
+		out[id] = SHORT.get(k, OS.get_keycode_string(k as Key))
+	return out
+
+
 var touch_move := Vector2.ZERO   # left stick from the touch HUD, -1..1
 var touch_look := Vector2.ZERO   # pixels dragged this frame on the right side
 var touch_mode := false          # last input was touch (hides key hints, game-ui-hud)

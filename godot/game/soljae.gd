@@ -353,11 +353,26 @@ func _unhandled_input(e: InputEvent) -> void:
 		_toggle_tour(not tour.running)
 		return
 	if not _talk.is_empty():  # main.js mode 'talk': E next line, Escape leaves
-		if e.is_action_pressed("interact") and not e.is_echo():
-			_advance()
+		if (e.is_action_pressed("interact") or e.is_action_pressed(str(GameInput.BUTTONS.nextLine)) or e.is_action_pressed("confirm")) and not e.is_echo():
+			_advance()  # night-ui 18: Space and Enter too
+		elif e.is_action_pressed(str(GameInput.BUTTONS.lesson)) and not e.is_echo():
+			_on_pressed("lesson")  # night-ui 18: a choice's second option
 		elif e.is_action_pressed("cancel"):
 			_bye()
 		return
+	if e.is_action_pressed("confirm") and not e.is_echo() and (mode == "intro" and not Hud.state.get("restart|modal", false) or mode == "end"):
+		_on_pressed("resume" if mode == "intro" else "continue")  # night-ui 18: Enter on the title (이어 하기) and the ending
+		return
+	if e.is_action_pressed("cancel") and ((guests and guests.pressed("gtLeave", journey)) or (decor and decor.pressed("dcClose", journey))):
+		return  # night-ui 18: Esc closes the guest's tea menu or the decorating panel
+	if turn != null and turn.phase != "" and e is InputEventKey and e.is_pressed() and not e.is_echo():
+		var hit := false
+		for id: String in GameInput.BUTTONS:  # night-ui 18: the duel's 1-4 (skills) and 1-3 (answers); CombatTurn.press keeps only the one its phase takes
+			if id.begins_with("tb") and e.is_action_pressed(str(GameInput.BUTTONS[id])):
+				turn.press(id)
+				hit = true
+		if hit:
+			return
 	if e.is_action_pressed("interact") and not e.is_echo() and mode == "play":
 		_interact()
 	if e.is_action_pressed("jump") and not e.is_echo():
@@ -1011,10 +1026,10 @@ func _sixth_ends() -> void:
 		var body := Node3D.new()
 		body.name = "8장 길 " + who[i]
 		body.add_child(scene.instantiate())
+		baked.get_parent().add_child(body)  # stage20c: in the tree before the dress (Toon._add_hull reads global_transform)
 		if living:
 			Cast._dress(body, living)
 		var legs := _stride_legs(body)  # stage20: the legs step under the robe (the body and its outline hull alike)
-		baked.get_parent().add_child(body)
 		if cast and not q.is_empty():
 			_sixth_away[who[i]] = bool(cast.away.get(who[i], false))
 			cast.set_away(who[i], true)
@@ -1242,7 +1257,7 @@ func _next_line() -> void:
 		_reading = {}
 		Hud.put("speaker", "text", "문길")
 		Hud.put("line", "text", "…")
-		Hud.label("nextLine", str(labels[0]), " · E")
+		Hud.label("nextLine", str(labels[0]), "")  # night-ui 18: the key is the keycap (GameInput.BUTTONS)
 		_choice_at = elapsed
 		Hud.put("talk", "class:choice", true)  # night-ui: both options drawn as the same button (styles.css #talk.choice)
 		Hud.put("lesson", "hidden", labels.size() < 2)
@@ -1260,7 +1275,7 @@ func _next_line() -> void:
 		print("TALK %.1f %s｜%s" % [elapsed, entry[0], entry[1]])
 	Hud.put("speaker", "text", str(entry[0]))
 	Hud.put("line", "text", str(entry[1]))
-	Hud.label("nextLine", "칼 거두기" if str(journey.get("truce", "")) == "drawn" else "마치기" if _line == _talk.size() else "다음", " · E")
+	Hud.label("nextLine", "칼 거두기" if str(journey.get("truce", "")) == "drawn" else "마치기" if _line == _talk.size() else "다음", "")
 	Audio.cue("book")
 	# autoplay-story: every line is voiced (AI voice, live when no clip); a new line stops the old one.
 	Audio.pause(_reading)
@@ -1447,7 +1462,6 @@ func _sea_hud() -> void:
 		var mark: String = "M7 12H25L22 27H10ZM7 12Q16 3 25 12M16 3V8" if well and not host else "M4 15H28Q27 25 16 25T4 15ZM11 29H21M11 11C7 7 14 7 11 3M17 11C13 7 20 7 17 3M23 11C19 7 26 7 23 3" if host or seat or hearth else "M4 26Q4 9 16 9T28 26ZM13 26V20H19V26M16 9V4M19 4Q23 2 21 0" if kiln else "M16 2V5M9 5H23M9 29H23M10 5V29H22V5M13 21L16 14L19 21" if deco else "M3 23Q7 19 11 23T19 23T27 23M5 16Q10 5 17 10T27 8M23 5L27 8L23 10" if summon else "M16 2V6M12 6H20M11 27H21M16 27V30M10 9Q8 16 10 23H22Q24 16 22 9ZM10 9H22M10 23H22" if lamp else "M5 28H27M7 28Q6 24 16 24T25 28M10 24Q9 20 16 20T22 24M12 20Q12 16 16 16T20 20M16 16V12M13 7L16 10L19 7" if cairn else ("M16 28V12M10 18L16 11L22 18M5 5H27" if rest_spots.sitting() else "M3 14L16 6L29 14M7 13V28M25 13V28M10 21H22M11 21V25M21 21V25") if bench else "M16 30V18M16 24Q12 21 9 23M16 18C12 18 10 15 12 12C9 11 10 7 13 8C13 5 19 5 19 8C22 7 23 11 20 12C22 15 20 18 16 18Z" if mourn else Lily.STROKES["eye"]  # issue 11: stand up / the 평상
 		var verb := "긷기" if well and not host else "차 내기" if host else "차" if hearth else "찻자리" if seat else "숯" if kiln else "꾸미기" if deco else "등롱" if lamp else "운룡" if summon else "돌탑" if cairn else ("일어서기" if rest_spots.sitting() else "쉬기") if bench else "묵념" if mourn else "이야기"
 		Hud.put("use", "attr:data-slot", "action" if petting.label == "" else "side")
-		Hud.put("use", "attr:data-key", "E")
 		Hud.put("use", "attr:data-short", verb)
 		Hud.put("use", "attr:aria-label", verb)
 		Hud.put("use", "style:--mark", 'url("data:image/svg+xml,%s")' % ('<svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="black" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 32 32" stroke-width="1.7"><path d="%s"/></svg>' % mark).uri_encode())
@@ -2023,6 +2037,10 @@ func _stuck_watch() -> void:
 	if journey.is_empty():
 		return
 	var w := Acts.waiting(journey, player.ground)
+	var era := Acts.era(journey)
+	if era != _era_seen:  # stage20c: one line as an era begins
+		print("시대 %.1f: %s%d (닫힌 단계 %d)" % [elapsed, "" if _era_seen < 0 else "%d → " % _era_seen, era, int(w[0])])
+		_era_seen = era
 	if int(w[0]) != _news_step:
 		_news_step = int(w[0])
 		_news_t = elapsed
@@ -2030,11 +2048,16 @@ func _stuck_watch() -> void:
 		return
 	_news_t = elapsed
 	if str(w[1]) == "":
+		if _all_closed:
+			return
+		_all_closed = true  # stage20c: once (the ending runs on with nothing left to wait for)
 		print("막힘 %.1f: 시대 %d, 순서의 단계는 모두 닫힘" % [elapsed, Acts.era(journey)])
 	else:
 		print("막힘 %.1f: 시대 %d, %s 기다림 (%s)%s · 지금 %s, 섬 %d, 화면 %s" % [elapsed, Acts.era(journey), str(w[1]), str(w[2]), "" if (w[3] as Array).is_empty() else ", 열쇠에 모자란 것: " + ", ".join(PackedStringArray(w[3] as Array)), tour.label, player.ground, mode])
 
 
+var _era_seen := -1
+var _all_closed := false
 var _log_label := ""
 var _log_skips := 0
 

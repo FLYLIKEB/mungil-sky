@@ -1,7 +1,7 @@
 extends SceneTree
 ## autoplay.test.js-style golden check for systems/autoplay.gd and systems/coop.gd.
 ##   node tools/ref/tour-golden.mjs   (original modules → tools/golden/tour.json)
-##   godot --headless --path . --script res://tools/tour_check.gd [-- golden.json]
+##   godot --headless --path . --script res://tools/tour_check.gd [-- golden.json]   (default tour-acts.json; the original tour.json by argument)
 ## plans: same save, same island → same errands and cup. traces: the scripted
 ## world of tour-golden.mjs run() at 60 Hz; label, buttons and island must be
 ## identical every tick, positions within 1 mm. Prints one JSON line, exits 1 on
@@ -63,7 +63,7 @@ var failures: Array = []
 
 func _init() -> void:
 	var argv := OS.get_cmdline_user_args()
-	var path := argv[0] if argv.size() > 0 else "res://tools/golden/tour.json"
+	var path := argv[0] if argv.size() > 0 else "res://tools/golden/tour-acts.json"  # lead 2027-01-02: stage18 acts order by default; the original: -- res://tools/golden/tour.json
 	var golden: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 	Tour.load_world()
 	var report := {"baseline": golden.world.baseline}

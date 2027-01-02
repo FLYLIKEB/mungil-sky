@@ -1,6 +1,7 @@
 extends SceneTree
 ## Headless check for systems/tour (design/autoplay.md A1) with fake systems.
-##   godot --headless --path . --script res://tools/tour_ext_check.gd [-- res://tools/golden/tour-acts.json]
+##   godot --headless --path . --script res://tools/tour_ext_check.gd [-- res://tools/golden/tour.json]
+##   (default tour-acts.json, the plans as acts.json orders them; tour.json is the original's, before stage18)
 ## 1. off: tools/tour_check.gd must still pass (run it separately; ext null = original).
 ## 2. plans: on the 400 golden saves, ext on keeps the original errands (after acts.json, _after_acts) in the
 ##    original order (new labels only inserted), '출발' stays last.
@@ -140,8 +141,8 @@ class Fake:
 
 func _init() -> void:
 	Tour.load_world()
-	var path := "res://tools/golden/tour.json"
-	for a in OS.get_cmdline_user_args():  # -- res://tools/golden/tour-acts.json: the plans as stage18's acts.json orders them (lead 2027-01-02)
+	var path := "res://tools/golden/tour-acts.json"  # stage20e: the default is the acts golden (the old tour.json keeps 373/400: 이야기 before the first chapter)
+	for a in OS.get_cmdline_user_args():  # -- res://tools/golden/tour.json: the original's plans, before stage18's acts.json (lead 2027-01-02)
 		if a.ends_with(".json"):
 			path = a
 	var golden: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))

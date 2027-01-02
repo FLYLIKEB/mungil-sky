@@ -17,6 +17,17 @@ window.mgUi = (() => {
   addEventListener('pointerdown', (e) => touch(e.pointerType === 'touch'), true)
   addEventListener('keydown', () => touch(false), true)
   let send = null, stickId = null
+  // night-ui 18: a keycap in each button's corner, button id -> key from GameInput.BUTTONS (a lily
+  // petal goes by its data-pick). styles.css shows them only without touchInput.
+  let caps = {}
+  const cap = (b) => {
+    const v = caps[b.id] ?? caps[b.dataset.pick]
+    let k = b.querySelector(':scope>.mgCap')
+    if (!v) return k?.remove()
+    if (!k) { k = document.createElement('i'); k.className = 'mgCap'; k.setAttribute('aria-hidden', 'true'); b.append(k) }
+    if (k.textContent !== v) { k.textContent = v; k.classList.toggle('bar', v === '␣') }
+  }
+  const capIn = (el) => { if (el.matches('button')) cap(el); for (const b of el.querySelectorAll('button')) cap(b) }
   const canvas = () => document.getElementById('canvas')
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button')
@@ -49,13 +60,14 @@ window.mgUi = (() => {
   root.addEventListener('lostpointercapture', release)
   return {
     css(text) { style.textContent = text },
-    mount(html) { root.innerHTML = html },
+    mount(html) { root.innerHTML = html; capIn(root) },
+    caps(json) { caps = JSON.parse(json); capIn(root) },
     listen(f) { send = (...a) => f(...a) },
     put(id, prop, value) {
       const el = document.getElementById(id)
       if (!el) return
-      if (prop === 'text') el.textContent = value
-      else if (prop === 'html') el.innerHTML = value
+      if (prop === 'text') { el.textContent = value; capIn(el) }
+      else if (prop === 'html') { el.innerHTML = value; capIn(el) }
       else if (prop === 'hidden') el.hidden = !!value
       else if (prop === 'modal') { if (value && !el.open) el.showModal(); else if (!value && el.open) el.close() }
       else if (prop.startsWith('class:')) el.classList.toggle(prop.slice(6), !!value)
@@ -82,6 +94,7 @@ func _ready() -> void:
 
 
 func _on_screen(name: String) -> void:
+	_ui.caps(JSON.stringify(GameInput.caps()))  # night-ui 18
 	_ui.mount(FileAccess.get_file_as_string("res://ui/web/%s.html" % name) + (FileAccess.get_file_as_string("res://ui/web/garden_making.html") + FileAccess.get_file_as_string("res://ui/web/combat_turn.html") + FileAccess.get_file_as_string("res://ui/web/guest_tea.html") if name == "play" else ""))
 
 

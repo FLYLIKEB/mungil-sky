@@ -40,8 +40,6 @@ const PAGES := {
 }
 const TITLES := {"root": "", "nearby": "주변", "travel": "비행", "options": "설정", "life": "여정"}
 static var note := ""  # issue 3: the root page's line (VistaTea.stamps: the 찻자리 he has sat at, pictures only)
-# lily.js keys: the key hint under a petal (desktop)
-const KEYS := {"use": "E", "pet": "G", "jump": "␣", "guide": "F", "cut": "J", "roll": "K", "heavy": "L", "bond": "1", "tour": "P", "route": "Q", "trail": "M", "back": "R", "journal": "B", "animals": "Z", "hour": "T", "change": "C"}
 # Button ids game/soljae.gd answers today (its _on_pressed). Add an id here when its action is ported.
 const WORKS := ["tour", "hour", "sound", "music", "use", "jump", "bond", "bondPlay", "bondExit", "cut", "heavy", "roll", "help"]
 const NEARBY := {"bond": ["손 내밀기", "paw"], "bondPlay": ["날갯짓", "foot"], "use": ["살피기", "eye"], "cut": ["베기", "blade"], "roll": ["회피", "roll"], "heavy": ["강공", "blade"], "jump": ["점프", "jump"]}
@@ -143,6 +141,6 @@ func _show(kind: String) -> void:
 		var works: bool = PAGES.has(pid) or pid == "nearby" or pid in WORKS
 		var muted: bool = pid in ["sound", "music"] and str(it[1]).ends_with("끔")  # night-ui: 소리·음악 끔 shows as a struck-through mark (touch never sees the name)
 		var mark := glyph(it[2]).replace('"/></svg>', ' M5 27L27 5"/></svg>') if muted else glyph(it[2])
-		html += '<button id="pick-%s" data-pick="%s" style="--angle:%sdeg"%s%s%s>%s<span>%s</span></button>' % [pid, pid, i * 360.0 / items.size(), (' data-key="%s"' % KEYS[pid]) if KEYS.has(pid) else "", "" if works else ' class="off" disabled aria-disabled="true"', ' aria-pressed="false"' if muted else (' aria-pressed="true"' if pid in ["sound", "music"] else ""), mark, str(it[1]).xml_escape()]
+		html += '<button id="pick-%s" data-pick="%s" style="--angle:%sdeg"%s%s>%s<span>%s</span></button>' % [pid, pid, i * 360.0 / items.size(), "" if works else ' class="off" disabled aria-disabled="true"', ' aria-pressed="false"' if muted else (' aria-pressed="true"' if pid in ["sound", "music"] else ""), mark, str(it[1]).xml_escape()]
 	html += "</div>"
 	Hud.put("petals", "html", html)

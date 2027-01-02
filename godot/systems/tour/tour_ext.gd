@@ -126,6 +126,7 @@ func plan(tour: Tour, p: Object, j: Dictionary) -> void:
 	_wall = 0
 	_again = 0
 	_fresh()
+	var hurry := _hurry(j)
 	var add: Array[String] = []
 	if int(Tour._n(p.get("stage"))) >= 3:
 		for r: Array in TourTable.ROWS:
@@ -155,7 +156,7 @@ func plan(tour: Tour, p: Object, j: Dictionary) -> void:
 	# autoplay-story: now and then a swim with no errand — off the rim, along the shore
 	# beside the school, one dive, then the cliff (the quest rows bring their own 바다로).
 	landings += 1
-	if landings % FREE_SWIM == 0 and not coop and sea_off != _sea_key(tour) and not tour.tasks.has("바다로") and not add.has("바다로") and int(Tour._n(p.get("ground"))) >= 0:
+	if landings % FREE_SWIM == 0 and not hurry and not coop and sea_off != _sea_key(tour) and not tour.tasks.has("바다로") and not add.has("바다로") and int(Tour._n(p.get("ground"))) >= 0:
 		add.append_array(["바다로", "바다 헤엄", "벼랑 오르기"])
 	# autoplay-story: a sea errand waits to be asked for (or handed over) here: the original 이야기 visit talks.
 	var due: Variant = _ask("sea_reward", [j, tour.home])
@@ -168,6 +169,14 @@ func plan(tour: Tour, p: Object, j: Dictionary) -> void:
 	if tour.home == 0 and ride_lap != tour.laps and int(Tour._n(p.get("ground"))) == 0 and Tour._t(_ask("ride_ready", [])):
 		ride_lap = tour.laps
 		add.append("운룡")
+	if hurry:  # stage20c: the story has waited HURRY_AFTER visits: leave the chores done many times over, go on to the one it waits for
+		var keep: Array[String] = []
+		var cut: Array[String] = []
+		for l: String in add:
+			(cut if _chore(l) else keep).append(l)
+		if not cut.is_empty():
+			_record(tour, cut[0], "이야기 기다림: 잡일 %d개 건너뜀" % cut.size())
+		add = keep
 	_missing = ""
 	var end := tour.tasks.find("출발")
 	for l: String in add:
@@ -175,6 +184,38 @@ func plan(tour: Tour, p: Object, j: Dictionary) -> void:
 		if end >= 0:
 			end += 1
 	_acts(tour, j)
+
+
+var _calm := 0  # stage20c: plans since the story last closed a step (Acts.waiting)
+var _calm_closed := -1
+var _calm_ride := false  # the step waited for is the ride's (2-13): 운룡 stays
+const HURRY_AFTER := 3
+const CHORES := ["다원", "쉼 · ", "묵념 · ", "밤 · ", "달맞이 · ", "돌탑 · ", "숯 · ", "찻자리 · ", "물 긷기 · ", "꾸미기 · ", "제다 · 이어"]
+
+
+## stage20c: true once the same story step has waited HURRY_AFTER planned visits (not after the last step;
+## only with the story's systems connected, cast_due: the fakes of tools/tour_ext_check.gd run the full lap).
+func _hurry(j: Dictionary) -> bool:
+	if systems == null or not systems.has_method("cast_due"):
+		return false
+	var w := Acts.waiting(j)
+	if int(w[0]) != _calm_closed or str(w[1]) == "":
+		_calm_closed = int(w[0])
+		_calm = 0
+		return false
+	_calm += 1
+	_calm_ride = str(w[2]).contains("ride")
+	return _calm > HURRY_AFTER
+
+
+## stage20c: an ext errand that only repeats (bonds, garden, rests, the ride unless the story waits for it).
+func _chore(l: String) -> bool:
+	if bonding(l) or l == "운룡" and not _calm_ride:
+		return true
+	for k: String in CHORES:
+		if l.begins_with(k):
+			return true
+	return false
 
 
 ## stage18: the original errands that move the story wait for their time in acts.json (00-spine 9장):

@@ -225,7 +225,7 @@ func update(dt: float, p: Object, j: Dictionary, mode: String, narrating := fals
 	var phase := str(j.get("phase", ""))
 	if phase != "":
 		if phase == "build":
-			if _t(j.get("timber")) and Acts.open(j, "build", str(int(_n(j.get("build"))) + 1)):  # stage20a: the next stage not open yet (acts.json build, one an era) → leave; pressing on never ended
+			if _t(j.get("timber")) and (ext == null or Acts.open(j, "build", str(int(_n(j.get("build"))) + 1))):  # stage20a: the next stage not open yet (acts.json build, one an era) → leave; pressing on never ended. stage20c: with ext only, as its _acts (ext off = the original, tools/tour_check.gd)
 				_act("openHall", 1.35)
 			else:
 				_act("leave")

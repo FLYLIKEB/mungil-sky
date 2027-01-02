@@ -878,3 +878,11 @@ html #ruins strong {display:block;max-height:2em;animation:foldAway .6s 4s forwa
 #hud #tour[aria-pressed=true] {display:none}
 #hud.idle:not(.danger,.showGoal) #tour {opacity:.38}
 #introTour:active,#hud #tour:active {transform:scale(.91)}
+/* night-ui 18: a small keycap in a button's corner (web_layer.gd from GameInput.BUTTONS). Keyboard only: touchInput hides it. */
+.mgCap {display:none}
+html:not(.touchInput) #mgUi .mgCap {display:block !important;position:absolute;top:-5px;right:-5px;z-index:3;box-sizing:border-box;min-width:17px;height:17px;padding:0 4px;border:1px solid #e3c78bb8;border-radius:5px;background:#0b1c1fe8;box-shadow:0 1px 3px #04111466;color:#fff0c8;font:650 10px/15px system-ui,sans-serif;font-style:normal;letter-spacing:0;text-align:center;text-transform:none;text-shadow:none;white-space:nowrap;pointer-events:none}
+html:not(.touchInput) #mgUi .mgCap.bar {width:23px;color:transparent}
+#mgUi .mgCap.bar::before {content:'';position:absolute;left:5px;right:5px;bottom:4px;height:3px;border:1.5px solid #fff0c8;border-top:0}
+:where(#mgUi button:has(>.mgCap)) {position:relative}
+#mgUi button:has(>.mgCap) :is(kbd,.actionLabel>span>span),#choices button:has(>.mgCap)>span:first-child,#repairs button:has(>.mgCap)>span>span:first-child {display:none}
+@media(min-width:941px) and (pointer:fine){html:not(.touchInput) #hud #act button[data-slot]:not([data-key=""])::after {content:attr(data-short)}}
