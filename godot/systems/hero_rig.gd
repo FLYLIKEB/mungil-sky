@@ -9,17 +9,9 @@ extends RefCounted
 const CAPACITY := 22  # character.js traceBlade history
 const DOWN := Vector3(0, -1, 0)
 const FORWARD := Vector3(0, 0, 1)
-# expression.js moods: brow height, inner brow slope, lid aperture, corner lift, gaze, jaw.
-const MOODS := {
-	"rest": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-	"calm": [0.002, 0.0, -0.09, 0.004, 0.001, 0.0],
-	"joy": [0.007, -0.003, -0.43, 0.0115, 0.003, 0.0],
-	"surprise": [0.017, 0.002, 0.31, -0.004, 0.004, 0.005],
-	"worry": [0.006, 0.014, 0.08, -0.009, -0.002, 0.0],
-	"sad": [-0.003, 0.012, -0.46, -0.013, -0.006, 0.0],
-	"resolve": [-0.008, -0.013, -0.25, -0.003, 0.001, 0.0],
-	"pain": [-0.006, 0.013, -0.83, -0.016, -0.004, 0.004],
-}
+# expression.js moods (brow height, inner brow slope, lid aperture, corner lift, gaze, jaw): data/actors/mungil.json
+# "moods" (actor-studio: the 인물관 edits them; ActorFix.mood gives the owner's values when saved).
+const REST := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 # expression.js profiles (the two character.js heroes): eye plane, lip, half width, strength.
 const PROFILES := {"문길": [0.0, -0.132, 0.049, 1.0], "지우": [0.0, -0.132, 0.049, 0.89]}
 
@@ -63,6 +55,9 @@ var _pose: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var _active := false
 
 var _kids: Dictionary = {}  # node id -> child ids (manifest order = three order)
+var actor := "mungil"  # actor-studio: data/actors/<actor>.json (joints, states, moods) and its ActorFix layer
+var _joints: Dictionary = {}  # joint key -> node (ActorFix.bind, on the first correction)
+var _undo: Array = []  # ActorFix.apply: the corrected nodes' own pose, back on them before the next step
 var _baked: BakedScene
 
 
@@ -79,6 +74,7 @@ func _init(baked: BakedScene, rig := 0) -> void:
 				_kids[int(n.parent)] = []
 			(_kids[int(n.parent)] as Array).append(int(n.id))
 	companion = str(info.name) == "지우"
+	actor = "jiwoo" if companion else "mungil"
 	root = baked.rig_nodes[first]
 	var pv := _child(first, 0)
 	var tr := _child(pv, 0)
@@ -201,6 +197,8 @@ static func body(q: Player, extra: Dictionary = {}) -> Dictionary:
 func update(t: float, dt: float, state: String, j: Dictionary = {}) -> void:
 	if root == null:
 		return
+	if not _undo.is_empty():
+		ActorFix.restore(_undo)  # actor-studio: last frame's correction off again (the formula eases from its own pose)
 	var given := state
 	var climb := state == "climb" or bool(j.get("climb", false))
 	var swim := not climb and (state == "swim" or bool(j.get("swim", false)))
@@ -435,11 +433,36 @@ func update(t: float, dt: float, state: String, j: Dictionary = {}) -> void:
 			panel.rotation.x = 0.18 + 0.09 * sin(_stroke * 2.0 + s)
 			sleeve.rotation.x = 0.14 * cos(_stroke + s)
 		panel.rotation.z = s * (0.04 + 0.08 * evade + 0.045 * sweep * (1.0 if strike else 0.0))
+	_fix(["slash", "slash2", "slash3", "counter"][_attack - 1] if strike else state)  # actor-studio: the owner's correction over the formula
 	if strike:
 		_trace_blade(t, cut, heavy, counter)
 	if companion and pendant:  # companion.js update(): the jade drop on the pin
 		pendant.rotation.z = -0.23 + sin(t * 4.1) * 0.07
 		pendant.rotation.x = 0.35 + sin(t * 12.0) * 0.22 if given == "run" else (0.55 if given == "glide" else 0.06)
+
+
+## actor-studio: the owner's corrections for this state (data/actors, ActorFix) on the formula's pose.
+## Nothing saved: nothing touched. The 인물관's stage poses this same rig through update().
+func _fix(key: String) -> void:
+	if ActorFix.pose(actor, key).is_empty():
+		return
+	if _joints.is_empty():
+		_joints = ActorFix.bind(actor, joint)
+	_undo = ActorFix.apply(actor, key, _joints)
+
+
+## A definition's node path: "pivot", "head", "limbs.1.arm", "skirts.0" (the fields above).
+func joint(path: String) -> Node3D:
+	var p := path.split(".")
+	var v: Variant = get(p[0])
+	for i in range(1, p.size()):
+		if v is Array and int(p[i]) < (v as Array).size():
+			v = (v as Array)[int(p[i])]
+		elif v is Dictionary:
+			v = (v as Dictionary).get(p[i])
+		else:
+			return null
+	return v as Node3D if v is Node3D else null
 
 
 # --- traceBlade(): the blade wake in root space --------------------------------------
@@ -600,7 +623,7 @@ func express(mood: String, mouth: float, dt: float) -> void:
 	if not on and not _active:
 		return
 	_active = on
-	var target: Array = MOODS.get(mood if on else "rest", MOODS["rest"])
+	var target: Array = ActorFix.mood(actor if not ActorFix.def(actor).is_empty() else "mungil", mood if on else "rest", REST)  # actor-studio: data/actors moods (지우 shares expression.js's table)
 	var strength: float = _profile[3]
 	var blend := 1.0 - exp(-dt * 13.0) if on else 1.0
 	for i in _pose.size():

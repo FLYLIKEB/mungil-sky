@@ -133,6 +133,7 @@ var bridge: BrokenBridge  # 끊긴 백합교 자리 (systems/bridge)
 var war: WarTraces  # issue 12: 전쟁의 흔적 by the old bridgehead and the ferry-keeper's house (systems/war)
 var rest_spots: RestSpots  # issue 11: 쉬는 자리, the 평상 under a 처마 on 솔재 where he sits and looks out (systems/rest_spots)
 var ride: RidePlay  # ride-giant: 운룡, called from the 안개산 summit over the cloud sea (systems/ride)
+var actor_stage: ActorStage  # actor-studio: the studio's 인물관 stage (the game stops underneath while it is open)
 var haru: HaruArrival  # char-future-girl v3 (시안): 하루 and her time machine come down after a caption (systems/haru)
 var _actor := Wildlife.Actor.new()  # --replay=<animals.cjs trace>: the original's player, frame by frame
 
@@ -289,6 +290,7 @@ func _ready() -> void:
 	RenderingServer.global_shader_parameter_set(&"three_canopy_fade", float(Probe.value("canopy", "0" if Probe.active else "1")))  # tour-bond: probes keep the original picture
 	if OS.has_feature("web") or Probe.args.has("tune"):
 		add_child(Tune.new(self))  # tune.py live values (dev only, never saved)
+	actor_stage = ActorStage.attach(self)  # actor-studio: opened only by the studio (window.mgActors.cmd)
 	tour_animals = TourAnimals.new(wildlife, petting)  # A2: the tour bonds with B5's animals species by species
 	tour_animals.player = player
 	tour_animals.sea = sea  # autoplay-story: the sea errands' things, float and school for the tour
@@ -330,6 +332,8 @@ func _ready() -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if actor_stage and actor_stage.active:
+		return  # actor-studio: the stage takes the canvas
 	# autoplay-story: a touch or click on the game hands control back (main.js pointerdown stops the tour).
 	if tour.running and mode != "intro" and (e is InputEventScreenTouch or e is InputEventMouseButton) and e.is_pressed():
 		_toggle_tour(false)
@@ -1496,13 +1500,16 @@ func _catch_up(gap: float) -> float:
 ## web: main.js setInterval(…, 250) — while the tab is hidden the tour keeps going from the timer.
 func _on_wake(_args: Array) -> void:
 	var since := (Time.get_ticks_usec() - _frame_us) / 1e6
-	if _catching or not tour.running or not _clock.is_empty() or _fixed_fps or since - _ahead <= 0.23:
+	if _catching or not tour.running or not _clock.is_empty() or _fixed_fps or since - _ahead <= 0.23 or (actor_stage and actor_stage.active):
 		return
 	_catch_up(since - _ahead)
 	_ahead = since
 
 
 func _process(dt: float) -> void:
+	if actor_stage and actor_stage.active:  # actor-studio: the game holds still under the 인물관 (no clock, tour, save)
+		_frame_us = Time.get_ticks_usec()  # and no catch-up for the time spent there
+		return
 	if not _catching:  # Godot hands at most ~0.13 s per frame, so the gap is read from the clock
 		var now := Time.get_ticks_usec()
 		var gap := (now - _frame_us) / 1e6 - _ahead if _frame_us > 0 else 0.0

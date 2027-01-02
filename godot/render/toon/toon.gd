@@ -23,6 +23,9 @@ const KEYS := {
 	"toon.world": ["풍경에 툰을 적용하는 정도 (0 = 인물·동물만, 1 = 풍경도 똑같이)", 0.0, 1.0, 0.0],
 	"toon.face": ["얼굴(피부)에 남기는 툰 그늘 (0 = 평평하게 밝게, 1 = 몸과 같이)", 0.0, 1.0, 0.15],
 	"toon.skin": ["피부 그늘 색 (곱하기)", 0, 0, "f6d0c4"],
+	"toon.calm": ["그늘 빛 채도 상한 (주변광 색이 풀·사람을 물들이는 한도, 1 = 끔)", 0.0, 1.0, 0.6],
+	"toon.calm_white": ["흰 재질 그늘 빛 채도 상한 (흰 수염·흰 옷, 1 = 끔)", 0.0, 1.0, 0.3],
+	"toon.calm_tint": ["그늘 빛이 끌려가는 색 (맑은 하늘빛)", 0, 0, "a9d4ff"],
 	"rim.strength": ["가장자리 빛 선 세기 (인물·동물 실루엣 안쪽의 밝은 선, 0 = 없음)", 0.0, 3.0, 1.3],
 	"rim.width": ["빛 선 굵기 (0.02 = 아주 가늘게, 0.6 = 넓게)", 0.02, 0.6, 0.2],
 	"rim.sharp": ["빛 선 또렷함 (0 = 부드럽게 퍼짐, 1 = 칼같이)", 0.0, 1.0, 0.8],
@@ -53,6 +56,8 @@ static func _add_globals() -> void:
 		&"toon_face": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(0.15, 0.92, 0.63, 0.55)],
 		&"toon_rim": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(KEYS["rim.strength"][3], KEYS["rim.width"][3], KEYS["rim.sharp"][3], KEYS["rim.glow"][3])],
 		&"toon_rim_tint": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(1.0, 1.0, 1.0, 0.0)],
+		&"toon_calm_cap": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(KEYS["toon.calm"][3], KEYS["toon.calm_white"][3], 0.0, 0.0)],
+		&"toon_calm_tint": [RenderingServer.GLOBAL_VAR_TYPE_VEC3, _calm_tint(Color(KEYS["toon.calm_tint"][3]))],
 	}
 	for k: StringName in values:
 		var e: Array = values[k]
@@ -235,6 +240,18 @@ static func set_rim(strength: float, width: float, sharp: float, tint: Color, gl
 	var c := tint.srgb_to_linear()
 	RenderingServer.global_shader_parameter_set(&"toon_rim", Vector4(strength, width, sharp, glow))
 	RenderingServer.global_shader_parameter_set(&"toon_rim_tint", Vector4(c.r, c.g, c.b, world))
+
+
+## night-gfx 08: the shade light's cap (toon_calm_indirect) and the clear sky colour it pulls towards.
+static func set_calm(cap: float, white: float, tint: Color) -> void:
+	RenderingServer.global_shader_parameter_set(&"toon_calm_cap", Vector4(cap, white, 0.0, 0.0))
+	RenderingServer.global_shader_parameter_set(&"toon_calm_tint", _calm_tint(tint))
+
+
+static func _calm_tint(tint: Color) -> Vector3:
+	var c := tint.srgb_to_linear()
+	var v := Vector3(c.r, c.g, c.b)
+	return v / maxf(v.dot(Vector3(0.2126, 0.7152, 0.0722)), 1e-3)
 
 
 static func set_face(keep: float, skin: Color) -> void:

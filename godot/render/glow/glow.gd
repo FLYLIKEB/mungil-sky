@@ -38,6 +38,7 @@ static func install(baked: Node3D) -> void:
 		&"glow_vignette_shape": [RenderingServer.GLOBAL_VAR_TYPE_VEC2, Vector2(0.45, 0.6)],
 		&"taste_air": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ZERO],  # systems/taste
 		&"taste_clear": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(0, 0, 0, -1)],
+		&"taste_keep": [RenderingServer.GLOBAL_VAR_TYPE_FLOAT, float(Taste.KEYS["taste.keep"][3])],  # night-gfx 08
 	}
 	for k: StringName in values:
 		var e: Array = values[k]

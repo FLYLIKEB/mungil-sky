@@ -9,6 +9,8 @@ global uniform vec3 toon_ink;     // line colour (linear)
 global uniform vec4 toon_face;    // x: how much toon shade a face keeps (0 = flat bright), yzw: warm shade on skin (multiplier)
 global uniform vec4 toon_rim;     // rim light: strength, width (share of the grazing range), sharpness 0..1, glow (soft halo)
 global uniform vec4 toon_rim_tint; // rgb: colour multiplier on the sun and sky light (linear), a: share on the scenery
+global uniform vec4 toon_calm_cap;    // x: how coloured the ambient (shade) light may be, y: the same on white, zw unused (Tune toon.calm*)
+global uniform vec3 toon_calm_tint; // the light the cap pulls towards: a clear sky blue (linear, brightness 1)
 
 // TOON_K (defined per program by Toon): how much toon this material takes.
 #ifndef TOON_K
@@ -46,21 +48,25 @@ float toon_nl(float nl, float k) {
 	return mix(x, cel, clamp(k, 0.0, 1.0));
 }
 
-// night-gfx 06/07: how coloured a light may be (0 grey .. 1 one pure channel), brightness kept.
+// night-gfx 07/08: how far a light may stray from a clear sky light, brightness kept.
 // The studio's ambient sky (e.g. a deep blue) multiplies the hour's sky light per channel; on its own
-// that turns green grass teal and a white beard green-blue. The owner's colour still leads the hue,
-// it just cannot take over the surface: TOON_CALM on everything, less on white (TOON_CALM_WHITE).
-#define TOON_CALM 0.45
-#define TOON_CALM_WHITE 0.18
-vec3 toon_calm(vec3 c, float s_max) {
+// that turns green grass teal and a white beard green-blue. Past the cap (toon.calm, 1 = off) the light
+// is pulled towards toon.calm_tint (a clear pale blue: shade reads fresh green and light blue, not the
+// grey-brown a grey pull gave in 07). White surfaces take less (toon.calm_white) and a greyer pull.
+#define TOON_CALM (toon_calm_cap.x)
+#define TOON_CALM_WHITE (toon_calm_cap.y)
+vec3 toon_calm_to(vec3 c, float s_max, vec3 to) {
 	float hi = max(c.r, max(c.g, c.b));
 	float lo = min(c.r, min(c.g, c.b));
 	if (hi <= 1e-5 || 1.0 - lo / hi <= s_max)
 		return c;
 	float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-	// mix(grey, c, u) with lo'/hi' = 1 - s_max exactly
+	// mix(grey, c, u) with lo'/hi' = 1 - s_max exactly; the grey end is the tint at the same brightness
 	float u = s_max * l / max((1.0 - s_max) * hi - lo + s_max * l, 1e-5);
-	return mix(vec3(l), c, clamp(u, 0.0, 1.0));
+	return mix(to * l, c, clamp(u, 0.0, 1.0));
+}
+vec3 toon_calm(vec3 c, float s_max) {
+	return s_max >= 1.0 ? c : toon_calm_to(c, s_max, toon_calm_tint);
 }
 
 // White-ish albedo (beards, white clothes, paper): 1. Its light colour shows most, so it takes least.
@@ -73,7 +79,10 @@ float toon_white(vec3 albedo) {
 // The ambient part of the light, with its colour capped (the surface's own colour untouched).
 vec3 toon_calm_indirect(vec3 indirect, vec3 albedo) {
 	vec3 a = max(albedo, vec3(0.02));
-	return toon_calm(indirect / a, mix(TOON_CALM, TOON_CALM_WHITE, toon_white(albedo))) * a;
+	float w = toon_white(albedo);
+	if (mix(TOON_CALM, TOON_CALM_WHITE, w) >= 1.0)
+		return indirect;
+	return toon_calm_to(indirect / a, mix(TOON_CALM, TOON_CALM_WHITE, w), mix(toon_calm_tint, vec3(1.0), 0.6 * w)) * a;
 }
 
 // Rim light: a thin bright line just inside the silhouette (Fresnel that rises

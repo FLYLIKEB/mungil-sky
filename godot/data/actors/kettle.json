@@ -1,0 +1,90 @@
+{
+ "id": "kettle",
+ "name": "무쇠 주전자",
+ "kind": "사물",
+ "group": "사물",
+ "model": "assets/tea_tools/tool_kettle.glb (Blender tea_tools.py) + 풍로 tool_brazier.glb",
+ "rig": "kettle",
+ "binder": "VistaTea.kettle_pose (systems/vista/vista_tea.gd)",
+ "size": {
+  "height": 0.26,
+  "note": "풍로 위 주전자 몸통~손잡이 끝(m)"
+ },
+ "used": [
+  "야외 찻자리(솔재 벼랑, 약초섬 끝, 돌샘 벼랑, 안개산 다원)",
+  "달맞이 차"
+ ],
+ "axes": [
+  "앞뒤",
+  "돌기",
+  "기울기"
+ ],
+ "joints": {
+  "body": {
+   "name": "몸통",
+   "node": "kettle",
+   "limit": [
+    [
+     -30,
+     30
+    ],
+    [
+     -180,
+     180
+    ],
+    [
+     -15,
+     80
+    ]
+   ],
+   "group": "몸",
+   "move": [
+    -0.1,
+    0.15
+   ]
+  },
+  "bail": {
+   "name": "손잡이",
+   "node": "kettle_bail (주전자 glb 안)",
+   "limit": [
+    [
+     -10,
+     10
+    ],
+    [
+     -10,
+     10
+    ],
+    [
+     -100,
+     100
+    ]
+   ],
+   "group": "몸",
+   "pivot": [
+    0.0,
+    0.07,
+    0.0
+   ],
+   "dot": "mesh"
+  }
+ },
+ "missing": {
+  "lid": "뚜껑"
+ },
+ "missing_note": "뚜껑은 몸통과 한 덩어리라 따로 움직이지 않아요.",
+ "states": [
+  {
+   "id": "rest",
+   "name": "가만히"
+  },
+  {
+   "id": "boil",
+   "name": "끓음"
+  },
+  {
+   "id": "pour",
+   "name": "따르기"
+  }
+ ]
+}

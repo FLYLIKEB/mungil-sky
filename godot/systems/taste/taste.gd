@@ -24,11 +24,12 @@ const PASS_U := 100.0  # the pass: 안개산 island, past the 다원's back (Anh
 const PASS_AFTER := 1.2  # s of climbing there before it comes
 # Tune keys: [description, min, max, default].
 const KEYS := {
-	"taste.lost": ["흐린 세상 세기 (맑음 전 바램·흐림·흰 하늘을 함께 키우고 줄임, 0 = 흐림 없음)", 0.0, 2.0, 0.7],
-	"taste.fade": ["남은 바램 (맑음 뒤에도 남는 색 빠짐, 네 결 몫, 0 = 끔)", 0.0, 1.0, 0.16],
+	"taste.lost": ["흐린 세상 세기 (맑음 전 바램·흐림·흰 하늘을 함께 키우고 줄임, 0 = 흐림 없음)", 0.0, 2.0, 0.35],
+	"taste.fade": ["남은 바램 (맑음 뒤에도 남는 색 빠짐, 네 결 몫, 0 = 끔)", 0.0, 1.0, 0.1],
 	"taste.dull": ["맑음 전 바램 (맑음과 함께 돌아오는 색, 풀빛)", 0.0, 1.0, 0.4],
 	"taste.veil": ["먼 곳 흐림 (맑음 전 먼 산에 낀 뿌연 기운, 0 = 없음)", 0.0, 1.0, 0.8],
 	"taste.veil_far": ["흐림 거리 (m, 이만큼 먼 곳이 반쯤 흐림)", 10.0, 400.0, 35.0],
+	"taste.keep": ["바래도 볕은 그대로 (1 = 가까운 곳은 색만 바래고 밝기·명암은 그대로, 0 = 예전처럼 뿌옇게)", 0.0, 1.0, 1.0],
 	"taste.sky": ["흐린 하늘 (맑음 전 하늘이 희뿌연 정도)", 0.0, 1.0, 0.6],
 	"taste.return": ["맑아지는 시간 (초, 가까운 곳부터 먼 산까지 퍼짐)", 0.5, 10.0, 2.6],
 	"taste.mirror": ["물 비침 (맑은 잔에 하늘·얼굴이 비치는 세기)", 0.0, 1.0, 0.9],
@@ -96,6 +97,7 @@ static func num(k: String) -> float:
 static func tune(value: Callable) -> void:
 	for k: String in KEYS:
 		v[k] = value.call(k)
+	RenderingServer.global_shader_parameter_set(&"taste_keep", num("taste.keep"))
 
 
 # ---- save (j.taste: the five grains 0/1, cups, go = the island the cup showed or -1) ----------

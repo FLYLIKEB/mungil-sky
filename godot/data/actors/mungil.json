@@ -1,0 +1,633 @@
+{
+ "id": "mungil",
+ "name": "문길",
+ "kind": "사람",
+ "group": "주인공",
+ "gallery": "mungil",
+ "model": "구운 장면 character.js 문길 + 템플릿 부품(hero_tpl, hero_parts)",
+ "rig": "hero",
+ "binder": "HeroRig (systems/hero_rig.gd)",
+ "size": {
+  "height": 1.62,
+  "note": "hero.height 1일 때 발끝~정수리(m)"
+ },
+ "used": [
+  "솔재와 모든 섬: 플레이어",
+  "자동 여행",
+  "찻자리·물 긷기·숯 굽기·평상(이 자세 위에 그 자리의 손질이 얹힘)",
+  "대련·사냥"
+ ],
+ "axes": [
+  "앞뒤",
+  "돌기",
+  "옆"
+ ],
+ "joints": {
+  "body": {
+   "name": "몸 전체",
+   "node": "pivot",
+   "limit": [
+    [
+     -90,
+     90
+    ],
+    [
+     -180,
+     180
+    ],
+    [
+     -60,
+     60
+    ]
+   ],
+   "group": "몸",
+   "move": [
+    -0.6,
+    0.4
+   ],
+   "dot": "floor"
+  },
+  "spine": {
+   "name": "허리",
+   "node": "torso",
+   "limit": [
+    [
+     -35,
+     60
+    ],
+    [
+     -60,
+     60
+    ],
+    [
+     -35,
+     35
+    ]
+   ],
+   "group": "몸",
+   "dot_at": [
+    0,
+    0.26,
+    0
+   ]
+  },
+  "head": {
+   "name": "머리",
+   "node": "head",
+   "limit": [
+    [
+     -50,
+     45
+    ],
+    [
+     -80,
+     80
+    ],
+    [
+     -40,
+     40
+    ]
+   ],
+   "group": "몸",
+   "dot": "mesh",
+   "parent": "spine"
+  },
+  "upper_arm_l": {
+   "name": "왼팔",
+   "node": "limbs.1.arm",
+   "limit": [
+    [
+     -180,
+     70
+    ],
+    [
+     -90,
+     90
+    ],
+    [
+     -30,
+     180
+    ]
+   ],
+   "group": "팔",
+   "mirror": "upper_arm_r",
+   "parent": "spine"
+  },
+  "sleeve_l": {
+   "name": "왼소매",
+   "node": "limbs.1.sleeve",
+   "limit": [
+    [
+     -45,
+     45
+    ],
+    [
+     -20,
+     20
+    ],
+    [
+     -30,
+     30
+    ]
+   ],
+   "group": "옷",
+   "mirror": "sleeve_r",
+   "dot": "mesh",
+   "parent": "upper_arm_l"
+  },
+  "upper_leg_l": {
+   "name": "왼다리 위",
+   "node": "limbs.1.leg",
+   "limit": [
+    [
+     -120,
+     45
+    ],
+    [
+     -45,
+     45
+    ],
+    [
+     -20,
+     70
+    ]
+   ],
+   "group": "다리",
+   "mirror": "upper_leg_r",
+   "parent": "spine"
+  },
+  "lower_leg_l": {
+   "name": "왼다리 아래",
+   "node": "limbs.1.knee",
+   "limit": [
+    [
+     0,
+     160
+    ],
+    [
+     -10,
+     10
+    ],
+    [
+     -10,
+     10
+    ]
+   ],
+   "group": "다리",
+   "mirror": "lower_leg_r",
+   "parent": "upper_leg_l"
+  },
+  "pleat_l": {
+   "name": "왼바짓자락",
+   "node": "limbs.1.pleats",
+   "limit": [
+    [
+     -60,
+     60
+    ],
+    [
+     -20,
+     20
+    ],
+    [
+     -30,
+     30
+    ]
+   ],
+   "group": "옷",
+   "mirror": "pleat_r",
+   "dot": "mesh"
+  },
+  "skirt_l": {
+   "name": "왼 옷자락",
+   "node": "skirts.1",
+   "limit": [
+    [
+     -40,
+     80
+    ],
+    [
+     -20,
+     20
+    ],
+    [
+     -40,
+     40
+    ]
+   ],
+   "group": "옷",
+   "mirror": "skirt_r",
+   "dot": "mesh"
+  },
+  "upper_arm_r": {
+   "name": "오른팔",
+   "node": "limbs.0.arm",
+   "limit": [
+    [
+     -180,
+     70
+    ],
+    [
+     -90,
+     90
+    ],
+    [
+     -180,
+     30
+    ]
+   ],
+   "group": "팔",
+   "mirror": "upper_arm_l",
+   "parent": "spine"
+  },
+  "sleeve_r": {
+   "name": "오른소매",
+   "node": "limbs.0.sleeve",
+   "limit": [
+    [
+     -45,
+     45
+    ],
+    [
+     -20,
+     20
+    ],
+    [
+     -30,
+     30
+    ]
+   ],
+   "group": "옷",
+   "mirror": "sleeve_l",
+   "dot": "mesh",
+   "parent": "upper_arm_r"
+  },
+  "upper_leg_r": {
+   "name": "오른다리 위",
+   "node": "limbs.0.leg",
+   "limit": [
+    [
+     -120,
+     45
+    ],
+    [
+     -45,
+     45
+    ],
+    [
+     -70,
+     20
+    ]
+   ],
+   "group": "다리",
+   "mirror": "upper_leg_l",
+   "parent": "spine"
+  },
+  "lower_leg_r": {
+   "name": "오른다리 아래",
+   "node": "limbs.0.knee",
+   "limit": [
+    [
+     0,
+     160
+    ],
+    [
+     -10,
+     10
+    ],
+    [
+     -10,
+     10
+    ]
+   ],
+   "group": "다리",
+   "mirror": "lower_leg_l",
+   "parent": "upper_leg_r"
+  },
+  "pleat_r": {
+   "name": "오른바짓자락",
+   "node": "limbs.0.pleats",
+   "limit": [
+    [
+     -60,
+     60
+    ],
+    [
+     -20,
+     20
+    ],
+    [
+     -30,
+     30
+    ]
+   ],
+   "group": "옷",
+   "mirror": "pleat_l",
+   "dot": "mesh"
+  },
+  "skirt_r": {
+   "name": "오른 옷자락",
+   "node": "skirts.0",
+   "limit": [
+    [
+     -40,
+     80
+    ],
+    [
+     -20,
+     20
+    ],
+    [
+     -40,
+     40
+    ]
+   ],
+   "group": "옷",
+   "mirror": "skirt_l",
+   "dot": "mesh"
+  },
+  "sheath": {
+   "name": "칼집",
+   "node": "sheath",
+   "limit": [
+    [
+     -60,
+     60
+    ],
+    [
+     -30,
+     30
+    ],
+    [
+     -30,
+     30
+    ]
+   ],
+   "group": "옷",
+   "dot": "mesh"
+  }
+ },
+ "missing": {
+  "lower_arm_l": "왼팔 아래",
+  "lower_arm_r": "오른팔 아래",
+  "hand_l": "왼손",
+  "hand_r": "오른손",
+  "neck": "목",
+  "tail": "꼬리"
+ },
+ "missing_note": "팔은 어깨로만 움직여요(팔꿈치 없음). 손은 자세마다 바뀌고, 꼬리는 따로 움직여요.",
+ "states": [
+  {
+   "id": "idle",
+   "name": "서기"
+  },
+  {
+   "id": "run",
+   "name": "걷기·달리기",
+   "j": {
+    "speed": 4.2
+   }
+  },
+  {
+   "id": "drink",
+   "name": "차 마시기"
+  },
+  {
+   "id": "pick",
+   "name": "잎 따기"
+  },
+  {
+   "id": "calm",
+   "name": "달래기",
+   "timer": [
+    "soothe",
+    1.3,
+    1.9
+   ]
+  },
+  {
+   "id": "win",
+   "name": "기쁨"
+  },
+  {
+   "id": "hurt",
+   "name": "다침"
+  },
+  {
+   "id": "slash",
+   "name": "베기",
+   "timer": [
+    "slash",
+    0.38,
+    1.0
+   ],
+   "j": {
+    "combo": 1
+   }
+  },
+  {
+   "id": "slash2",
+   "name": "비껴 베기",
+   "state": "slash",
+   "timer": [
+    "slash",
+    0.38,
+    1.0
+   ],
+   "j": {
+    "combo": 2
+   }
+  },
+  {
+   "id": "slash3",
+   "name": "내려 베기",
+   "state": "slash",
+   "timer": [
+    "slash",
+    0.38,
+    1.1
+   ],
+   "j": {
+    "combo": 3
+   }
+  },
+  {
+   "id": "counter",
+   "name": "받아치기",
+   "state": "slash",
+   "timer": [
+    "slash",
+    0.38,
+    1.0
+   ],
+   "j": {
+    "counter": 1
+   }
+  },
+  {
+   "id": "dodge",
+   "name": "피하기",
+   "timer": [
+    "dodge",
+    0.42,
+    1.1
+   ]
+  },
+  {
+   "id": "glide",
+   "name": "활공"
+  },
+  {
+   "id": "dive",
+   "name": "떨어지기"
+  },
+  {
+   "id": "swim",
+   "name": "헤엄",
+   "j": {
+    "swim": true,
+    "speed": 1.6
+   }
+  },
+  {
+   "id": "climb",
+   "name": "오르기",
+   "j": {
+    "climb": true,
+    "speed": 1.2,
+    "wallYaw": 0.0
+   }
+  }
+ ],
+ "mood_axes": [
+  [
+   "눈썹 높이",
+   -0.02,
+   0.02
+  ],
+  [
+   "눈썹 안쪽",
+   -0.02,
+   0.02
+  ],
+  [
+   "눈 크기",
+   -1.0,
+   0.5
+  ],
+  [
+   "입꼬리",
+   -0.02,
+   0.02
+  ],
+  [
+   "눈동자",
+   -0.01,
+   0.01
+  ],
+  [
+   "입 벌림",
+   -0.002,
+   0.01
+  ]
+ ],
+ "moods": [
+  {
+   "id": "rest",
+   "name": "보통",
+   "v": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "calm",
+   "name": "차분",
+   "v": [
+    0.002,
+    0.0,
+    -0.09,
+    0.004,
+    0.001,
+    0.0
+   ]
+  },
+  {
+   "id": "joy",
+   "name": "기쁨",
+   "v": [
+    0.007,
+    -0.003,
+    -0.43,
+    0.0115,
+    0.003,
+    0.0
+   ]
+  },
+  {
+   "id": "surprise",
+   "name": "놀람",
+   "v": [
+    0.017,
+    0.002,
+    0.31,
+    -0.004,
+    0.004,
+    0.005
+   ]
+  },
+  {
+   "id": "worry",
+   "name": "걱정",
+   "v": [
+    0.006,
+    0.014,
+    0.08,
+    -0.009,
+    -0.002,
+    0.0
+   ]
+  },
+  {
+   "id": "sad",
+   "name": "슬픔",
+   "v": [
+    -0.003,
+    0.012,
+    -0.46,
+    -0.013,
+    -0.006,
+    0.0
+   ]
+  },
+  {
+   "id": "resolve",
+   "name": "다짐",
+   "v": [
+    -0.008,
+    -0.013,
+    -0.25,
+    -0.003,
+    0.001,
+    0.0
+   ]
+  },
+  {
+   "id": "pain",
+   "name": "아픔",
+   "v": [
+    -0.006,
+    0.013,
+    -0.83,
+    -0.016,
+    -0.004,
+    0.004
+   ]
+  }
+ ],
+ "moods_note": "expression.js 표정 값(눈썹 높이, 눈썹 안쪽 기울기, 눈꺼풀, 입꼬리, 눈동자, 턱). HeroRig.express()가 이 표를 읽는다."
+}

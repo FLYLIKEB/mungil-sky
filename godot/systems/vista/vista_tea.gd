@@ -242,32 +242,7 @@ func _ready() -> void:
 	_stream.material_override = WaterDraw.water_mat(Color(0.7, 0.72, 0.4), false)
 	_stream.visible = false
 	_scene.add_child(_stream)
-	_steam = CPUParticles3D.new()
-	_steam.amount = 14
-	_steam.lifetime = 1.6
-	_steam.emitting = false
-	var q := QuadMesh.new()
-	q.size = Vector2(0.1, 0.1)
-	var sm := StandardMaterial3D.new()
-	sm.albedo_texture = MakingStage._puff()  # a soft round puff, not a square
-	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	sm.vertex_color_use_as_albedo = true
-	q.material = sm
-	_steam.mesh = q
-	_steam.direction = Vector3.UP
-	_steam.spread = 12.0
-	_steam.gravity = Vector3(0, 0.25, 0)
-	_steam.initial_velocity_min = 0.12
-	_steam.initial_velocity_max = 0.22
-	_steam.scale_amount_min = 0.8
-	_steam.scale_amount_max = 2.2
-	var ramp := Gradient.new()
-	ramp.set_color(0, Color(1, 1, 1, 0.55))
-	ramp.set_color(1, Color(1, 1, 1, 0.0))
-	_steam.color_ramp = ramp
-	_steam.position = Vector3(0, 0.1, 0)
+	_steam = make_steam()  # actor-studio: the 인물관's kettle has the same steam
 	_kettle.add_child(_steam)
 	_sword = Node3D.new()
 	_sword.position = Vector3(0.36, 0.045, -0.35)
@@ -279,6 +254,66 @@ func _ready() -> void:
 	taste = Taste.new()
 	add_child(taste)
 	taste.build(tea)
+
+
+## The kettle's steam: soft round puffs rising from the lid.
+static func make_steam() -> CPUParticles3D:
+	var steam := CPUParticles3D.new()
+	steam.amount = 14
+	steam.lifetime = 1.6
+	steam.emitting = false
+	var q := QuadMesh.new()
+	q.size = Vector2(0.1, 0.1)
+	var sm := StandardMaterial3D.new()
+	sm.albedo_texture = MakingStage._puff()  # a soft round puff, not a square
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	sm.vertex_color_use_as_albedo = true
+	q.material = sm
+	steam.mesh = q
+	steam.direction = Vector3.UP
+	steam.spread = 12.0
+	steam.gravity = Vector3(0, 0.25, 0)
+	steam.initial_velocity_min = 0.12
+	steam.initial_velocity_max = 0.22
+	steam.scale_amount_min = 0.8
+	steam.scale_amount_max = 2.2
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1, 1, 1, 0.55))
+	ramp.set_color(1, Color(1, 1, 1, 0.0))
+	steam.color_ramp = ramp
+	steam.position = Vector3(0, 0.1, 0)
+	return steam
+
+
+## actor-studio: the kettle's states (data/actors/kettle.json): rest, boil (the steam), pour (tipped to the cup).
+## The formula's pose first, then the owner's correction (ActorFix; none saved = as before). The 인물관's
+## stage poses its kettle with this same function.
+static func kettle_pose(kettle: Node3D, steam: CPUParticles3D, state: String, dt: float) -> void:
+	steam.emitting = state == "boil" or state == "pour"
+	var tilt := lerpf(float(kettle.get_meta(&"tilt", 0.0)), 0.75 if state == "pour" else 0.0, minf(1.0, dt * 5.0))
+	kettle.set_meta(&"tilt", tilt)
+	if not kettle.has_meta(&"rest"):
+		kettle.set_meta(&"rest", kettle.position)
+	kettle.transform = Transform3D(Basis(Vector3(0, 0, 1), tilt), kettle.get_meta(&"rest") as Vector3)
+	if not kettle.has_meta(&"bail"):
+		kettle.set_meta(&"bail", kettle.find_child("kettle_bail", true, false))  # the Blender bail, under the imported glb's own root
+	var bail := kettle.get_meta(&"bail") as Node3D
+	if bail:
+		bail.transform = Transform3D.IDENTITY  # the Blender bail stands at its rest; a correction turns it on its lugs
+	if not ActorFix.pose("kettle", state).is_empty():
+		ActorFix.apply("kettle", state, {"body": kettle, "bail": bail})
+
+
+## The kettle's spout, where the stream leaves it (the kettle's own frame).
+const SPOUT := Vector3(-0.2, 0.06, 0)
+
+
+## The stream from the spout `lip` down into `into` (world points).
+static func pour_stream(stream: MeshInstance3D, lip: Vector3, into: Vector3) -> void:
+	var d := into - lip
+	stream.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())).scaled(Vector3(1, d.length(), 1)), lip + d * 0.5)
 
 
 ## A rolled mat and three stones where he has sat (the record, drawn).
@@ -322,6 +357,7 @@ func use(p: Object, j: Dictionary) -> bool:
 	_cup.visible = true
 	_mat.scale = Vector3(1, 1, 0.02)
 	_kettle.rotation = Vector3.ZERO
+	_kettle.set_meta(&"tilt", 0.0)  # kettle_pose's own tilt starts upright too
 	_sword.visible = str(j.get("sword", "")) != "melted"  # the sword he takes off (pose() hides the one on his belt); none once melted (8장)
 	end = DONE + taste.begin(j, "" if moon else k)  # 달맞이 차 stays as it was
 	_stand(p)
@@ -347,15 +383,13 @@ func update(dt: float, p: Object, j: Dictionary) -> void:
 	_stand(p)
 	_age += dt
 	_mat.scale = Vector3(1, 1, clampf(_age / LAY, 0.02, 1.0))  # the mat rolls out towards the edge
-	_steam.emitting = _age > KNEEL and _age < DRINK
 	var pour := _age > POUR and _age < DRINK - 0.4
-	_kettle.rotation.z = lerpf(_kettle.rotation.z, 0.75 if pour else 0.0, minf(1.0, dt * 5.0))
-	var lip := _at * (_kettle.position + Basis(Vector3(0, 0, 1), _kettle.rotation.z) * Vector3(-0.2, 0.06, 0))
+	kettle_pose(_kettle, _steam, "pour" if pour else ("boil" if _age > KNEEL and _age < DRINK else "rest"), dt)  # actor-studio: data/actors/kettle.json
+	var lip := _at * (_kettle.transform * SPOUT)
 	var into := _at * (_cup.position + Vector3(0, BOWL_FILL_Y, 0))
 	_stream.visible = pour and _kettle.rotation.z > 0.5
 	if _stream.visible:
-		var d := into - lip
-		_stream.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())).scaled(Vector3(1, d.length(), 1)), lip + d * 0.5)
+		pour_stream(_stream, lip, into)
 	if _age > POUR + 0.5:
 		_cup.get_node("tea").visible = true
 	_cup.visible = true  # systems/taste: the same bowl from the tray to his mouth and back (the rig's own cup stays hidden)

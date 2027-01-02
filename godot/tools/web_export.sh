@@ -14,6 +14,11 @@ mkdir "$LOCK" 2>/dev/null || { echo "another export is running ($LOCK)"; exit 1;
 BUILD="$(mktemp -d /tmp/mg-web-build.XXXXXX)"
 trap 'rm -rf "$BUILD" "$LOCK"' EXIT
 date +%H:%M > build_stamp.txt
+# actor-studio: the 인물관's saved corrections (studio-data/actors, read only) into the build as data/actors/fix. The game
+# next to the studio server reads them live anyway; this copy is for a build away from it (web/ on :8000, the mac app).
+ACT="$(dirname "$LIVE")/studio-data/actors"
+rm -rf data/actors/fix
+if ls "$ACT"/*.json >/dev/null 2>&1; then mkdir -p data/actors/fix && cp "$ACT"/*.json data/actors/fix/; fi
 log() { echo "[$(date +%H:%M:%S)] $*"; }
 
 # 1. smoke: the game scene loads and runs a few frames without script errors.
