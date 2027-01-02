@@ -35,7 +35,7 @@ var climbs := 0
 var garden: Array[String] = []
 var skipped: Array = []
 var tries := {}
-var sea_off := -1  # lap the sea was dropped on
+var sea_off := ""  # "lap/island" the sea was dropped on (stage20a: per island: 솔재's failed free swim dropped 이슬터's shard errand for every lap)
 var _lap := 0
 var _sub := 0
 var _left := 0
@@ -69,7 +69,7 @@ func reset() -> void:
 	garden = []
 	skipped = []
 	tries = {}
-	sea_off = -1
+	sea_off = ""
 	_lap = 0
 	_wet = false
 	_fresh()
@@ -155,7 +155,7 @@ func plan(tour: Tour, p: Object, j: Dictionary) -> void:
 	# autoplay-story: now and then a swim with no errand — off the rim, along the shore
 	# beside the school, one dive, then the cliff (the quest rows bring their own 바다로).
 	landings += 1
-	if landings % FREE_SWIM == 0 and not coop and sea_off != tour.laps and not tour.tasks.has("바다로") and not add.has("바다로") and int(Tour._n(p.get("ground"))) >= 0:
+	if landings % FREE_SWIM == 0 and not coop and sea_off != _sea_key(tour) and not tour.tasks.has("바다로") and not add.has("바다로") and int(Tour._n(p.get("ground"))) >= 0:
 		add.append_array(["바다로", "바다 헤엄", "벼랑 오르기"])
 	# autoplay-story: a sea errand waits to be asked for (or handed over) here: the original 이야기 visit talks.
 	var due: Variant = _ask("sea_reward", [j, tour.home])
@@ -223,7 +223,7 @@ func holds(tour: Tour, p: Object, j: Dictionary) -> bool:
 func _wanted(tour: Tour, l: String, add: Array[String]) -> bool:
 	if l == "길 열기" or tour.tasks.has(l) or add.has(l):
 		return false  # fights come from the original plan row (fights() widens it)
-	if TourTable.sea(l) and (coop or sea_off == tour.laps):
+	if TourTable.sea(l) and (coop or sea_off == _sea_key(tour)):
 		return false
 	var sp := TourTable.species(l)
 	return sp == "" or bonded.get(sp, -1) != tour.laps
@@ -286,9 +286,13 @@ func _fail(tour: Tour, why: String) -> Variant:
 	return null
 
 
+func _sea_key(tour: Tour) -> String:
+	return "%d/%d" % [tour.laps, tour.home]
+
+
 func _drop_sea(tour: Tour, why: String) -> void:
 	_record(tour, tour.label, why)
-	sea_off = tour.laps
+	sea_off = _sea_key(tour)
 	plunging = false
 	var keep: Array[String] = []
 	for l: String in tour.tasks:

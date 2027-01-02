@@ -34,6 +34,26 @@ func _hide() -> void:
 		Hud.put("teaStory", "hidden", true)
 
 
+## stage20: "say.<key>.<n>" -> [speaker, line]. A line is a new draft's id (acts.json new_lines, the story room's
+## text first), a story-room id (npc.x.n) or "화자　글" as the code wrote it.
+static func say_line(id: String) -> Array:
+	var d := Acts._load()
+	var spec: Dictionary = (d.get("say", {}) as Dictionary).get(id.get_slice(".", 1), {})
+	var items: Array = spec.get("lines", [])
+	var n := int(id.get_slice(".", 2))
+	var it := str(items[n]) if n < items.size() else ""
+	var text := it
+	if it.begins_with("new."):
+		var nl: Array = (d.get("new_lines", {}) as Dictionary).get(it, ["", "", ""])
+		text = str(nl[1]) + "　" + StoryLive.t(it, str(nl[2]))
+	elif it.begins_with("npc."):
+		text = StoryLive.t(it, "")
+	else:
+		text = StoryLive.swap(it)
+	var cut := text.find("　")
+	return [text.substr(0, cut), text.substr(cut + 1)] if cut > 0 else ["", text]
+
+
 ## narrative.js objective(). ponytail: questHint (quests.js) is not ported, a
 ## started quest shows "" until the quests bundle lands.
 static func objective(p: Player, j: Dictionary) -> String:
@@ -140,6 +160,14 @@ func update(dt: float, p: Player, j: Dictionary, mode: String, automatic: bool) 
 	for k: String in Acts._load().get("scene", {}):  # stage18: the moved scenes (crossing, green, ruins, floor, sword)
 		if k != "_" and Acts.open(j, "scene", k, i):
 			_add(k, true)
+	var says: Dictionary = Acts._load().get("say", {})
+	for k: String in says:  # stage20: a moved or new line as a caption, at an existing scene's time (acts.json say)
+		if k != "_" and Acts.ok(j, says[k].when as Array, i):
+			for n in (says[k].lines as Array).size():
+				_add("say.%s.%d" % [k, n], true)
+	for k: String in Acts._load().get("titles", {}):  # stage20: a cut scene's chapter title, alone, at an era's threshold
+		if k != "_" and scenes.has(k) and Acts.open(j, "titles", k, i):
+			_add("title." + k, true)
 	target = objective(p, j)
 	var foes: Array = j.get("foes", []) if j.get("foes") is Array else []
 	var fighting: bool = i >= 0 and i < foes.size() and foes[i] is Dictionary and foes[i].get("active", false)
@@ -152,14 +180,30 @@ func update(dt: float, p: Player, j: Dictionary, mode: String, automatic: bool) 
 			_hide()
 			return
 		seen[current] = true
-		var sc: Array = scenes[current]
-		chapter = sc[0]
-		var line: String = StoryLive.t("scene." + current, sc[2])
-		left = minf(8.0, maxf(3.8, 2.2 + line.length() * 0.095)) * (0.88 if automatic else 1.0)
-		reading = Sound.make_line(sc[1], line, left)
-		Hud.put("teaStoryTitle", "text", str(sc[0]) + "　·　" + str(sc[1]))
-		Hud.put("teaStoryLine", "text", line)
-	var live := StoryLive.t("scene." + current, scenes[current][2])
+		if current.begins_with("say."):
+			var said := say_line(current)
+			chapter = ""
+			left = minf(8.0, maxf(3.4, 2.0 + str(said[1]).length() * 0.095)) * (0.88 if automatic else 1.0)
+			reading = Sound.make_line(str(said[0]), str(said[1]), left)
+			reading.finished = str(said[1]) == ""  # a story-room line with no text in this build: passed over
+			Hud.put("teaStoryTitle", "text", str(said[0]))
+			Hud.put("teaStoryLine", "text", str(said[1]))
+		elif current.begins_with("title."):  # stage20: the title card only, no line and no voice
+			chapter = str(scenes[current.substr(6)][0])
+			left = 3.2
+			reading = Sound.make_line("", "", left)
+			reading.done = true  # nothing to read aloud
+			Hud.put("teaStoryTitle", "text", chapter)
+			Hud.put("teaStoryLine", "text", "")
+		else:
+			var sc: Array = scenes[current]
+			chapter = sc[0]
+			var line: String = StoryLive.t("scene." + current, sc[2])
+			left = minf(8.0, maxf(3.8, 2.2 + line.length() * 0.095)) * (0.88 if automatic else 1.0)
+			reading = Sound.make_line(sc[1], line, left)
+			Hud.put("teaStoryTitle", "text", str(sc[0]) + "　·　" + str(sc[1]))
+			Hud.put("teaStoryLine", "text", line)
+	var live := StoryLive.t("scene." + current, scenes[current][2]) if scenes.has(current) else str(reading.get("text", ""))
 	if live != str(reading.get("text", live)):  # edited in story.html while it shows
 		Audio.pause(reading)
 		reading = Sound.make_line(scenes[current][1], live, left)

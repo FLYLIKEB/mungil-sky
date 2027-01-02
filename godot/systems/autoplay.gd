@@ -225,7 +225,7 @@ func update(dt: float, p: Object, j: Dictionary, mode: String, narrating := fals
 	var phase := str(j.get("phase", ""))
 	if phase != "":
 		if phase == "build":
-			if _t(j.get("timber")):
+			if _t(j.get("timber")) and Acts.open(j, "build", str(int(_n(j.get("build"))) + 1)):  # stage20a: the next stage not open yet (acts.json build, one an era) → leave; pressing on never ended
 				_act("openHall", 1.35)
 			else:
 				_act("leave")
@@ -259,6 +259,14 @@ func update(dt: float, p: Object, j: Dictionary, mode: String, narrating := fals
 		_act("guide", 0.1)
 		return null
 	if _t(p.get("auto")):
+		if ext and g >= 0 and _stuck(p, dt):  # stage20a: the take-off walks straight at the next island and stalled on 솔재's well for good → a step aside
+			var to := Terrain.island(int(p.dest))
+			var side := Vector2(to.z - p.z, p.x - to.x).normalized() * (2.0 if _still_side else -2.0)
+			_still_side = not _still_side
+			p.x = float(p.x) + side.x
+			p.z = float(p.z) + side.y
+			_still_age = 0.0
+			ext.skipped.append({"lap": laps, "route": route, "home": home, "label": label, "why": "take-off stuck", "age": 3.0})
 		return null
 	if pending != null:
 		var flown: Dictionary = (pending as Dictionary).duplicate()
@@ -328,6 +336,9 @@ func update(dt: float, p: Object, j: Dictionary, mode: String, narrating := fals
 
 
 ## Moved less than 0.2 m for 3 s (ext safety nets).
+var _still_side := true  # stage20a: which way the take-off steps aside next
+
+
 func _stuck(p: Object, dt: float) -> bool:
 	var at_now := Vector2(p.x, p.z)
 	if at_now.distance_to(_still) > 0.2:

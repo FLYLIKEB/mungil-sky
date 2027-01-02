@@ -400,6 +400,7 @@ func _process(dt: float) -> void:
 	var p: Player = game.get("player")
 	if p.ride_glide and (p.ground >= 0 or p.swim or p.climb):
 		p.ride_glide = false  # landed: Flight's rescue rule is back
+		p.auto = false  # stage20a: the tour's glide (auto) ends here too; Flight only clears it on a new island, and the leap lands on 솔재, where it left (the tour waited on it for good)
 	var tour := game.get("tour") as Tour
 	if giant.riding():
 		if (_auto == "ride" and tour.running) or _scene == "gate":
@@ -687,10 +688,12 @@ func _gather_crowns() -> void:
 		_crowns.append([Vector3(float(tr.x), float(tr.y) + 0.68 * h, float(tr.z)), Vector3(r + 0.5, 0.39 * h + 0.6, r + 0.5)])
 
 
-## No talk, tea, making or held moment has the camera.
+## No talk, tea, making, held moment or spar has the camera.
 func _free_camera() -> bool:
+	var turn: Variant = game.get("turn")
 	return str(game.get("mode")) == "play" and (game.get("_talk") as Array).is_empty() and game.get("garden") == null \
-		and not bool(game.call(&"_held")) and str(_journey().get("phase", "")) == ""
+		and not bool(game.call(&"_held")) and str(_journey().get("phase", "")) == "" \
+		and (turn == null or str((turn as Object).get("phase")) == "")  # stage20: not over a duel (its story shot swung the spar into the clouds as a greeting ended)
 
 
 ## The glimpse's back at the cloud top within 110 m of him (the camera holds on it its first 5 s).

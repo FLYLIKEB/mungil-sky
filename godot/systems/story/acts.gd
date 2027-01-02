@@ -109,7 +109,11 @@ static func holds(j: Dictionary, cond: String, ground := -99, with_era := true) 
 		"ride":
 			return j.get("ride") is Dictionary and bool((j.ride as Dictionary).get("opened", false))
 		"ground":
-			return ground == -1 or ground == int(a)  # -1: any island (tools/acts_check.gd)
+			return ground == -2 or ground == int(a)  # -2: any island (tools/acts_check.gd). stage20: -1 is the air, not any
+		"air":
+			return ground == -2 or ground == -1  # stage20: on the wing between islands (묵-2's pages)
+		"has":
+			return Tour._flag(j, a, w[2] if w.size() > 2 else "")  # stage20: a dict flag, "has questTea 1"
 		"sea":
 			var s: Variant = j.get("sea")
 			var q: Variant = (s.get("quests", {}) as Dictionary).get(a) if s is Dictionary and s.get("quests") is Dictionary else null
@@ -125,3 +129,32 @@ static func holds(j: Dictionary, cond: String, ground := -99, with_era := true) 
 static func _in(j: Dictionary, key: String, id: String) -> bool:
 	var d: Variant = j.get(key)
 	return d is Dictionary and Tour._t((d as Dictionary).get(id))
+
+
+## stage20a: how far the save is along order.steps (00-spine 9장) and what it waits on: [closed steps, scene, close,
+## what its key still lacks]. The step named is the first open one not yet closed (the autoplay's next job); when none
+## is open, the first unclosed one and its key's missing words. [closed, "", "", []] when all are closed.
+static func waiting(j: Dictionary, ground := -99) -> Array:
+	var o: Variant = _load().get("order", {})
+	var steps: Array = (o as Dictionary).get("steps", []) if o is Dictionary else []
+	var closed := 0
+	var first: Array = []
+	var ready: Array = []
+	for s: Array in steps:
+		var close := str(s[2]) if s.size() > 2 else ""
+		if close == "" or holds(j, close, ground):
+			closed += 1 if close != "" else 0
+			continue
+		var key := str(s[1])
+		var w := key.split(" ")
+		var g: Variant = null if key == "-" else (gate(w[0]) if w.size() == 1 else gate(w[0], w[1]))
+		var unmet: Array = []
+		for c: Variant in (g as Array if g is Array else []):
+			if not holds(j, str(c), ground):
+				unmet.append(str(c))
+		if first.is_empty():
+			first = [str(s[0]), close, unmet]
+		if ready.is_empty() and unmet.is_empty():
+			ready = [str(s[0]), close, unmet]
+	var pick := ready if not ready.is_empty() else first
+	return [closed] + (pick if not pick.is_empty() else ["", "", []])

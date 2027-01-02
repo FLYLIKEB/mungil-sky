@@ -204,6 +204,8 @@ func _lines(q: Dictionary, items: Array) -> Array:
 		var n := str(it)
 		if n.contains("/"):  # autoplay-story (8장): "a.n/b.m" = a's line once a's meetings are all heard, else b's (소월's sub or 연이)
 			n = n.get_slice("/", 0) if finished(n.get_slice(".", 0)) else n.get_slice("/", 1)
+		if Acts.skip(_line_id(q, n)):
+			continue  # stage20: a line moved to another time (acts.json moved_from, e.g. 다온's memo to the merchant's ledger)
 		var e := _split(q, _line_id(q, n))
 		if str(e[1]) != "":
 			out.append(e)

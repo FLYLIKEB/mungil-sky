@@ -3,12 +3,12 @@
  "model": "res://assets/cast/haru_uniform_parts.glb",
  "riding": "res://assets/cast/haru_uniform_riding_parts.glb",
  "machine": "res://assets/cast/timemachine_parts.glb",
- "after": ["map", "crossing", "war", "potter", "floor", "host"],
+ "after": ["map", "crossing", "war", "say.mutter44.0", "floor", "host"],
  "lines": {
   "map": {"talk": ["haru.map.1", "haru.map.2", "haru.map.3"], "look": "haru.map.look"},
   "crossing": {"talk": ["haru.crossing.1", "haru.crossing.2", "haru.crossing.3"], "look": ""},
   "war": {"talk": ["haru.war.1", "haru.war.2", "haru.war.3"], "look": ""},
-  "potter": {"talk": ["haru.potter.1", "haru.potter.2", "haru.potter.3"], "look": ""},
+  "say.mutter44.0": {"talk": ["haru.potter.1", "haru.potter.2", "haru.potter.3"], "look": ""},
   "floor": {"talk": ["haru.floor.1", "haru.floor.2", "haru.floor.3"], "look": "haru.floor.look"},
   "host": {"talk": ["haru.host.1", "haru.host.2", "haru.host.3"], "look": "haru.host.look"}
  },

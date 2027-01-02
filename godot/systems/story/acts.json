@@ -30,7 +30,8 @@
     "host.2": ["heard mujin 4"],
     "mukyeon.1": ["heard yeoni 3"],
     "daon.1": ["era 4"],
-    "daon.2": ["era 4"],
+    "daon.2": ["era 4", "seen say.ledger.1"],
+    "potter.3": ["build 2"],
     "daon.3": ["era 4"],
     "sowol.1": ["era 4"],
     "sowol.2": ["era 4"],
@@ -54,6 +55,7 @@
     "floor": ["memory 5"],
     "sword": ["memory 4"]
   },
+  "titles": {"_": "stage20: 뺀 scene 줄(skip_lines)에 붙어 있던 장 제목을 줄 없이 시대의 문턱에 띄운다(글과 목소리 없이 제목만 3초). 키는 scenes.json의 장면, 값은 띄우는 때", "hands": ["era 4"], "clay": ["quest_done 2"], "roof": ["era 5"], "seat": ["era 6"], "forest": ["memory 5"], "together": ["heard sixth 1"]},
   "duel": {"_": "대련이 열리는 때", "oribe": ["sea shards got 3"], "yokai": ["memory 4"]},
   "ride": {"_": "운룡 (ride_story.json의 자리는 그대로, 조건만 여기)", "drink": ["heard sanha 3"], "dock": ["duel mujin", "heard mujin 4"], "gate": ["duel rikyu", "not truce drawn", "not truce waiting"]},
   "cloud": ["duel rikyu", "not truce drawn", "not truce waiting", "heard sanha 3", "heard mujin 4"],
@@ -77,6 +79,7 @@
   ],
   "skip_lines_": "뺄 줄 13 (lines-polish CHANGES 4-1). 키: scene.<id>, 또는 대화의 \"=화자　원문\"(lines.json과 같은 키). scene.truth는 소유자 결정(2027-01-02)으로 내지 않는다",
   "moved_from": {
+    "npc.daon.4": "stage20: 다-2. 다온의 둘째 만남에서 빠지고 솔재 상인 집에서 장부 뒷면의 메모로(say.ledger)",
     "_": "때를 옮긴 줄이 원래 자리에서 빠지는 것(새 자리는 meet·scene 칸). lines-polish CHANGES 4-1 '때와 자리를 옮길 줄'",
     "=요괴 다인　힘으로 얻은 기억도 네가 책임져야 할 기억이다.": "scene.sword와 같은 글. 5-6에 한 번만: 증언에서는 빠지고 scene.sword(증언 뒤)로 나온다"
   },
@@ -96,12 +99,26 @@
     "haru.potter": "못 함: 하루 4번(흙)을 new.4-4.mungil 뒤로 옮기려면 그 줄이 나올 자리(선반 앞)가 먼저 있어야 한다"
   },
   "screen": {
+    "다완에 니시오 말차를 내 보게. 거품이 한쪽으로 몰려도 괜찮아. 자네 손이 지나간 자리니까.": "다완에 니시오 말차를 내 보게.",
     "_": "감추거나(\"\") 바꿀 화면 글. 코드가 쓴 글 그대로가 키. lines-polish CHANGES 4-1",
     "화로에서 말차 선택 · 격불 7회 후 마시기": "",
     "오리베 녹유 찻사발 · 차의 지속 효과 10% 연장": "오리베 녹유 찻사발",
     "깨지지 않은 실패작 · 잎차 우림 시간 15% 단축": "깨지지 않은 실패작",
     "아버지의 편지 · 기력 회복 · 찻잎 +3": "아버지의 편지",
     "산길 신사": "관문 터"
+  },
+  "say": {
+    "_": "stage20: 자리가 없던 줄을 이미 있는 장면의 때에 자막으로(목소리와 함께). when = 띄우는 때, lines = new_lines의 id, 작업실 id(npc.x.n), 또는 코드에 있던 \"화자　글\". 본 것은 storySeen의 say.<키>.<n>",
+    "elder12": {"when": ["heard elder 1", "ground 0"], "lines": ["new.1-2.elder"]},
+    "yeoni25": {"when": ["heard shrine 1", "not heard sanha 1", "ground 0"], "lines": ["new.2-5.yeoni"]},
+    "ledger": {"when": ["heard daon 1", "ground 0"], "lines": ["npc.daon.4", "new.daon.merchant"]},
+    "foam": {"when": ["has questTea 1", "not quest_done 1", "ground 1"], "lines": ["후루타 오리베　거품이 한쪽으로 몰려도 괜찮아. 자네 손이 지나간 자리니까."]},
+    "mutter44": {"when": ["quest_done 2", "seen potter", "ground 2"], "lines": ["new.4-4.mungil"]},
+    "potter46": {"when": ["build 2", "ground 2"], "lines": ["new.4-6.potter"]},
+    "page_water": {"when": ["era 2", "air"], "lines": ["new.mukyeon.water"]},
+    "page_road": {"when": ["era 3", "air"], "lines": ["new.mukyeon.road"]},
+    "page_clay": {"when": ["era 4", "air"], "lines": ["new.mukyeon.clay"]},
+    "page_leaf": {"when": ["era 5", "air"], "lines": ["new.mukyeon.leaf"]}
   },
   "new_lines": {
     "_": "새 초안 줄 21 (CHANGES 5). [장면, 누가, 글, 상태]. 자리(id)만 있고 아직 나오는 곳은 없다. 글은 lines.json의 같은 id가 있으면 그것이 먼저다",
@@ -167,7 +184,8 @@
       ["빈-1 지도의 끝", "scene ruins", "seen ruins"],
       ["빈-1", "build 1", "build 1"],
       ["다-1 천에 싼 잔", "meet daon.1", "heard daon 1"],
-      ["다-2", "meet daon.2", "heard daon 2"],
+      ["다-2 장부 뒷면의 메모", "-", "seen say.ledger.1"],
+      ["다-4", "meet daon.2", "heard daon 2"],
       ["다-4 떫은 차", "meet daon.3", "heard daon 3"],
       ["상인: 셈을 닫는 날", "quest_done 0", "quest_done 0"],
       ["소-1", "meet sowol.1", "heard sowol 1"],

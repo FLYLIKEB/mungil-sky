@@ -54,6 +54,7 @@ const WALK_S := 6.0  # s a walker takes up the path
 const SIXTH_SIGN := 12.5  # s into the last shot when the signboard's new line shows
 const UP_FROM := Vector3(0.0, 0.0, 34.0)  # the path below the gate, in the 다원 frame (TourCast "below the 다원" → "gate")
 const UP_TO := Vector3(0.0, 0.0, 23.2)  # just outside the gate (z 19.5): the path shot sees them arrive
+var _kept_halo: Node3D = null  # stage20: the lamp glow that walks out with him (kept end)
 var _sixth_walkers: Array = []  # [node, from, to, delay] on the path
 var _sixth_away: Dictionary = {}  # id → its away state before the scene (the same person never in two places)
 const SIXTH_EYE := Vector3(0.5, 13.0, -25.0)  # the last shot's eye and aim in the 다원 frame (from the back yard's rise)
@@ -824,6 +825,8 @@ func _cast_after(g: int) -> Array:
 	for e: Array in QuestTalk.memory(g):
 		said[str(e[1])] = true
 	while not cast.finished(who):
+		if not Acts.meet(journey, who, int(cast.progress.get(who, 0)) + 1, player.ground):
+			return []  # stage20: that meeting waits for its time (acts.json meet, e.g. 도공's third after the kiln's stage)
 		var lines := cast.talk(who)
 		for e: Array in lines:
 			if not said.has(str(e[1])):
@@ -957,27 +960,32 @@ func _sixth_camera() -> void:
 			var mid := (_on_ground(xf * KEPT_MUNGIL) + _on_ground(xf * KEPT_GUEST)) * 0.5  # at their own ground (the slope falls away towards us)
 			var e := xf * KEPT_EYE
 			cam.global_position = Vector3(e.x, mid.y + 1.75, e.z)
-			cam.look_at(mid.lerp(_on_ground(xf * KEPT_MUNGIL), 0.6) + Vector3(0.0, 1.2, 0.0), Vector3.UP)  # on 문길, the guest's shoulder in the near edge
+			var rest := mid.lerp(_on_ground(xf * KEPT_MUNGIL), 0.6) + Vector3(0.0, 1.2, 0.0)
+			var him := Vector3(player.x, player.y + 1.2, player.z)
+			cam.look_at(him.lerp(rest, smoothstep(OUT_S * 0.7, OUT_S * 1.3, _sixth - SIXTH_WALK)), Vector3.UP)  # stage20: on him as he comes out of the gate, then settled on 문길 with the guest's shoulder in the near edge
 			return
 		elif _sixth >= SIXTH_WALK + ARRIVE:  # stage17: the three at the gate, together, from inside it looking down at them
 			eye = GATE_EYE
 			aim = GATE_AIM
-		cam.global_position = _on_ground(xf * eye) + Vector3(0.0, 2.0, 0.0)
-		cam.look_at(_on_ground(xf * aim) + Vector3(0.0, 1.0, 0.0), Vector3.UP)
+		cam.global_position = _on_ground(xf * eye) + Vector3(0.0, 1.45, 0.0)  # stage20: lower, at their shoulders (from 2 m the walkers sat high over empty grass)
+		cam.look_at(_on_ground(xf * aim) + Vector3(0.0, 1.15 if eye == PATH_EYE else GATE_LOOK_Y, 0.0), Vector3.UP)
 		return
 	cam.global_position = xf * SIXTH_EYE  # stage16: from the back yard's rise, where each room has its own window
 	cam.look_at(xf * SIXTH_AIM, Vector3.UP)
 
 
-const PATH_EYE := Vector3(3.2, 0.0, 21.0)  # beside the path just outside the gate, a 3/4 view down it (not through the gate posts)
+const PATH_EYE := Vector3(2.6, 0.0, 22.4)  # beside the path just outside the gate, a 3/4 view down it (not through the gate posts)
 const PATH_AIM := Vector3(-0.3, 0.0, 27.5)
 const BENCH_SHOT := 3.6  # stage19 (6-7): s on the empty bench before the tour goes up to the 구름문
 const ARRIVE := 7.4  # s after the path shot turns when the last walker has stopped at the gate (0.5 × 2 + WALK_S, a little over)
 const GATE_EYE := Vector3(0.35, 0.0, 18.4)  # inside the gate, just off its middle (a post and its lantern stand to either side), looking out at the three
 const GATE_AIM := Vector3(-0.2, 0.0, 24.0)
+const GATE_LOOK_Y := 0.85  # stage20: a little down the path, so the frame holds the dusk near the horizon as the path shot does (level, it filled with the dark zenith)
 const KEPT_EYE := Vector3(-1.4, 0.0, 27.6)  # over the guest's shoulder (he walks up past it into the frame), 문길's face beyond him
 const KEPT_MUNGIL := UP_TO + Vector3(2.2, 0.0, 0.8)  # 문길 out past the gate
 const KEPT_GUEST := UP_TO + Vector3(0.6, 0.0, 3.0)  # where the night guest stops, a step below him
+const KEPT_GATE := Vector3(0.9, 0.0, 19.9)  # stage20: in the gate, where his walk out begins
+const OUT_S := 2.8  # stage20: s for his walk out of the gate
 const KEPT_FOX := Vector3(3.0, 0.0, 22.6)  # behind and beside 문길, on the side away from the camera
 
 
@@ -1005,29 +1013,46 @@ func _sixth_ends() -> void:
 		body.add_child(scene.instantiate())
 		if living:
 			Cast._dress(body, living)
+		var legs := _stride_legs(body)  # stage20: the legs step under the robe (the body and its outline hull alike)
 		baked.get_parent().add_child(body)
 		if cast and not q.is_empty():
 			_sixth_away[who[i]] = bool(cast.away.get(who[i], false))
 			cast.set_away(who[i], true)
 		var side := (float(i) - (who.size() - 1) * 0.5) * 0.9
 		var to := UP_TO + Vector3(side, 0.0, 0.8 * i) + (Vector3(0.6, 0.0, 3.0) if not melted else Vector3.ZERO)  # the guest stops a step below 문길
-		_sixth_walkers.append([body, xf * (UP_FROM + Vector3(side * 0.6, 0.0, 1.3 * i)), xf * to, 0.5 * i])  # stage17: close together, one group
+		_sixth_walkers.append([body, xf * (UP_FROM + Vector3(side * 0.6, 0.0, 1.3 * i)), xf * to, 0.5 * i, legs])  # stage17: close together, one group
 		_sixth_lamps.append(body)
-	if not melted:  # 문길 goes out to meet the guest: past the gate, facing down the path, a lamp's glow beside him
-		var at := _on_ground(xf * KEPT_MUNGIL)
-		player.x = at.x
-		player.y = at.y
-		player.z = at.z
-		var down := xf.basis * Vector3(0.0, 0.0, 1.0)
-		player.heading = atan2(down.x, down.z)
-		var halo := _lamp_halo()
-		baked.get_parent().add_child(halo)
-		halo.global_position = at + xf.basis * Vector3(0.45, 1.1, 0.25)
-		_sixth_lamps.append(halo)
+	if not melted:  # 문길 goes out to meet the guest: through the gate, down the path, a lamp's glow beside him
+		_kept_halo = _lamp_halo()
+		baked.get_parent().add_child(_kept_halo)
+		_sixth_lamps.append(_kept_halo)
+		_kept_out(0.0)
+
+
+## stage20: 문길 walks out of the gate to where he waits (OUT_S s), his lamp's glow at his side; then stands.
+func _kept_out(tt: float) -> void:
+	var xf := Anhaesan.site()
+	var a := _on_ground(xf * KEPT_GATE)
+	var b := _on_ground(xf * KEPT_MUNGIL)
+	var k := smoothstep(0.0, 1.0, clampf(tt / OUT_S, 0.0, 1.0))
+	var at := _on_ground(a.lerp(b, k))
+	var step := (b - a) / OUT_S * 1.5 * (1.0 - absf(2.0 * k - 1.0)) if tt < OUT_S else Vector3.ZERO  # smoothstep's speed, for the stride
+	player.x = at.x
+	player.y = at.y
+	player.z = at.z
+	player.vx = step.x
+	player.vz = step.z
+	var down := xf.basis * Vector3(0.0, 0.0, 1.0)
+	var go := (b - a).normalized()
+	player.heading = atan2(go.x, go.z) if tt < OUT_S * 0.85 else lerp_angle(atan2(go.x, go.z), atan2(down.x, down.z), smoothstep(OUT_S * 0.85, OUT_S * 1.1, tt))
+	if is_instance_valid(_kept_halo):
+		_kept_halo.global_position = at + xf.basis * Vector3(0.45, 1.1, 0.25)
 
 
 func _sixth_walk() -> void:
 	var tt := _sixth - SIXTH_WALK
+	if is_instance_valid(_kept_halo) and tt < OUT_S * 1.2:
+		_kept_out(tt)
 	for w: Array in _sixth_walkers:
 		var n: Node3D = w[0]
 		if not is_instance_valid(n):
@@ -1036,10 +1061,81 @@ func _sixth_walk() -> void:
 		var a: Vector3 = w[1]
 		var b: Vector3 = w[2]
 		var face := b - a
-		gait(n, _on_ground(a.lerp(b, k)), atan2(face.x, face.z), a.distance_to(b) * k, 1.0 if k > 0.0 and k < 1.0 else 0.0)
+		var moving := 1.0 if k > 0.0 and k < 1.0 else 0.0
+		gait(n, _on_ground(a.lerp(b, k)), atan2(face.x, face.z), a.distance_to(b) * k, moving)
+		var swing := cos(a.distance_to(b) * k / STEP * PI) * moving  # the legs apart as the body is lowest (gait's bob)
+		for mi: MeshInstance3D in w[4]:
+			if is_instance_valid(mi):
+				mi.set_blend_shape_value(0, maxf(0.0, swing))
+				mi.set_blend_shape_value(1, maxf(0.0, -swing))
 
 
 const STEP := 0.62  # m a step
+const STRIDE := 0.22  # stage20: m the foot reaches ahead (and the other back) at the hem, fading to nothing at the knee
+const KNEE := 0.34  # of the body's height: above it the robe does not move with the legs
+static var _strided: Dictionary = {}  # mesh -> the same mesh with two leg blend shapes
+
+
+## stage20: the one-piece cast bodies get their legs: every mesh under n (the robe and its toon hull) is swapped for a
+## copy with two blend shapes, left foot ahead and right foot ahead. Below the knee a vertex moves along the body's
+## forward (+Z) by its side (x), the most at the hem. Returns the mesh instances to drive.
+static func _stride_legs(n: Node3D) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	var all: Array[Node] = n.find_children("*", "MeshInstance3D", true, false)
+	var box := AABB()
+	for m: Node in all:
+		var mi := m as MeshInstance3D
+		if mi.mesh and mi.name != &"toon hull":
+			box = box.merge(mi.mesh.get_aabb()) if box.size != Vector3.ZERO else mi.mesh.get_aabb()
+	for m: Node in all:
+		var mi := m as MeshInstance3D
+		if mi.mesh == null or mi.mesh.get_surface_count() == 0:
+			continue
+		if not _strided.has(mi.mesh):
+			_strided[mi.mesh] = _stride_mesh(mi.mesh, box)
+		var mesh: ArrayMesh = _strided[mi.mesh]
+		if mesh == null:
+			continue
+		var over: Array[Material] = []
+		for k in mi.mesh.get_surface_count():
+			over.append(mi.get_surface_override_material(k))
+		mi.mesh = mesh
+		for k in mini(over.size(), mesh.get_surface_count()):
+			if over[k]:
+				mi.set_surface_override_material(k, over[k])
+		out.append(mi)
+	return out
+
+
+static func _stride_mesh(mesh: Mesh, box: AABB) -> ArrayMesh:
+	var knee := box.position.y + box.size.y * KNEE
+	var mid := box.get_center().x
+	var out := ArrayMesh.new()
+	out.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED  # the shapes are whole targets (RELATIVE would add them to the body: it swelled each step)
+	out.add_blend_shape(&"left ahead")
+	out.add_blend_shape(&"right ahead")
+	for s in mesh.get_surface_count():
+		var a := mesh.surface_get_arrays(s)
+		var pos: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var shapes: Array = []
+		for side: float in [1.0, -1.0]:
+			var moved := pos.duplicate()
+			for i in moved.size():
+				var v := moved[i]
+				if v.y < knee:
+					var low := (knee - v.y) / maxf(knee - box.position.y, 0.01)
+					var leg := clampf((v.x - mid) / 0.06, -1.0, 1.0)  # which leg; the middle of the hem barely moves
+					moved[i] = v + Vector3(0.0, 0.0, STRIDE * low * leg * side)
+			var b: Array = []
+			b.resize(Mesh.ARRAY_MAX)
+			b[Mesh.ARRAY_VERTEX] = moved
+			if a[Mesh.ARRAY_NORMAL] != null:
+				b[Mesh.ARRAY_NORMAL] = a[Mesh.ARRAY_NORMAL]
+			if a[Mesh.ARRAY_TANGENT] != null:
+				b[Mesh.ARRAY_TANGENT] = a[Mesh.ARRAY_TANGENT]
+			shapes.append(b)
+		out.add_surface_from_arrays(mesh.surface_get_primitive_type(s), a, shapes)
+	return out
 ## stage17: a walk for the one-piece cast bodies (no bones): two bobs a stride, the weight rolling from foot to
 ## foot, a small lean into the slope and the robe settling on each footfall (a squash). `gone` = metres walked.
 static func gait(n: Node3D, at: Vector3, yaw: float, gone: float, moving: float) -> void:
@@ -1061,6 +1157,9 @@ func _continue() -> void:
 		for l: Node3D in _sixth_lamps:
 			l.queue_free()
 		_sixth_lamps.clear()
+		_kept_halo = null
+		player.vx = 0.0
+		player.vz = 0.0
 		_sixth_walkers.clear()
 		for id: String in _sixth_away:
 			cast.set_away(id, bool(_sixth_away[id]))
@@ -1154,6 +1253,9 @@ func _next_line() -> void:
 	Hud.put("lesson", "hidden", true)
 	var entry := _shown(raw)
 	_glance = 0.0 if cast and str(entry[0]) == "문길" and str(entry[1]) == str(cast._split(cast.person("sanha"), "npc.sanha.2")[1]) else -1.0
+	if not _heard_lines.has(str(entry[1])):
+		_heard_lines[str(entry[1])] = true
+		_news_t = elapsed  # stage20a: a new line is news for the 막힘 watch
 	if Probe.value("tourlog") == "1":
 		print("TALK %.1f %s｜%s" % [elapsed, entry[0], entry[1]])
 	Hud.put("speaker", "text", str(entry[0]))
@@ -1486,6 +1588,8 @@ func _process(dt: float) -> void:
 		lily.update(dt, tour.running)
 		if Probe.value("tourlog") == "1" and tour.running:
 			_tour_log()
+		if tour.running:
+			_stuck_watch()
 		if turning:
 			Journey.update_exits(player, journey, dt)  # the duel holds the real-time fight; a beaten animal still walks off
 		elif combat:
@@ -1623,8 +1727,8 @@ func _process(dt: float) -> void:
 			var f: Dictionary = Tour.world.places[3].fire
 			var fire := Vector3(float(f.x), float(f.y), float(f.z))
 			var drift := smoothstep(0.0, BENCH_SHOT, _bench_shot)
-			cam.global_position = fire + Vector3(1.3 - 0.3 * drift, 2.1, 2.4 - 0.3 * drift)  # past the warm kettle (near) to his end of the bench (far), now empty
-			cam.look_at(fire + Vector3(-0.9, 0.45, -1.4), Vector3.UP)
+			cam.global_position = fire + Vector3(0.2 - 0.3 * drift, 2.7, 3.4 - 0.3 * drift)  # past the kettle (small, near) to his end of the bench (far), now empty; stage20: higher and back
+			cam.look_at(fire + Vector3(-1.6, 0.5, -1.4), Vector3.UP)  # stage20: aimed left of the kettle, the water jar out past the right edge
 		elif _glance >= 0.0 and not _talk.is_empty() and rig != null:  # stage19 (2-7): 문길's eye goes down to his own sword
 			var fwd := Vector3(sin(player.heading), 0.0, cos(player.heading))
 			var hilt := rig.hilt.global_position
@@ -1894,6 +1998,30 @@ func _jj() -> Dictionary:
 	return j if journey.is_empty() or _now >= 0.0 or not _replay.is_empty() else journey
 
 
+var _heard_lines: Dictionary = {}  # stage20a: line texts shown this run
+var _news_t := 0.0  # stage20a: elapsed at the last new line or order step
+var _news_step := -1
+const STUCK_S := 180.0
+
+
+## stage20a: the autoplay's safety line. 180 s of game time with no new line and no new order step (acts.json
+## order.steps) prints "막힘: <era>, <what it waits for>" once a window. It does not push the story on.
+func _stuck_watch() -> void:
+	if journey.is_empty():
+		return
+	var w := Acts.waiting(journey, player.ground)
+	if int(w[0]) != _news_step:
+		_news_step = int(w[0])
+		_news_t = elapsed
+	if elapsed - _news_t < STUCK_S:
+		return
+	_news_t = elapsed
+	if str(w[1]) == "":
+		print("막힘 %.1f: 시대 %d, 순서의 단계는 모두 닫힘" % [elapsed, Acts.era(journey)])
+	else:
+		print("막힘 %.1f: 시대 %d, %s 기다림 (%s)%s · 지금 %s, 섬 %d, 화면 %s" % [elapsed, Acts.era(journey), str(w[1]), str(w[2]), "" if (w[3] as Array).is_empty() else ", 열쇠에 모자란 것: " + ", ".join(PackedStringArray(w[3] as Array)), tour.label, player.ground, mode])
+
+
 var _log_label := ""
 var _log_skips := 0
 
@@ -2090,7 +2218,7 @@ func _hero_state() -> String:
 	if (ph != "" and ph != "build") or mode == "closet":
 		return "idle"
 	if mode == "end":
-		return "win"
+		return "run" if _sixth >= SIXTH_WALK and player.speed() > 0.25 else "win"  # stage20: his walk out of the gate (kept end)
 	for k: String in ["slash", "dodge"]:
 		if Tour._t(journey.get(k)):
 			return k

@@ -128,6 +128,9 @@ static func chapter(i: int) -> String:
 	return str(MEMORIES[i][1]) if MEMORIES.has(i) else ""
 
 
+static var _sheathed := false  # stage20: conversation() asked from the peace branch, just after the sword is put up
+
+
 ## story.js conversation(j): the guest at the rebuilt hall (truce, promise, the name).
 static func conversation(j: Dictionary) -> Array:
 	var host := "센리큐" if Tour._t(j.get("introduced")) else "평상의 노인"
@@ -140,11 +143,15 @@ static func conversation(j: Dictionary) -> Array:
 	if truce == "peace":
 		j.truce = ""
 		var out: Array = [[host, "이젠 물소리가 들리는군. 자네가 다시 내어 준 이 한 잔, 잊지 않겠네."]]
+		_sheathed = true
 		out.append_array(conversation(j))
+		_sheathed = false
 		return out
 	if str(j.get("style", "")) != "open":
 		return [["연이", "네가 다리를 잘랐을 때 가장 무서웠던 건, 네가 평생 그 칼을 내려놓지 못할까 봐서였어."],
 			["연이", "내일은 돌샘에 같이 가자. 그날 노를 저었던 아이들이 차를 배우러 온대."]]
+	if Tour._t(j.get("introduced")) and not _sheathed:
+		return []  # stage20: after his name, an ordinary word to him says nothing (npc.rikyu.18 below is the sheathed sword's line, once; 총괄 결정)
 	if Tour._t(j.get("introduced")):
 		return [["센리큐", "오늘은 누구와 마실 텐가. 그 사람 앉을 자리에 먼저 앉아 보게. 여기서 보이는 게 거기서는 안 보이기도 하니."]]
 	if not j.has("promise"):
