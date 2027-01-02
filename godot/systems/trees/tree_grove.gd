@@ -184,13 +184,13 @@ func _patch_island(kinds: Dictionary) -> bool:
 func _make_material() -> void:
 	var code := _island.shader.code
 	var pre := "uniform sampler2D tree_atlas : filter_linear_mipmap, repeat_disable;\nuniform float tree_sway = 1.0;\nuniform float tree_flutter = 1.0;\nuniform float tree_leaf = 1.0;\nuniform float tree_cut = 0.5;\nuniform float tree_cherry = 1.0;\n"
-	code = code.insert(code.find("\nuniform ") + 1, pre)
+	code = code.insert(code.find("\nuniform ") + 1, pre + CameraClear.GLSL)
 	# cards: CUSTOM2 = (card centre, 1 + flutter phase); grow them about their centre and let them flutter
 	code = code.replace("void vertex() {\n", "void vertex() {\n\tif (CUSTOM2.w > 0.5) {\n\t\tVERTEX = CUSTOM2.xyz + (VERTEX - CUSTOM2.xyz) * tree_leaf;\n\t\tVERTEX += NORMAL * (0.055 * tree_flutter * min(1.0, CUSTOM1.z * 6.0) * sin(groveClock * 3.3 + fract(CUSTOM2.w) * 6.2832 + VERTEX.y * 0.9));\n\t}\n")
 	# cherry blossoms (COLOR.a < 1): pink toward white at the same brightness, never toward grey
 	code = code.replace(" vColor.rgb *= color;\n", " vColor.rgb *= color;\n if (COLOR.a < 0.75) vColor.rgb = max(vec3(0.0), mix(vec3(max(vColor.r, max(vColor.g, vColor.b))), vColor.rgb, tree_cherry));\n")
 	code = code.replace("float flex = CUSTOM1.z;", "float flex = CUSTOM1.z * tree_sway;")
-	code = code.replace("void fragment() {\n", "void fragment() {\n\tvec4 t3_leaf = texture(tree_atlas, UV);\n\tif (t3_leaf.a < tree_cut) discard;\n")
+	code = code.replace("void fragment() {\n", "void fragment() {\n\tvec4 t3_leaf = texture(tree_atlas, UV);\n\tif (t3_leaf.a < tree_cut) discard;\n\t" + CameraClear.DISCARD + "\n")
 	code = code.replace("diffuseColor *= vColor;", "diffuseColor *= vColor;\n diffuseColor.rgb *= t3_leaf.rgb * 1.18;")
 	code = code.replace("normal *= faceDirection;", "normal *= (UV.y < 0.5 ? 1.0 : faceDirection);")  # leaf cards: one soft normal both sides
 	var sh := Shader.new()
@@ -198,6 +198,7 @@ func _make_material() -> void:
 	_mat = _island.duplicate() as ShaderMaterial
 	_mat.shader = sh
 	_mat.set_shader_parameter(&"tree_atlas", load(ATLAS) as Texture2D)
+	CameraClear.watch(_mat)
 	for e: Array in baked._moving.filter(func(x: Array) -> bool: return x[0] == _island):
 		baked._moving.append([_mat, e[1], e[2], e[3]])
 	baked._all.append(_mat)

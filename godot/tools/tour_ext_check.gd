@@ -2,7 +2,7 @@ extends SceneTree
 ## Headless check for systems/tour (design/autoplay.md A1) with fake systems.
 ##   godot --headless --path . --script res://tools/tour_ext_check.gd [-- res://tools/golden/tour-acts.json]
 ## 1. off: tools/tour_check.gd must still pass (run it separately; ext null = original).
-## 2. plans: on the 400 golden saves, ext on keeps the original errands in the
+## 2. plans: on the 400 golden saves, ext on keeps the original errands (after acts.json, _after_acts) in the
 ##    original order (new labels only inserted), '출발' stays last.
 ## 3. lap: a finished save runs one whole circuit; the new labels come in table
 ##    order; state() shows the bonds, sea, climbs and garden.
@@ -189,7 +189,7 @@ func _plans(cases: Array) -> Dictionary:
 		tour.ext = TourExt.new(Fake.new(p, ""))
 		tour.toggle(p, true)
 		tour.plan(p, (c.save.j as Dictionary).duplicate(true))
-		var want: Array = c.tasks
+		var want: Array = _after_acts(c.tasks, p.home, tour.ext, c.save.j)
 		if not want.has("길 열기") and tour.tasks.has("길 열기"):
 			# Intended (§1 #5): after the chapter islands 2 and 5 fight too, so the
 			# "nothing else to do" walk (산길 탐방) is no longer added there.
@@ -214,6 +214,16 @@ func _plans(cases: Array) -> Dictionary:
 	if kept != cases.size():
 		failures.append({"plans_kept": kept, "of": cases.size()})
 	return {"cases": cases.size(), "original_order_kept": kept, "labels_added": added, "fights_widened": widened}
+
+
+## stage20: the original's errands as the ext lets them through acts.json (TourExt._acts): a 재건, 답례,
+## 손님 or 찻길의 기억 held for its era is not lost, and a memory the era opens comes before 출발.
+func _after_acts(tasks: Array, home: int, ext: TourExt, j: Dictionary) -> Array:
+	var t := Tour.new(func(_id: String) -> void: pass)
+	t.home = home
+	t.tasks.assign(tasks)
+	ext._acts(t, (j as Dictionary).duplicate(true))
+	return t.tasks
 
 
 ## One lap from the finished save with one fault.

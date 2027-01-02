@@ -46,6 +46,36 @@ float toon_nl(float nl, float k) {
 	return mix(x, cel, clamp(k, 0.0, 1.0));
 }
 
+// night-gfx 06/07: how coloured a light may be (0 grey .. 1 one pure channel), brightness kept.
+// The studio's ambient sky (e.g. a deep blue) multiplies the hour's sky light per channel; on its own
+// that turns green grass teal and a white beard green-blue. The owner's colour still leads the hue,
+// it just cannot take over the surface: TOON_CALM on everything, less on white (TOON_CALM_WHITE).
+#define TOON_CALM 0.45
+#define TOON_CALM_WHITE 0.18
+vec3 toon_calm(vec3 c, float s_max) {
+	float hi = max(c.r, max(c.g, c.b));
+	float lo = min(c.r, min(c.g, c.b));
+	if (hi <= 1e-5 || 1.0 - lo / hi <= s_max)
+		return c;
+	float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+	// mix(grey, c, u) with lo'/hi' = 1 - s_max exactly
+	float u = s_max * l / max((1.0 - s_max) * hi - lo + s_max * l, 1e-5);
+	return mix(vec3(l), c, clamp(u, 0.0, 1.0));
+}
+
+// White-ish albedo (beards, white clothes, paper): 1. Its light colour shows most, so it takes least.
+float toon_white(vec3 albedo) {
+	float hi = max(albedo.r, max(albedo.g, albedo.b));
+	float lo = min(albedo.r, min(albedo.g, albedo.b));
+	return smoothstep(0.45, 0.65, lo) * (1.0 - smoothstep(0.12, 0.25, 1.0 - lo / max(hi, 1e-3)));
+}
+
+// The ambient part of the light, with its colour capped (the surface's own colour untouched).
+vec3 toon_calm_indirect(vec3 indirect, vec3 albedo) {
+	vec3 a = max(albedo, vec3(0.02));
+	return toon_calm(indirect / a, mix(TOON_CALM, TOON_CALM_WHITE, toon_white(albedo))) * a;
+}
+
 // Rim light: a thin bright line just inside the silhouette (Fresnel that rises
 // steeply at the edge), brighter on the sun and sky sides and when backlit, so
 // people and animals stand off the background even in shade; a soft halo around
@@ -72,7 +102,7 @@ vec3 toon_rim_light(vec3 n_view, vec3 to_camera, mat3 view, float on) {
 	float ls = dot(three_sun_color, vec3(0.2126, 0.7152, 0.0722));
 	float lk = dot(three_hemi_sky, vec3(0.2126, 0.7152, 0.0722));
 	vec3 sun_c = three_sun_color / max(ls, 1e-3);
-	vec3 sky_c = three_hemi_sky / max(lk, 1e-3);
+	vec3 sky_c = toon_calm(three_hemi_sky, TOON_CALM) / max(lk, 1e-3);
 	vec3 col = mix(vec3(1.0), mix(sky_c, sun_c, clamp(0.35 + 0.65 * sun_side + 0.4 * back, 0.0, 1.0)), 0.55) * toon_rim_tint.rgb;  // light itself: half white, half the sun and sky colour
 	float level = 0.35 + 0.65 * clamp((ls + 0.5 * lk) / 2.0, 0.0, 1.0);  // softer at night, never gone
 	return col * s * (line + halo) * side * level * 0.9;
@@ -81,6 +111,7 @@ vec3 toon_rim_light(vec3 n_view, vec3 to_camera, mat3 view, float on) {
 // Shade colour on the unlit side, and the rim light.
 vec3 toon_light(vec3 direct, vec3 indirect, vec3 emissive, vec3 albedo, vec3 n_view, vec3 to_camera, float k, mat3 view) {
 	vec3 rim = toon_rim_light(n_view, to_camera, view, TOON_RIM_K);
+	indirect = toon_calm_indirect(indirect, albedo);
 	if (k <= 0.0)
 		return direct + indirect + emissive + rim;
 	float kk = clamp(k, 0.0, 1.0);

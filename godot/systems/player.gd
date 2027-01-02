@@ -220,41 +220,15 @@ func _clear_view(eye: Vector3, focus: float) -> Vector3:
 
 ## scenery.js avoidScenery()/sceneryHit(camera, no canopy): pull in before a wall.
 func _avoid_scenery(eye: Vector3, focus: float) -> Vector3:
-	var t := 1.0
-	var hit := false
-	var dx := eye.x - x
-	var dy := eye.y - focus
-	var dz := eye.z - z
-	for b: Dictionary in solids:
-		var ox := x - float(b.x)
-		var oz := z - float(b.z)
-		if absf(ox) > absf(dx) + 6.0 or absf(oz) > absf(dz) + 6.0:
-			continue
-		var c: float = b.c
-		var s: float = b.s
-		var span := Vector2(0.0, t)
-		span = _slab(span, ox * c - oz * s, dx * c - dz * s, -float(b.w) - 0.1, float(b.w) + 0.1)
-		if span.x > span.y:
-			continue
-		span = _slab(span, ox * s + oz * c, dx * s + dz * c, -float(b.d) - 0.1, float(b.d) + 0.1)
-		if span.x > span.y:
-			continue
-		span = _slab(span, focus, dy, float(b.bottom), float(b.top) + 0.13)
-		if span.x <= span.y and span.x > 0.0:
-			t = span.x
-			hit = true
-	if hit:
+	var t := CameraClear.scenery_t(solids, Vector3(x, focus, z), eye)  # night-ui 17: the same box test every camera uses now
+	if t < 1.0:
 		return eye.lerp(Vector3(x, focus, z), 1.0 - maxf(0.075, t - 0.035))
 	return eye
 
 
-## sceneryHit() slab: narrow [lo, hi]; an empty span (lo > hi) is a miss.
+## sceneryHit() slab (combat.gd's box test uses it too).
 static func _slab(span: Vector2, offset: float, change: float, lo_v: float, hi_v: float) -> Vector2:
-	if absf(change) < 1e-6:
-		return span if offset >= lo_v and offset <= hi_v else Vector2(1.0, 0.0)
-	var a := (lo_v - offset) / change
-	var k := (hi_v - offset) / change
-	return Vector2(maxf(span.x, minf(a, k)), minf(span.y, maxf(a, k)))
+	return CameraClear._slab(span, offset, change, lo_v, hi_v)
 
 
 ## character.js state for hero.update().

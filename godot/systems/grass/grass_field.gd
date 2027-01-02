@@ -103,6 +103,8 @@ static func attach(b: BakedScene) -> GrassField:
 		mats.append(m)
 	b._by_uniform.clear()  # set_uniform (meadowSteps, tune, Daylight) now reaches the field too
 	mats[0].set_shader_parameter(&"grass_width", NEAR_WIDTH)
+	CameraClear.watch(mats[0])
+	CameraClear.watch(mats[1])
 	mats[1].set_shader_parameter(&"grass_width", MID_WIDTH)
 	var mesh := _tuft()
 	f.near = f._grid(mesh, mats[0])
@@ -302,7 +304,7 @@ const EDITS := [
 	["vec3 pigment = three_instance_fetch(t3_instance_data, 2).xyz;", ""],
 	["transformedNormal = normalMatrix * transformedNormal;", "transformedNormal = normalMatrix * transformedNormal; grassN = normalize(transformedNormal);"],
 	["float farFade=1.-smoothstep(17.,36.,distance(root.xyz,cameraPosition));", "float grassD=distance(root.xyz,cameraPosition); float farFade=grassKeep*smoothstep(grass_fade.x,grass_fade.y,grassD)*(1.-smoothstep(grass_fade.z,grass_fade.w,grassD));"],
-	["float tall=abs(root.w)*farFade;", "float tall=abs(root.w)*farFade*grass_length*smoothstep(2.5,6.,grassD);"],
+	["float tall=abs(root.w)*farFade;", "float tall=abs(root.w)*farFade*grass_length*smoothstep(2.5,6.,grassD)*cam_clear_keep(root.xyz,cameraPosition);"],
 	["vec2 local=position.xz;", "vec2 local=(UV+(position.xz-UV)*grass_blade)*grass_width;"],
 	["-meadowTime*1.6);", "-meadowTime*1.6); gust*=tune_wind.y;"],
 	["offset+=wind*h*h*", "wind=mat2(vec2(cos(tune_wind.x),sin(tune_wind.x)),vec2(-sin(tune_wind.x),cos(tune_wind.x)))*wind; offset+=wind*tune_grass.y*h*h*"],
@@ -322,4 +324,4 @@ static func _code(code: String) -> String:
 			return ""
 		code = code.replace(e[0], e[1])
 	var at := code.find("\nuniform ") + 1
-	return code.insert(at, UNIFORMS)
+	return code.insert(at, UNIFORMS + CameraClear.GLSL)  # night-ui 17: tall blades between the lens and the subject shrink away

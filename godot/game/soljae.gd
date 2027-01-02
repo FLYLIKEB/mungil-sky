@@ -1690,6 +1690,8 @@ func _process(dt: float) -> void:
 		if not brewing and not _tea_hidden.is_empty():
 			_clear_tea_view(Vector3.ZERO, Vector3.ZERO)
 		var follow := false  # the orbit camera behind him (ClearView.props)
+		var chest := Vector3(player.x, player.y + 1.15, player.z)
+		var subject: Variant = null  # night-ui 17: what CameraClear keeps clear of walls, animals and leaves (null: a framed view of a place)
 		if _sixth >= 0.0:
 			_sixth_camera()  # autoplay-story (8장): the 다원 from below in the evening mist, six lights
 		elif haru and haru.framing():
@@ -1698,27 +1700,35 @@ func _process(dt: float) -> void:
 			garden.set("aspect", aspect)  # GardenMaking / GardenPottery move the camera between their stations
 		elif water and water.busy():
 			water.camera(cam, aspect)  # issue 2: the hands, the bucket and the stream
+			subject = water.focus() + Vector3(0, 1.05, 0)
 		elif vista and vista.busy():
 			vista.camera(cam, aspect)  # issue 3: him, the fox and the teaware, then the view
+			subject = vista.focus() + Vector3(0, 1.05, 0)
 		elif charcoal and charcoal.busy():
 			charcoal.camera(cam, aspect)  # issue 4: the kiln, its fire and smoke, and him
+			subject = charcoal.focus() + Vector3(0, 1.05, 0)
 		elif decor and decor.busy():
 			decor.camera(cam, aspect)  # issue 7: the back wall, the vase and the shelf while choosing
 		elif guests and guests.framing():
 			guests.camera(cam, aspect)  # issue 1: the guest while choosing, brewing for them and reacting
+			subject = guests.focus() + Vector3(0, 1.05, 0)
 		elif rebuild and rebuild.framing():
 			rebuild.camera(cam, aspect)  # issue 6: a stage rose: the hall from the path for a moment
 		elif night and night.framing():
 			night.camera(cam, aspect, player)  # issue 8: 등롱: him and the post's lantern from the side
+			subject = chest
 		elif war and war.mourning():
 			war.camera(cam)  # issue 12: from his side, the spears before him
+			subject = chest
 		elif rest_spots and rest_spots.sitting():
 			rest_spots.camera(cam, aspect)  # issue 11: him on the 평상 under the eave, then what he looks at
+			subject = chest
 		elif brewing:
 			var eye: Array[Vector3] = Tea.camera(_fire(), journey, aspect, tea.lesson) if player.ground <= 0 else _tea_side_shot(aspect)
 			cam.global_position = eye[0]
 			cam.look_at(eye[1], Vector3.UP)
 			_clear_tea_view(eye[0], eye[1])
+			subject = eye[1]
 		elif mode == "end" and player.ground == 3:  # main.js: the hall from outside while the ending shows
 			var a: Dictionary = Tour.world.places[3].fire
 			cam.global_position = Vector3(float(a.x) + 3.0, float(a.y) + 2.6, float(a.z) + (12.0 if aspect < 0.8 else 6.6))
@@ -1745,11 +1755,13 @@ func _process(dt: float) -> void:
 			var at := Vector3(float(_talk_at.x), float(_talk_at.face), float(_talk_at.z))
 			cam.global_position = Vector3(at.x + r * sin(ang), at.y + 0.09, at.z + r * cos(ang))
 			cam.look_at(Vector3(at.x, at.y - 0.24, at.z), Vector3.UP)
+			subject = at
 		else:
 			follow = true
 			if bridge:
 				bridge.frame_camera(player, dt)  # 끊긴 백합교: by the bridgehead the camera looks along the bridge
 			player.place_camera(cam, aspect)
+			subject = chest
 			if rest_spots:
 				rest_spots.clear_camera(cam, player)  # issue 11: under the 처마 the boom stays below the eave
 			if anhaesan:
@@ -1766,6 +1778,7 @@ func _process(dt: float) -> void:
 		if combat:
 			combat.camera(cam, dt, t, active)
 			combat.dress(t)
+		CameraClear.apply(cam, subject, player.solids, CameraClear.animals_of(wildlife, player.ground), dt)  # night-ui 17: last, over every camera above
 		sea.update(player, dt)  # reads the swimmer only
 		_sea_hud()
 		if not journey.is_empty():
