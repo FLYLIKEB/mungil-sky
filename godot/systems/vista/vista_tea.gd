@@ -55,6 +55,9 @@ var _mat: Node3D
 var _kettle: Node3D
 var _cup: Node3D
 var _stream: MeshInstance3D
+var _hands: Node3D  # systems/taste: his two hands round the bowl and the sleeve ends, for the look as he sees it
+var _hidden := {}  # GeometryInstance3D -> its layers, while the look hides his body (pov)
+var _tray: Array[MeshInstance3D] = []  # the low tray and its legs: out of the look, so the bowl stands on the soft mat and grass
 var _steam: CPUParticles3D
 var _sword: Node3D  # his sheathed sword, laid on the mat at his right while he sits
 var _marks := {}  # id -> the rolled mat left at a visited spot
@@ -220,9 +223,9 @@ func _ready() -> void:
 		_part(_mat, _box(0.05, 0.024, 0.95), Color(0.36, 0.42, 0.3), Vector3(x, 0, 0))  # the mat's cloth edges
 	TeaTools.make("brazier", _scene, Vector3(0.48, 0.0, 0.55), Vector3(0, PI, 0))  # issue 9: the clay 풍로 (Blender), its fire window towards the mat
 	_part(_scene, WaterDraw._cyl(0.07, 0.07, 0.01, 10), Color(0.95, 0.45, 0.2), Vector3(0.48, 0.265, 0.55))  # its embers, inside the top
-	_part(_scene, _box(0.44, 0.03, 0.3), Color(0.42, 0.27, 0.16), Vector3(0.02, 0.2, 0.55))  # the low tray (소반)
+	_tray.append(_part(_scene, _box(0.44, 0.03, 0.3), Color(0.42, 0.27, 0.16), Vector3(0.02, 0.2, 0.55)))  # the low tray (소반)
 	for c: Vector2 in [Vector2(-0.16, 0.43), Vector2(0.2, 0.43), Vector2(-0.16, 0.67), Vector2(0.2, 0.67)]:
-		_part(_scene, _box(0.03, 0.19, 0.03), Color(0.36, 0.23, 0.14), Vector3(c.x, 0.095, c.y))
+		_tray.append(_part(_scene, _box(0.03, 0.19, 0.03), Color(0.36, 0.23, 0.14), Vector3(c.x, 0.095, c.y)))
 	_kettle = Node3D.new()
 	_kettle.position = Vector3(0.48, 0.39, 0.55)
 	_scene.add_child(_kettle)
@@ -231,6 +234,8 @@ func _ready() -> void:
 	_cup.position = CUP_AT  # on the tray, in line with the kettle's spout
 	_scene.add_child(_cup)
 	TeaTools.make("crack_bowl", _cup)  # systems/taste: 문길's cracked bowl (Blender, assets/tea_tools/blender/crack_bowl.py): no handle, held in both hands, foot at 0
+	_hands = TeaTools.make("bowl_hands", _cup)  # the template's hands cradling it (assets/tea_tools/blender/bowl_hands.py), shown only in the look
+	_hands.visible = false
 	var tea := MeshInstance3D.new()
 	tea.mesh = WaterDraw._cyl(BOWL_FILL_R, BOWL_FILL_R, 0.003, 48)
 	tea.material_override = WaterDraw.water_mat(Color(0.62, 0.7, 0.3), true)
@@ -427,6 +432,26 @@ const LOOK_GRIP := Vector3(0.075, 0.31, 0.36)  # the wrists at the bowl's sides:
 const LOOK_HEAD := 0.5
 const CUP_AT := Vector3(0.12, 0.24, 0.55)  # on the tray
 var _rig: HeroRig
+
+
+## The look as he sees it (Taste.camera): his body off the main camera's layers (onto Taste.POV_LAYER, which
+## the face's camera still sees), the bowl in the two hands of bowl_hands.glb. Shadows and the water's own
+## mirror keep their layers. pov(false) puts every part back as it was.
+func pov(on: bool) -> void:
+	_hands.visible = on
+	for t: MeshInstance3D in _tray:
+		t.visible = not on
+	if on and _hidden.is_empty() and _rig and _rig.root:
+		for g: Node in _rig.root.find_children("*", "GeometryInstance3D", true, false):
+			var gi := g as GeometryInstance3D
+			if gi.layers & 3:
+				_hidden[gi] = gi.layers
+				gi.layers = (gi.layers & ~3) | Taste.POV_LAYER
+	elif not on:
+		for gi: Variant in _hidden:
+			if is_instance_valid(gi):
+				(gi as GeometryInstance3D).layers = _hidden[gi]
+		_hidden.clear()
 
 
 ## Where his eyes are (the reflection aims there).

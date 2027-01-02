@@ -104,6 +104,9 @@ func _init(g: Node) -> void:
 	for k: String in BuildingTex.KEYS:  # systems/building_tex: wood, stone, roof tile, plaster, paper (0 = the current picture)
 		var d: Array = BuildingTex.KEYS[k]
 		_key(k, d[0], d[1], d[2], d[3])
+	for k: String in CampProps.KEYS:  # systems/props_tripo: the Tripo-remade lantern and tea tools
+		var d: Array = CampProps.KEYS[k]
+		_key(k, d[0], d[1], d[2], d[3])
 	_key("grass.height", "풀 키 (배수)", 0, 4, 1.0)
 	_key("grass.sway", "풀 흔들림 (배수)", 0, 5, 1.0)
 	_key("grass.color", "풀 색 곱하기", 0, 0, "ffffff")
@@ -336,6 +339,7 @@ func apply(data: Dictionary) -> void:
 		Toon.set_rim(_num("rim.strength"), _num("rim.width"), _num("rim.sharp"), _color("rim.color"), _num("rim.glow"), _num("rim.world"))
 	if groups.has("building"):
 		BuildingTex.set_values(_num("building.texture"), _num("building.scale"), _num("building.far"))
+		CampProps.set_values(_num("building.lantern_size"), _num("building.prop_bright"))
 	if groups.has("sun"):
 		game.baked.set_uniform(&"tune_shaft", _num("sun.shafts"))
 	if groups.has("water"):

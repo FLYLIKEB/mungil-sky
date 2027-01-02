@@ -39,6 +39,7 @@ static func install(baked: Node3D) -> void:
 		&"taste_air": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ZERO],  # systems/taste
 		&"taste_clear": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(0, 0, 0, -1)],
 		&"taste_keep": [RenderingServer.GLOBAL_VAR_TYPE_FLOAT, float(Taste.KEYS["taste.keep"][3])],  # night-gfx 08
+		&"taste_warm_at": [RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ZERO],  # systems/taste: 회감's warmth round him
 	}
 	for k: StringName in values:
 		var e: Array = values[k]
@@ -90,6 +91,12 @@ static func taste(air: Vector4, clear: Vector4) -> void:
 		RenderingServer.global_shader_parameter_set(&"taste_clear", clear)
 	_taste = air.x > 0.0 or air.y > 0.0 or air.z > 0.0 or clear.x > 0.0 or clear.y > 0.0
 	_show()
+
+
+## systems/taste: where 회감's warmth lies: view-space centre (his body) and radius (m); radius 0 = everywhere.
+static func taste_at(at: Vector4) -> void:
+	if _globals:
+		RenderingServer.global_shader_parameter_set(&"taste_warm_at", at)
 
 
 ## The pass's material, for Emitters' per-frame points.

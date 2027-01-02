@@ -7,7 +7,7 @@
 			"halo": 0.55, "pool": 3.2, "mask": 0.7, "body": 0.3,
 			"find": [
 				{"camp": [1.25, 1.18, 1.25], "what": "camp.js 기둥 위 종이 등(shade f1dfb6)"},
-				{"camp": [-3.3, 0.95, -0.3], "what": "camp.js 정원 석등 불창"},
+				{"camp": [-3.3, 0.755, -0.3], "what": "camp.js 정원 석등 불창 (props-tripo: 새 석등 화사석 안으로 옮김)"},
 				{"camp": [-2.15, 2.08, -0.57], "what": "camp.js 다실 종이 등(왼쪽, 재건 3단계)"},
 				{"camp": [2.15, 2.08, -0.57], "what": "camp.js 다실 종이 등(오른쪽, 재건 3단계)"},
 				{"colors": ["ffdb89", "e19245"], "meshes": ["uniform:paneNight"], "what": "scenery.js lantern() 길가·처마 등롱 심지"},

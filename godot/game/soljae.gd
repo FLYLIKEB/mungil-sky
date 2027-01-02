@@ -128,6 +128,7 @@ var _on_land := -1
 var rebuild: RebuildView  # issue 6: the 빈 다실's rebuild stages read without words (systems/rebuild)
 var decor: TearoomDecor  # issue 7: 다실 꾸미기, a scroll, a flower and my bowls in the hall (systems/decor)
 var night: NightPlay  # issue 8: 밤의 놀이, fireflies and the camps' lanterns after dark (systems/night)
+var props: CampProps  # props-tripo: the hall garden's 석등 remade (systems/props_tripo)
 var paths: PathProps  # issue 10: 길과 풍경, the cairn he stacks and what stands along the ways (systems/path_props)
 var bridge: BrokenBridge  # 끊긴 백합교 자리 (systems/bridge)
 var war: WarTraces  # issue 12: 전쟁의 흔적 by the old bridgehead and the ferry-keeper's house (systems/war)
@@ -265,6 +266,7 @@ func _ready() -> void:
 	night.hour_to = _hour_to
 	player.solids.append(CharcoalKiln.solid())  # issue 4: he walks round the dome
 	paths = PathProps.attach(baked)  # issue 10
+	props = CampProps.attach(baked)  # props-tripo: before the night play and the glow first look for the lantern's light
 	player.solids.append_array(PathProps.solids())  # issue 10: poles, culms, the mill and the cairn (he goes round)
 	for c: Vector4 in PathProps.circles():
 		space.add_solid(PathProps.ISLAND, c.x, c.y, c.z, c.w)  # issue 10: and the animals

@@ -17,6 +17,7 @@ global uniform vec2 glow_vignette_shape;  // clear centre (0..1 of the way to a 
 global uniform vec4 taste_air;  // systems/taste: colour lost (four grains), far veil, 회감 warmth, veil distance (m)
 global uniform float taste_keep;  // night-gfx 08: 1 = near the fade takes colour, not light (brightness and contrast kept)
 global uniform vec4 taste_clear;  // systems/taste: 맑음's dull colour, pale sky, clearing front (m), its progress (-1 = lost)
+global uniform vec4 taste_warm_at;  // systems/taste: 회감's warmth, view-space centre (his body) and its spread radius (m; 0 = everywhere)
 // render/glow/emitters.gd (data/emitters.json): the nearest lights, set every frame.
 uniform vec4 emit_at[8];     // view-space centre (m), warm pool radius (m)
 uniform vec4 emit_tint[8];   // display rgb x level (strength, hour, flicker), halo radius (m)
@@ -187,7 +188,9 @@ void fragment() {
 		// "바랜 것은 색이지 빛이 아니다": near, the veil and the dull colour keep the light's brightness and contrast
 		float keep = p.w > 0.5 ? 0.0 : clamp(taste_keep, 0.0, 1.0) * (1.0 - far);
 		c *= mix(1.0, luma0 / max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 1e-4), keep);
-		c = mix(c, c * vec3(1.14, 1.03, 0.8) + vec3(0.07, 0.04, 0.0), taste_air.z);
+		// 회감: warm light spreading out of him onto the path round him (a soft edge 1.5 m wide)
+		float round_him = taste_warm_at.w > 0.0 ? 1.0 - smoothstep(taste_warm_at.w - 1.5, taste_warm_at.w, p.w > 0.5 ? 1e6 : length(p.xyz - taste_warm_at.xyz)) : 1.0;
+		c = mix(c, c * vec3(1.18, 0.98, 0.72) + vec3(0.15, 0.065, 0.0), taste_air.z * round_him);  // gold, not yellow-green over the grass
 	}
 	// 5. Vignette: the 3D view darkens softly towards its edges (an ellipse of the screen's
 	// own shape, portrait or landscape), into a dim colour rather than black. The UI is drawn

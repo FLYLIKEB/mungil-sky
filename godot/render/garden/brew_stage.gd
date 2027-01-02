@@ -37,7 +37,11 @@ var _cup_h := 0.045
 
 
 func _ready() -> void:
-	kettle = (load("res://assets/garden/tea_kettle.glb") as PackedScene).instantiate()
+	kettle = Node3D.new()  # props-tripo: the 찻자리's Tripo iron kettle (tool_kettle.glb) in the old kettle's frame:
+	var iron := (load("res://assets/tea_tools/tool_kettle.glb") as PackedScene).instantiate() as Node3D
+	iron.rotation.y = -PI / 2  # its spout (-X) to -Z, where the pour stream starts (0, 0.15, -0.22); the old kettle's spout was at +Z
+	iron.position.y = 0.117  # its origin is the body's middle; the old kettle's was under the body
+	kettle.add_child(iron)
 	kettle.scale = Vector3.ONE * 1.5
 	add_child(kettle)
 	add_child(gaiwan)
@@ -74,6 +78,7 @@ func _ready() -> void:
 	add_child(hand_l)
 	var soot: Array[ShaderMaterial] = []
 	MakingStage.relight(self, soot)
+	TeaTools.ink(kettle)  # props-tripo: the common ink line on the kettle too
 	whisk = TeaTools.make("whisk", self)
 	whisk.visible = false
 	for n: Node3D in [hand_r, hand_l, stream, water_g, water_c]:

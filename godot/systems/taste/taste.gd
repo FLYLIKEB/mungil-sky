@@ -40,7 +40,7 @@ const KEYS := {
 	"taste.glimpse": ["나루 머묾 (초, 물에 나루가 비치는 시간)", 0.5, 8.0, 3.2],
 	"taste.after": ["회감 오기까지 (초, 회감 자리가 road일 때 잔 뒤 땅 위를 걸은 시간)", 1.0, 120.0, 6.0],
 	"taste.hoegam": ["회감 머묾 (초)", 0.5, 20.0, 4.0],
-	"taste.warm": ["회감 빛 (따뜻해지는 세기)", 0.0, 1.0, 0.7],
+	"taste.warm": ["회감 빛 (몸에서 길로 0.8초에 번지는 따뜻한 빛의 세기)", 0.0, 1.5, 0.7],
 	"taste.brook": ["회감 물소리 (가까워지는 세기)", 0.0, 0.3, 0.09],
 	"taste.lamp": ["사발 곁 빛 (들여다볼 때 사발과 두 손에 드는 은은한 빛, 흐린 날에도)", 0.0, 3.0, 1.0],
 	"taste.leak": ["새는 물방울 (금 간 사발에서 초당 떨어지는 방울, 0 = 안 샘)", 0.0, 4.0, 0.9],
@@ -48,16 +48,21 @@ const KEYS := {
 const TEA_SHADER := preload("res://systems/taste/taste_tea.gdshader")
 const RES := 256  # px, each cup picture
 const FRONT_FAR := 600.0  # m: the clearing front's last reach (past the far ranges; the sky clears last)
-const LOOK_EYE := Vector3(0.1, 0.64, 0.37)  # the look, from the bowl (+Z is his front, spot frame): in front and high, down into it; the bowl fills half the width, his sleeves and knees soft at the edges
+const LOOK_EYE := Vector3(0.0, 0.34, -0.29)  # the look as he sees it, from the bowl (+Z is his front, spot frame): his eyes, up and back, 50° down into it (the far inner wall shows: a bowl, not a disc)
+const LOOK_AIM := Vector3(0.0, 0.0, 0.055)  # a little past the water: the bowl sits below the frame's middle, his hands come in from its foot
+const POV_LAYER := 1 << 12  # render layer 13: his body in the look, seen by the face's camera but not the main one (VistaTea.pov)
 const FACE_FALLBACK := Vector3(0.0, 1.02, -0.1)  # his eyes kneeling, in the spot's frame (before the rig is known)
-const LOOK_FOV := 40.0
+const LOOK_FOV := 58.0  # an eye's width: the bowl about half the frame at his arms' reach
 const LAMP := Vector3(0.04, 0.15, 0.06)  # the soft light's place from the bowl (spot frame): just above it, so the bowl and the hands round it glow and the sleeves stay dark
 const LAMP_REACH := 0.42  # m: the bowl and his hands, not his sleeves
 const LAMP_COLOUR := Vector3(1.0, 0.9, 0.74)  # warm, like the sky's light off the water
+const HOEGAM_RISE := 0.8  # s: 회감's warm light spreads from his body onto the path
+const HOEGAM_REACH := 7.0  # m it spreads to
+const HOEGAM_COLOUR := Vector3(1.0, 0.72, 0.42)  # late-afternoon gold, times taste.warm
 const WATER := Vector3(0.84, 0.8, 0.7)  # the first water's tint (clear, a little of the earth: "흙 맛")
 const SKY_PALE := Vector3(0.62, 0.68, 0.74)  # linear: the whitish sky of a tasteless day
 const MIRROR_OUT := Vector3(0.0, -0.2, 0.55)  # the reflection's eye: out in front of his face (+Z looks out) and a little below
-const MIRROR_FOV := 46.0  # the face whole, eyes and brows inside the cup's round
+const MIRROR_FOV := 58.0  # the face whole and a little sky round it, inside the cup's round
 
 static var v := {}  # key -> value (Tune.apply, else the defaults)
 static var brook := 0.0  # systems/sound.gd adds it to the brook bed (회감)
@@ -75,7 +80,6 @@ var _tea: MeshInstance3D
 var _plain: Material
 var _mat: ShaderMaterial
 var _mirror: SubViewport
-var _place: SubViewport
 var _glimpse_cue := false
 var _attrs: CameraAttributes
 var _baked: BakedScene
@@ -83,6 +87,7 @@ var _pale := 0.0  # how pale the sky dome is now (-1: the hour set it again)
 var _base: Array = []  # the sky dome's own horizon and zenith
 var _dof: CameraAttributesPractical
 var _look_cam: Camera3D
+var _look_mask := 0  # the main camera's cull mask before the look
 var _him := Vector3.ZERO
 var _drip: CPUParticles3D
 var _lamp := false
@@ -141,16 +146,14 @@ func build(tea: MeshInstance3D) -> void:
 	_plain = tea.material_override
 	_mat = ShaderMaterial.new()
 	_mat.shader = TEA_SHADER
-	_mirror = _view(1)
-	_place = _view(1)  # the land only: the tea paints sky and water where the picture is empty
+	_mirror = _view(1 | POV_LAYER)  # his face: his body is on POV_LAYER in the look
 	_mat.set_shader_parameter(&"mirror_tex", _mirror.get_texture())
-	_mat.set_shader_parameter(&"place_tex", _place.get_texture())
 	_drip = _make_drip()
 	tea.get_parent().add_child.call_deferred(_drip)
 	_dof = CameraAttributesPractical.new()
 	_dof.dof_blur_far_enabled = true  # the grass round his knees soft (Forward+; the web's compatibility renderer has no blur)
-	_dof.dof_blur_far_distance = 0.86  # just past the bowl (the look is ~0.75 m off): his knees and the mat go soft
-	_dof.dof_blur_far_transition = 0.3
+	_dof.dof_blur_far_distance = 0.72  # past the bowl (~0.45 m) and its ink line (render/toon's shell sits 0.12 m behind it): the grass before his knees goes soft
+	_dof.dof_blur_far_transition = 0.2
 	_dof.dof_blur_amount = 0.16
 	if is_inside_tree():
 		_ready()
@@ -206,9 +209,8 @@ func _ready() -> void:
 	var day := get_node_or_null(^"/root/Daylight") as SkyState
 	if day:
 		day.uploaded.connect(func() -> void: _pale = -1.0)  # the hour set the sky again: lay the paleness back over it
-	for sv: SubViewport in [_mirror, _place]:
-		if sv:
-			sv.world_3d = get_viewport().world_3d
+	if _mirror:
+		_mirror.world_3d = get_viewport().world_3d
 
 
 ## VistaTea.use(): the cup starts. Returns the extra seconds the look into the cup adds (0 = untasted).
@@ -252,7 +254,6 @@ func step(vista: VistaTea, dt: float, p: Object, j: Dictionary) -> void:
 	_mat.set_shader_parameter(&"ripple", num("taste.ripple"))
 	_mat.set_shader_parameter(&"sky", _sky_colour())
 	_mirror.render_target_update_mode = SubViewport.UPDATE_ALWAYS if face > 0.0 else SubViewport.UPDATE_DISABLED
-	_place.render_target_update_mode = SubViewport.UPDATE_ALWAYS if busy and clear_cup and look > num("taste.ferry") - 0.3 and look < num("taste.ferry") + num("taste.glimpse") + 0.3 else SubViewport.UPDATE_DISABLED
 	_light(vista, busy and age > VistaTea.POUR)
 	if _drip:
 		var leak := num("taste.leak")
@@ -267,6 +268,8 @@ func step(vista: VistaTea, dt: float, p: Object, j: Dictionary) -> void:
 		_drip_f = f
 	if vista.stage == "" and _look_cam:
 		_look_cam.attributes = _attrs  # the look is over: the camera as it was
+		_look_cam.cull_mask = _look_mask
+		vista.pov(false)
 		_look_cam = null
 	if clear_cup and vista.stage == "" and back(j, "clarity"):
 		j.taste.sweet = 1  # the bowl is put down: 회감 is owed (HOEGAM_AT)
@@ -327,10 +330,19 @@ func _road(dt: float, p: Object, j: Dictionary) -> void:
 	if _hg >= 0.0:
 		_hg += dt
 		var hold := num("taste.hoegam")
-		e = clampf(minf(_hg / 1.6, (1.6 + hold + 2.6 - _hg) / 2.6), 0.0, 1.0)
+		e = clampf(minf(_hg / HOEGAM_RISE, (HOEGAM_RISE + hold + 2.6 - _hg) / 2.6), 0.0, 1.0)
 		e = e * e * (3.0 - 2.0 * e)
-		if _hg > 1.6 + hold + 2.6:
+		if _hg > HOEGAM_RISE + hold + 2.6:
 			_hg = -1.0
+		# the warmth spreads out of him onto the path round him (three_lambert's lamp term), over HOEGAM_RISE s
+		var reach := HOEGAM_REACH * _ease(_hg / HOEGAM_RISE)
+		var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+		var at := cam.global_transform.affine_inverse() * (_him - Vector3(0, 0.5, 0)) if cam else Vector3.ZERO  # his middle, in the pass's view space
+		Glow.taste_at(Vector4(at.x, at.y, at.z, maxf(reach, 0.01)) if _hg >= 0.0 and cam else Vector4.ZERO)
+		RenderingServer.global_shader_parameter_set(&"three_lamp", Vector4(_him.x, _him.y + 0.2, _him.z, reach if _hg >= 0.0 else 0.0))  # the things by the path catch it too
+		RenderingServer.global_shader_parameter_set(&"three_lamp_color", HOEGAM_COLOUR * num("taste.warm") * e * 0.45)
+		if _hg < 0.0:
+			RenderingServer.global_shader_parameter_set(&"three_lamp_color", Vector3.ZERO)
 	brook = num("taste.brook") * e
 	_warm = num("taste.warm") * e
 
@@ -397,17 +409,11 @@ func _aim(vista: VistaTea) -> void:
 	var fwd := vista._at.basis.z
 	mc.global_position = eyes + fwd * MIRROR_OUT.z + Vector3(0, MIRROR_OUT.y, 0)  # ponytail: a portrait from over the cup, not a true reflection (his chin hid his eyes from the tea)
 	mc.look_at(eyes, Vector3.UP)
-	var pc := _place.get_child(0) as Camera3D
-	var isle := Terrain.island(PLACE)
-	var from := Terrain.island(0)
-	var toward := Vector2(from.x - isle.x, from.z - isle.z).normalized()  # 이슬터's shore that faces 솔재: its landing
-	var eye := Vector2(isle.x, isle.z) + toward * (isle.w + 18.0)
-	pc.global_position = Vector3(eye.x, isle.y + 3.0, eye.y)
-	pc.look_at(Vector3(isle.x, isle.y + 1.0, isle.z), Vector3.UP)
 
 
-## The look into the cup held in his two hands: from in front of his knees, down into the tea; his hands,
-## knees and the grass round them in the frame, the grass far behind soft.
+## The look into the cup held in his two hands, as he sees it: down from his eyes into the tea, the bowl and the
+## two hands round it (his body off this camera: VistaTea.pov), the sleeve ends coming in from the frame's
+## foot, the mat and grass before his knees soft.
 func camera(vista: VistaTea, cam: Camera3D) -> void:
 	var look := vista._age - VistaTea.DONE
 	if look <= 0.0:
@@ -415,11 +421,14 @@ func camera(vista: VistaTea, cam: Camera3D) -> void:
 	var c := vista._cup.global_position + Vector3(0, VistaTea.BOWL_FILL_Y, 0)  # the water in the bowl
 	var k := clampf(look / num("taste.look"), 0.0, 1.0)
 	var eye := c + vista._at.basis * LOOK_EYE
-	cam.global_position = eye.lerp(c, 0.1 * k)  # a slow push in
-	cam.look_at(c, Vector3.UP)
+	cam.global_position = eye.lerp(c, 0.08 * k)  # a slow lean in
+	cam.look_at(c + vista._at.basis * LOOK_AIM, Vector3.UP)
 	cam.fov = LOOK_FOV  # Player.place_camera sets it back after the scene
 	if _look_cam == null:
 		_look_cam = cam
+		_look_mask = cam.cull_mask
+		cam.cull_mask &= ~POV_LAYER
+		vista.pov(true)
 		_attrs = cam.attributes
 		var base: CameraAttributes = _attrs if _attrs else cam.get_world_3d().camera_attributes
 		if base is CameraAttributesPractical:  # keep the scene's exposure: only the blur is added

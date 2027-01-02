@@ -84,9 +84,9 @@ func _process(_d: float) -> bool:
 		parts[name] = m
 	# 문길's hand
 	var bail: MeshInstance3D = parts.kettle.kettle_bail
-	var grip := bail.get_aabb().size.x
+	var grip := bail.get_aabb().size.z  # props-tripo: the bail swings in the spout's plane (X), as a real tetsubin's
 	ok(grip >= 0.016 and grip <= 0.03, "kettle bail grip %.3f m thick: a hand closes round it (1.6-3 cm)" % grip)
-	ok(bail.get_aabb().size.z >= palm, "kettle bail %.3f m across >= his hand %.3f m" % [bail.get_aabb().size.z, palm])
+	ok(bail.get_aabb().size.x >= palm, "kettle bail %.3f m across >= his hand %.3f m" % [bail.get_aabb().size.x, palm])
 	var bar: MeshInstance3D = parts.bucket.bucket_bar
 	ok(bar.get_aabb().size.y >= 0.016 and bar.get_aabb().size.y <= 0.03 and bar.get_aabb().size.x >= 2.0 * palm, "bucket bar %.3f m thick, %.3f m long: room for his hand" % [bar.get_aabb().size.y, bar.get_aabb().size.x])
 	var handle := _span(parts.whisk.whisk, 0, -0.01, 0.1)

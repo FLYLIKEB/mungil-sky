@@ -85,6 +85,8 @@ static func relight(n: Node, soot: Array[ShaderMaterial]) -> void:
 		var m := ShaderMaterial.new()
 		m.shader = PROP_SHADER
 		m.set_shader_parameter("albedo", src.albedo_color if src else Color.WHITE)
+		if (mi.mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_COLOR) != 0 and src and src.vertex_color_use_as_albedo:
+			CampProps.paint(m)  # props-tripo: painted from the Tripo texture (vertex colours), tinted by building.prop_bright
 		if src and src.resource_name == "soot":
 			soot.append(m)
 		mi.set_surface_override_material(i, m)

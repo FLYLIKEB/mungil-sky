@@ -87,6 +87,10 @@ func _initialize() -> void:
 func _process(_d: float) -> bool:
 	n += 1
 	if n == 2:
+		v.pov(true)  # systems/taste: the look as he sees it
+		ok(v._hands.visible and not v._tray.is_empty() and not v._tray[0].visible, "the look: his hands round the bowl, the tray out of it")
+		v.pov(false)
+		ok(not v._hands.visible and v._tray[0].visible and v._hidden.is_empty(), "after the look: all as it was")
 		you.x += 0.5  # a step off the kneeling place: use() sets him on it
 		ok(v.use(you, j), "E on the mat's spot starts the scene")
 		ok(v.busy() and VistaTea.stamps(j).count("M6 15") == 0, "busy, no stamp yet")

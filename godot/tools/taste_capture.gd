@@ -112,9 +112,6 @@ func _process(_d: float) -> bool:
 			if look > Taste.num("taste.face") + 2.0 and not shot_once.has("dmirror"):
 				shot_once["dmirror"] = true
 				v.taste._mirror.get_texture().get_image().save_png("%s/d-mirror-tex.png" % out)
-			if look > Taste.num("taste.ferry") + 1.8 and not shot_once.has("dplace"):
-				shot_once["dplace"] = true
-				v.taste._place.get_texture().get_image().save_png("%s/d-place-tex.png" % out)
 			if n > at + 150 and not v.busy():
 				print("d done taste ", j.taste)
 				rec = false
@@ -123,14 +120,14 @@ func _process(_d: float) -> bool:
 			var p: Object = g.player
 			if n == at + 1:
 				j.taste.sweet = 1  # the clear cup drunk (as part d leaves it)
-				var w := TourCast.point(TourCast.PASS[4])
+				var w := TourCast.point(TourCast.PASS[5])  # past the trees at the pass's foot: the follow camera clear while 회감 spreads
 				p.ground = 0
 				p.x = w.x
 				p.z = w.y
 				p.y = Terrain.height(0, w.x, w.y) + 0.05
 				rec = true
 			if n > at + 20:
-				var dir := (TourCast.point(TourCast.PASS[5]) - TourCast.point(TourCast.PASS[4])).normalized()
+				var dir := (TourCast.point(TourCast.PASS[5]) - TourCast.point(TourCast.PASS[4])).normalized()  # on the same way up
 				var c := cos(float(p.yaw))
 				var s := sin(float(p.yaw))
 				var ix := dir.x * c - dir.y * s
@@ -138,6 +135,8 @@ func _process(_d: float) -> bool:
 				(root.get_node("GameInput")).set("touch_move", Vector2(ix, -iz) * 0.55)
 			var t: Dictionary = v.taste.state()
 			_once("before", n == at + 30)
+			_once("hoegam-0.2", float(t.hoegam) >= 0.2)  # the warm light spreading out of him (Taste.HOEGAM_RISE)
+			_once("hoegam-0.5", float(t.hoegam) >= 0.5)
 			_once("hoegam", float(t.hoegam) > 2.4)
 			if shot_once.has("phoegam") and not shot_once.has("off"):  # the same moment without 회감's light
 				shot_once["off"] = n
