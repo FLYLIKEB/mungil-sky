@@ -57,10 +57,14 @@ var inn: RefCounted = null  # DawonInn, when bundles/dawon-inn is in (set_mungil
 var floors: Array = []   # [x0, x1, z0, z1, y at z0, y at z1] in the 다원 frame (data/dawon_walk.json)
 var _frame_inv := Transform3D()
 var _level := -1e9
-const ROOM_IN := 0.15  # night-ui 19: share of the way from the room corner to the people (was 0)
-const ROOM_EYE := 2.2  # m over the room floor (was 2.6)
-const ROOM_AIM := 1.0  # m over the floor, chest height seated and standing (was 0.85 / 0.9)
-const ROOM_FOV := [58.0, 52.0]  # phone, wide (was 68, 58)
+# night-ui 19/20: each room's camera, by ROOMS index: [share of the way in from the corner to the aim, eye m over
+# the floor, aim m over the floor, fov phone, fov wide, aim between the person (0) and 문길 (1), aim at the person
+# cast.json seats there and pull in only while both fit the view (else the back-middle guess, as before)].
+# Was [0, 2.6, 0.85, 68, 58, 0.7] for every room.
+const ROOM_LOOK := [[0.15, 2.2, 1.0, 58.0, 52.0, 0.7, false], [0.4, 2.3, 0.8, 52.0, 46.0, 0.5, true],   # 부엌, 마루 (연이: 폭 11 m, she sits mid-room)
+	[0.15, 2.2, 1.0, 58.0, 52.0, 0.7, false], [0.15, 2.2, 1.0, 58.0, 52.0, 0.7, false], [0.15, 2.2, 1.0, 58.0, 52.0, 0.7, false],   # 산하, 무진, 다온
+	[0.15, 2.2, 1.0, 58.0, 52.0, 0.7, false], [0.15, 2.2, 1.0, 58.0, 52.0, 0.7, false], [0.15, 2.2, 1.0, 58.0, 52.0, 0.7, false]]   # 묵연, 소월, 빈 방
+static var _inn_people: Array = []  # night-ui 20: cast.json's 다원 people [x, y, z] (the 다원 frame), for the room camera's aim
 var _room_side := 1.0  # clear_camera: the room corner in use (-1 west, 1 east)
 var _room_back := false  # clear_camera: 문길 at the door, the back corner in use (night-gfx)
 var _post_dx := 0.0  # clear_camera: the gallery camera's sideways step off a post or lantern (night-gfx)
@@ -688,6 +692,20 @@ func _inn(b: BakedScene) -> void:
 ## (the seated person at the back); at the door, from the back corner. On a front gallery or its bridge:
 ## from the open air in front, above his head. In the stair tower: from the open east side.
 ## The talk portrait is not this (soljae.gd's talk branch comes first).
+## night-ui 20: the angle across between 문길 and the room's person, seen from the eye.
+static func _apart(eye: Vector3, me: Vector3, who: Vector2) -> float:
+	return absf(Vector2(me.x - eye.x, me.z - eye.z).angle_to(who - Vector2(eye.x, eye.z)))
+
+
+static func _people_in_inn() -> Array:
+	if _inn_people.is_empty():
+		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://systems/cast/cast.json"))
+		for q: Dictionary in (data as Dictionary).get("people", []) if data is Dictionary else []:
+			if bool(q.get("inn", false)) and bool(q.get("site", false)):
+				_inn_people.append(Vector3(float(q.x), float(q.y), float(q.z)))  # ponytail: the first spot only, not "later"
+	return _inn_people
+
+
 func clear_camera(cam: Camera3D, p: Variant) -> void:
 	if floors.is_empty():
 		return
@@ -700,6 +718,10 @@ func clear_camera(cam: Camera3D, p: Variant) -> void:
 			var cx := (float(r[0]) + float(r[1])) * 0.5
 			# the front corner that keeps 문길 and the room's person (at the back, about the middle) apart on screen
 			var who := Vector2(cx, float(r[2]) + 1.2)
+			var look: Array = ROOM_LOOK[ROOMS.find(r)]
+			for q: Vector3 in _people_in_inn() if bool(look[6]) else []:  # night-ui 20: the room's own person, where cast.json sits them (연이 is mid-room, not at the back)
+				if q.x > r[0] and q.x < r[1] and q.z > r[2] and q.z < r[3] and absf(q.y - float(r[4])) < 1.0:
+					who = Vector2(q.x, q.z)
 			var best := -1.0
 			# night-gfx: at the door (the front 1.8 m) a front corner is right over him and he drops out of the
 			# picture (3층 방, 폭 5.5 m): then the back corner, as the comment above says
@@ -712,12 +734,18 @@ func clear_camera(cam: Camera3D, p: Variant) -> void:
 					best = apart
 					eye = Vector3(c.x, float(r[4]) + 2.6, c.y)
 					_room_side = side
-			aim = Vector3(lerpf(who.x, me.x, 0.7), float(r[4]) + 0.85, lerpf(who.y, me.z, 0.7)) if not _room_back else Vector3(me.x, float(r[4]) + 0.9, me.z)
+			aim = Vector3(lerpf(who.x, me.x, float(look[5])), float(r[4]) + 0.85, lerpf(who.y, me.z, float(look[5]))) if not _room_back else Vector3(me.x, float(r[4]) + 0.9, me.z)
 			var vp := cam.get_viewport().get_visible_rect().size if cam.get_viewport() else Vector2(390, 844)
-			cam.fov = float(ROOM_FOV[0] if vp.x / maxf(1.0, vp.y) < 0.85 else ROOM_FOV[1])
-			eye = eye.lerp(aim, ROOM_IN)  # night-ui 19: in from the corner and down, so the two fill the middle and the rafters only touch the top
-			eye.y = float(r[4]) + ROOM_EYE
-			aim.y = float(r[4]) + ROOM_AIM
+			cam.fov = float(look[3] if vp.x / maxf(1.0, vp.y) < 0.85 else look[4])
+			# night-ui 19/20: in from the corner and down, so the two fill the middle and the rafters only touch the top;
+			# only as far in as both stay inside the middle 55% of the view's width (a phone sees ~30° across)
+			var wide := 2.0 * atan(tan(deg_to_rad(cam.fov) * 0.5) * vp.x / maxf(1.0, vp.y))
+			var k := float(look[0])
+			while bool(look[6]) and k > 0.0 and _apart(eye.lerp(aim, k), me, who) > wide * 0.55:
+				k -= 0.05
+			eye = eye.lerp(aim, maxf(k, 0.0))
+			eye.y = float(r[4]) + float(look[1])
+			aim.y = float(r[4]) + float(look[2])
 			break
 	if eye == Vector3.INF:
 		if me.x > TOWER[0] and me.x < TOWER[1] and me.z > TOWER[2] and me.z < TOWER[3] and me.y > 0.4 and me.y < 11.0:

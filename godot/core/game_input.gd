@@ -13,6 +13,7 @@ const KEYS := {
 	"pet_partner": [KEY_U], "belly": [KEY_COMMA], "play_fox": [KEY_PERIOD],
 	"choice_1": [KEY_1], "choice_2": [KEY_2], "choice_3": [KEY_3], "choice_4": [KEY_4],
 	"choice_5": [KEY_5], "choice_6": [KEY_6], "choice_7": [KEY_7], "tea_auto": [KEY_A], "confirm": [KEY_ENTER, KEY_KP_ENTER], "cancel": [KEY_ESCAPE],
+	"mute": [KEY_M],  # night-ui 20: 소리 켬/끔 (M is also "trail", which nothing answers yet)
 }
 
 ## night-ui 18: HUD button id -> the action that is its key. The one table: WebLayer draws each
@@ -28,6 +29,7 @@ const BUTTONS := {
 	"tbCut": "choice_1", "tbBreath": "choice_2", "tbFire": "choice_3", "tbWind": "choice_4",
 	"tbDodge": "choice_1", "tbBlock": "choice_2", "tbCounter": "choice_3",
 	"resume": "confirm", "continue": "confirm",
+	"pet": "greet", "sound": "mute", "muteTalk": "mute", "introTour": "tour",  # night-ui 20: G pets as the button does (petting.greet)
 	"ruinsAuto": "tour", "ruinsSkip": "cancel", "ruinsUse": "jump", "ruinsLeft": "move_left", "ruinsRight": "move_right",
 }
 const SHORT := {KEY_SPACE: "␣", KEY_ESCAPE: "Esc", KEY_ENTER: "↵", KEY_COMMA: ",", KEY_PERIOD: "."}

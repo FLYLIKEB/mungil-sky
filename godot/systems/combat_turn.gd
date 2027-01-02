@@ -311,39 +311,76 @@ static func _find(n: Node, want: String) -> Node:
 
 
 ## The wooden sword in the right hand, the tells and the glaze drops (made once per duel body).
+## night-gfx 09: lit like the world (render/garden/prop.gdshader: the bake's sun, sky light, shadow and fog) with
+## the common ink line; a real steel blade ("blade" in duels.json, up to 1.2 m) is a curved, ridged 칼날 with a
+## guard and a wrapped grip, so its two faces catch the light differently and its edge reads. Staffs stay a bar.
+const PROP_SHADER := preload("res://render/garden/prop.gdshader")
+
+
 func _dress() -> void:
+	var steel := str(d.get("blade", ""))  # a real sword's steel; "" = the pale oak 목검
+	var long := float(d.get("length", 1.02))  # 요괴 다인's staff is longer than a sword
+	var katana := steel != "" and long <= 1.2
+	if _sword != null and is_instance_valid(_sword) and bool(_sword.get_meta("katana", false)) != katana:
+		_sword.queue_free()
+		_sword = null
 	if _sword == null or not is_instance_valid(_sword):
 		_sword = Node3D.new()
 		_sword.name = str(d.name) + " 칼"
+		_sword.set_meta("katana", katana)
 		var blade := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(0.05, 0.056, 1.02)
-		blade.mesh = box
-		var wood := StandardMaterial3D.new()
-		wood.albedo_color = Color(0.66, 0.5, 0.31)  # pale oak, the 목검 reads against the dark coat
-		wood.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # the bake's lights do not reach a StandardMaterial3D (it drew black)
-		blade.material_override = wood
-		blade.position = Vector3(0.0, 0.0, 0.42)
+		blade.name = "blade"
+		blade.material_override = _lit(Color(0.66, 0.5, 0.31))
 		_sword.add_child(blade)
 		var grip := MeshInstance3D.new()
-		var g := BoxMesh.new()
-		g.size = Vector3(0.04, 0.044, 0.24)
-		grip.mesh = g
-		var cord := StandardMaterial3D.new()
-		cord.albedo_color = Color(0.2, 0.17, 0.15)
-		cord.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		grip.material_override = cord
-		grip.position = Vector3(0.0, 0.0, -0.08)
+		grip.name = "grip"
+		grip.material_override = _lit(Color(0.2, 0.17, 0.15))
 		_sword.add_child(grip)
+		if katana:
+			var guard := MeshInstance3D.new()
+			guard.name = "guard"
+			var tsuba := CylinderMesh.new()
+			tsuba.top_radius = 0.042
+			tsuba.bottom_radius = 0.042
+			tsuba.height = 0.012
+			tsuba.radial_segments = 12
+			tsuba.rings = 1
+			var tm := ArrayMesh.new()  # an ArrayMesh: the ink line (Toon._hull_mesh) reads surfaces, not a PrimitiveMesh
+			tm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tsuba.get_mesh_arrays())
+			guard.mesh = tm
+			guard.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+			guard.position = Vector3(0.0, 0.0, 0.045)
+			guard.material_override = _lit(Color(0.16, 0.13, 0.1))
+			_sword.add_child(guard)
 	if _sword.get_parent() != _body:
 		if _sword.get_parent():
 			_sword.get_parent().remove_child(_sword)
 		_body.add_child(_sword)
-	var steel := str(d.get("blade", ""))  # a real sword's steel; "" = the pale oak 목검
-	((_sword.get_child(0) as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = Color.hex(("%sff" % steel).hex_to_int()) if steel != "" else Color(0.66, 0.5, 0.31)
-	var long := float(d.get("length", 1.02))  # 요괴 다인's staff is longer than a sword
-	((_sword.get_child(0) as MeshInstance3D).mesh as BoxMesh).size = Vector3(0.05, 0.056, long)
-	(_sword.get_child(0) as Node3D).position = Vector3(0.0, 0.0, long * 0.41)
+	var blade_mi := _sword.get_node("blade") as MeshInstance3D
+	var grip_mi := _sword.get_node("grip") as MeshInstance3D
+	((blade_mi.material_override as ShaderMaterial)).set_shader_parameter(&"albedo", Color.hex(("%sff" % steel).hex_to_int()) if steel != "" else Color(0.66, 0.5, 0.31))
+	if katana:
+		blade_mi.mesh = _katana(long * 0.78)
+		blade_mi.position = Vector3(0.0, 0.0, 0.052)
+		grip_mi.mesh = _grip(long * 0.24)
+		grip_mi.position = Vector3(0.0, 0.0, 0.04)
+	else:
+		var box := BoxMesh.new()
+		box.size = Vector3(0.05, 0.056, long)
+		blade_mi.mesh = box
+		blade_mi.position = Vector3(0.0, 0.0, long * 0.41)
+		var g := BoxMesh.new()
+		g.size = Vector3(0.04, 0.044, 0.24)
+		grip_mi.mesh = g
+		grip_mi.position = Vector3(0.0, 0.0, -0.08)
+	if _sword.is_inside_tree():
+		for mi: Node in _sword.get_children():
+			var hull := mi.get_node_or_null("toon hull")
+			if hull:
+				hull.free()  # the mesh may have changed (another duel's blade)
+			Toon._add_hull(mi as MeshInstance3D)
+
+
 	var at: Array = d.get("sword", [-0.26, 0.98, 0.16])
 	_sword.position = Vector3(float(at[0]), float(at[1]), float(at[2]))
 	_sword.visible = false
@@ -980,3 +1017,66 @@ static func _hud(hid: String, prop: String, value: Variant) -> void:
 	var hud := (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Hud")
 	if hud != null:
 		hud.call("put", hid, prop, value)
+
+
+static func _lit(c: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = PROP_SHADER
+	m.set_shader_parameter(&"albedo", c)
+	return m
+
+
+## The blade along +Z from the guard: a diamond section (spine up = +Y, edge down) that narrows to the point,
+## with a little curve (sori) towards the spine. Flat facets: one face lit, the other in shade, a bright ridge line.
+static func _katana(length: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 10
+	var rings: Array[PackedVector3Array] = []
+	for i: int in n + 1:
+		var t := float(i) / n
+		var z := t * length
+		var bend := 0.028 * 4.0 * t * (1.0 - t) + 0.012 * t * t  # curves up towards the spine, the point lifts a little
+		var w := 0.04 * (1.0 - 0.3 * t) * (1.0 if t < 0.9 else maxf(0.02, (1.0 - t) / 0.1))  # spine to edge; the point
+		var th := 0.013 * (1.0 - 0.4 * t)  # a little thicker than steel: read from the game camera above, not a hair line
+		var y := bend
+		var ring := PackedVector3Array([Vector3(0.0, y + w * 0.5, z), Vector3(th, y + w * 0.22, z), Vector3(0.0, y - w * 0.5, z), Vector3(-th, y + w * 0.22, z)])
+		rings.append(ring)
+	for i: int in n:
+		for k: int in 4:
+			var a0 := rings[i][k]
+			var a1 := rings[i][(k + 1) % 4]
+			var b0 := rings[i + 1][k]
+			var b1 := rings[i + 1][(k + 1) % 4]
+			var nn := (a1 - a0).cross(b0 - a0).normalized()
+			var mid := (a0 + a1) * 0.5
+			var core := Vector3(0.0, (rings[i][0].y + rings[i][2].y) * 0.5, mid.z)
+			if nn.dot(mid - core) < 0.0:
+				nn = -nn
+			for v: Vector3 in [a0, b0, a1, a1, b0, b1]:
+				st.set_normal(nn)
+				st.add_vertex(v)
+	return st.commit()
+
+
+## The grip behind the guard (along -Z): a flat oval of dark cord.
+static func _grip(length: float) -> ArrayMesh:
+	var m := CylinderMesh.new()
+	m.top_radius = 0.016
+	m.bottom_radius = 0.018
+	m.height = length
+	m.radial_segments = 8
+	m.rings = 1
+	var xf := Transform3D(Basis(Vector3.RIGHT, -PI * 0.5).scaled(Vector3(1.0, 1.0, 1.25)), Vector3(0.0, 0.0, -length * 0.5))
+	var out := ArrayMesh.new()
+	var arr := m.get_mesh_arrays()
+	var pos: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var nor: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	for i: int in pos.size():
+		pos[i] = xf * pos[i]
+		nor[i] = (xf.basis.inverse().transposed() * nor[i]).normalized()
+	arr[Mesh.ARRAY_VERTEX] = pos
+	arr[Mesh.ARRAY_NORMAL] = nor
+	arr[Mesh.ARRAY_TANGENT] = null
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return out

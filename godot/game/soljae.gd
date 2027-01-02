@@ -154,6 +154,7 @@ func _ready() -> void:
 	sea.cue.connect(Audio.cue)
 	sea.announced.connect(_announce)
 	baked.apply_view(cam)
+	preload("res://systems/night_gfx/river_stone.gd").apply(baked)  # night-gfx ISSUES 12: the rolling river stone as a low faceted boulder, not a glass ball
 	if Probe.value("grass", "0" if Probe.active else "1") == "1":
 		grass = GrassField.attach(baked)
 	if Probe.value("trees", "0" if Probe.active else "1") == "1":
@@ -354,12 +355,17 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("time_of_day") and not e.is_echo() and mode == "play":  # main.js KeyT
 		_cycle_hour()
 		return
+	if e.is_action_pressed("tour") and not e.is_echo() and mode == "intro":
+		Hud.press("introTour")  # night-ui 20: P on the title, like its ▷
+		return
 	if e.is_action_pressed("tour") and not e.is_echo() and (tour.running or mode == "play"):
 		_toggle_tour(not tour.running)
 		return
 	if not _talk.is_empty():  # main.js mode 'talk': E next line, Escape leaves
 		if (e.is_action_pressed("interact") or e.is_action_pressed(str(GameInput.BUTTONS.nextLine)) or e.is_action_pressed("confirm")) and not e.is_echo():
 			_advance()  # night-ui 18: Space and Enter too
+		elif e.is_action_pressed("mute") and not e.is_echo():
+			Hud.press("muteTalk")  # night-ui 20: M, like the talk's 소리 button
 		elif e.is_action_pressed(str(GameInput.BUTTONS.lesson)) and not e.is_echo():
 			_on_pressed("lesson")  # night-ui 18: a choice's second option
 		elif e.is_action_pressed("cancel"):
@@ -367,6 +373,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e.is_action_pressed("confirm") and not e.is_echo() and (mode == "intro" and not Hud.state.get("restart|modal", false) or mode == "end"):
 		_on_pressed("resume" if mode == "intro" else "continue")  # night-ui 18: Enter on the title (이어 하기) and the ending
+		return
+	if e.is_action_pressed("mute") and not e.is_echo() and mode == "play":
+		Hud.press("sound")  # night-ui 20: M, like the lotus's 소리 petal
 		return
 	if e.is_action_pressed("cancel") and ((guests and guests.pressed("gtLeave", journey)) or (decor and decor.pressed("dcClose", journey))):
 		return  # night-ui 18: Esc closes the guest's tea menu or the decorating panel
