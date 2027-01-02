@@ -35,6 +35,12 @@ static func open(j: Dictionary, section: String, key: String, ground := -99) -> 
 	return g == null or ok(j, g as Array, ground)
 
 
+## stage21b (91-time-of-day): the time a story step plays at, by its opening key ("meet yeoni.3", "letter",
+## "scene crossing", "cloud") or a place ("ground 3", the 빈 다실): "저녁", "밤", "새벽", or "" (the day).
+static func time(key: String) -> String:
+	return str((_load().get("time", {}) as Dictionary).get(key, ""))
+
+
 ## The n-th meeting (1-based) of cast person id may be heard now.
 static func meet(j: Dictionary, id: String, n: int, ground := -99) -> bool:
 	return open(j, "meet", "%s.%d" % [id, n], ground)

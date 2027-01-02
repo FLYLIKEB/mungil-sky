@@ -184,6 +184,12 @@ func plan(tour: Tour, p: Object, j: Dictionary) -> void:
 		if end >= 0:
 			end += 1
 	_acts(tour, j)
+	var to := rush(j)
+	if to >= 0 and to != tour.home and tour.tasks.has("출발"):  # stage20f: on the way to the last words, only the departure
+		for l: String in tour.tasks:
+			if l != "출발":
+				_record(tour, l, "곧장 %s로" % str(Tour.world.names[to]))
+		tour.tasks.assign(["출발"])
 
 
 var _calm := 0  # stage20c: plans since the story last closed a step (Acts.waiting)
@@ -216,6 +222,38 @@ func _chore(l: String) -> bool:
 		if l.begins_with(k):
 			return true
 	return false
+
+
+## stage20f: a story step whose next thing is on one island: the tour goes there hop by hop instead of round the
+## lap. Keyed by what the step still lacks ("" = its keys all open): 6-7 waits for the 손님 차 at the 빈 다실 (3),
+## then 센리큐's last words at 솔재's 만남 (0).
+const RUSH := {"6-7": {"not truce waiting": 3, "": 0}}
+
+
+## stage20f: the island RUSH sends the tour to now, or -1 (story systems only, as _hurry).
+func rush(j: Dictionary) -> int:
+	if systems == null or not systems.has_method("cast_due"):
+		return -1
+	var w := Acts.waiting(j)
+	var to: Dictionary = RUSH.get(str(w[1]), {})
+	return int(to.get(", ".join(PackedStringArray(w[3] as Array)), -1))
+
+
+## stage20f: the first hop from home towards to on Tour.world.paths (breadth first).
+static func hop(home: int, to: int) -> int:
+	var from := {home: home}
+	var q: Array[int] = [home]
+	while not q.is_empty():
+		var i: int = q.pop_front()
+		if i == to:
+			while int(from[i]) != home:
+				i = int(from[i])
+			return i
+		for n: Variant in Tour.world.paths[i]:
+			if not from.has(int(n)):
+				from[int(n)] = i
+				q.append(int(n))
+	return -1
 
 
 ## stage18: the original errands that move the story wait for their time in acts.json (00-spine 9장):

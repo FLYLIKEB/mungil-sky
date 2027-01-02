@@ -39,7 +39,6 @@ const LINE_GRACE := 8.0  # s past the reading time a talk waits for the voice, a
 var _heard_saved := 0  # autoplay-story (stage15): castHeard's hash at the last write
 var _sixth := -1.0  # autoplay-story (8장): seconds into the last shot of the 다원 at night (-1 = not showing)
 var _sixth_step := 0  # 0 the six lights, 1 the signboard's new line, 2 the ending screen
-var _sixth_back := 12.0  # the hour before it
 var _sixth_lamps: Array[Node3D] = []  # 연이's lamps at the rooms whose sub was not done
 var _mungil_lit := false
 const SIXTH_MIST := 2.6  # 8장's last shot: the mist's thickness (npc.mist is 1)
@@ -788,6 +787,7 @@ func _interact(by_tour := false) -> void:
 	if lines.is_empty() and cast and Tour.near(player, journey) != "pick":  # gd-cast: anyone else within reach (lines from lines.json)
 		var who := cast.near(player)
 		lines = cast.talk(who)
+		_scene_key = "meet %s.%d" % [who, int(cast.progress.get(who, 0))]  # stage21b: the meeting's time (acts.json time)
 		_talk_at = cast.spot(who)
 	if lines.is_empty():
 		return
@@ -845,6 +845,7 @@ func _cast_after(g: int) -> Array:
 		var lines := cast.talk(who)
 		for e: Array in lines:
 			if not said.has(str(e[1])):
+				_scene_key = "meet %s.%d" % [who, int(cast.progress.get(who, 0))]  # stage21b: the meeting's time (acts.json time)
 				return lines
 	return []
 
@@ -892,9 +893,6 @@ func _end_screen(title: String, result: String) -> void:
 func _sixth_start() -> void:
 	_sixth = 0.0
 	_sixth_step = 0
-	if not _sixth_dusk:
-		_sixth_back = SkyState.nearest(Daylight.hour)
-		_hour_to(SkyState.HOURS[3])
 	if anhaesan and anhaesan.inn:
 		anhaesan.inn.call("set_mungil_lit", false)  # stage16: the house with its five lights; his window lights last (SIXTH_LIGHT)
 	if anhaesan:
@@ -1179,8 +1177,7 @@ func _continue() -> void:
 		for id: String in _sixth_away:
 			cast.set_away(id, bool(_sixth_away[id]))
 		_sixth_away.clear()
-		_hour_to(_sixth_back)
-		_sixth_dusk = false
+		_sixth_dusk = false  # stage21b: the story's night ends with it (_story_hour)
 		if anhaesan:
 			for e: Array in _sixth_sheets:
 				(e[0] as MeshInstance3D).position = e[1]
@@ -1325,8 +1322,7 @@ func _acts_step(busy: bool) -> void:
 	journey["era"] = Acts.era(journey)
 	if not busy and int(cast.progress.get("letter", 0)) == 0 and Acts.ok(journey, Acts.gate("letter") as Array, player.ground):
 		cast.progress["letter"] = 1  # castHeard: kept by _bye's save like any meeting
-		_letter_back = SkyState.nearest(Daylight.hour)
-		_hour_to(SkyState.HOURS[3])  # the night the first lamp is lit; the morning again once it is read (_bye)
+		_letter_on = true  # the night the first lamp is lit (acts.json time "letter"); the morning again once it is read (_bye)
 		_duel_talk([cast._split(cast.person("sign"), "npc.yeoni.1")], {})
 	var yeoni := cast.person("yeoni")
 	if not yeoni.is_empty() and not _yeoni_down and Acts.meet(journey, "yeoni", 4) and (player.ground != 3 or int(cast.progress.get("yeoni", 0)) >= 4):
@@ -1351,9 +1347,7 @@ func _bye() -> void:
 	Audio.pause(_reading)
 	_reading = {}
 	_talk = []
-	if _letter_back >= 0.0:
-		_hour_to(_letter_back)  # stage18: the letter read, the next morning (2-1)
-		_letter_back = -1.0
+	_letter_on = false  # stage18: the letter read, the next morning (2-1)
 	Hud.put("lesson", "hidden", true)
 	Hud.put("talk", "hidden", true)
 	Hud.put("hud", "hidden", false)
@@ -1653,9 +1647,7 @@ func _process(dt: float) -> void:
 			var room: Dictionary = cast.person("sixth")
 			var at: Vector3 = room.at if not room.is_empty() else Vector3.INF
 			if absf(player.y - at.y) < 1.5 and Vector2(player.x - at.x, player.z - at.z).length() < 7.0:  # on his floor, at the 3F gallery
-				_sixth_dusk = true  # stage16: evening falls as he walks into his own room, so its lamp is seen to light
-				_sixth_back = SkyState.nearest(Daylight.hour)
-				_hour_to(SkyState.HOURS[3])
+				_sixth_dusk = true  # stage16: evening falls as he walks into his own room, so its lamp is seen to light (stage21b: acts.json time "meet sixth.1")
 		if _sixth >= 0.0:
 			var was := _sixth
 			_sixth += dt
@@ -1797,6 +1789,7 @@ func _process(dt: float) -> void:
 		_sea_hud()
 		if not journey.is_empty():
 			narrative.update(dt, player, journey, "closet" if _held() or (turn != null and turn.phase != "") else ("talk" if not _talk.is_empty() else mode), tour.running)  # issue 1: no other narration over the guest; nor over a spar (held, read after it)
+			_story_time()
 		Audio.update(t, dt, garden.call("sound_state") if garden else _sound_state())
 	rig.unarmed = str(journey.get("sword", "")) == "melted"  # autoplay-story (stage16): 8장's melted sword, from the save
 	rig.update(t, dt, _hero_state(), HeroRig.body(player, _hero_j()))  # b4 HeroRig: character.js update()
@@ -2056,6 +2049,60 @@ func _stuck_watch() -> void:
 		print("막힘 %.1f: 시대 %d, %s 기다림 (%s)%s · 지금 %s, 섬 %d, 화면 %s" % [elapsed, Acts.era(journey), str(w[1]), str(w[2]), "" if (w[3] as Array).is_empty() else ", 열쇠에 모자란 것: " + ", ".join(PackedStringArray(w[3] as Array)), tour.label, player.ground, mode])
 
 
+var _scene_key := ""  # stage21b: the opening key of the meeting being heard ("meet yeoni.3"), "" none
+var _time_why := "-"
+var _tod := ""  # stage21b: the story time in force (an acts.json time key), "" = the player's own hour
+var _tod_at := Vector3.INF  # where it began
+var _tod_ground := -9
+var _tod_since := 0.0
+const TOD_MIN := 6.0  # s a story time stays at least before the day comes back (a short meeting and off at once)
+var _in_hall := false  # stage21b: at 센리큐's 빈 다실 (in on its ground, out past HALL_OUT or on another island)
+const TOD_OUT := 12.0  # m from where the scene began before the day comes back (or another island, or flight)
+const HALL_OUT := 60.0
+const STORY_HOURS := {"저녁": 18.28, "밤": 20.1, "새벽": SkyState.DAWN}  # stage21b: acts.json time words (노을, 저녁 = the night's look)
+const TOD_RANK := {"저녁": 1, "밤": 2, "새벽": 3}  # meetings that follow on in one place only go on (evening to night), never back
+
+
+## stage21b (91-time-of-day): the one place the story turns the sky: the meeting or scene now (acts.json time),
+## 6-8's night, 연이's letter (1-7), the 구름문, and the 빈 다실's evening light; else the player's own hour.
+## A scene's time stays until he leaves its place (TOD_OUT, another island, flight); a scene that opens meanwhile
+## goes straight to its own time. Daylight.story_hour is never saved: the save's "hour" stays the player's pick,
+## and the studio's tune lies on top. Daylight glides every change over SkyState.GLIDE_S.
+func _story_time() -> void:
+	var here := Vector3(player.x, player.y, player.z)
+	var hall := Terrain.island(3)
+	if player.ground == 3:
+		_in_hall = true
+	elif _in_hall and (player.ground >= 0 or Vector2(player.x - hall.x, player.z - hall.z).length() > HALL_OUT):
+		_in_hall = false
+	var now := ""
+	if _sixth_dusk or _sixth >= 0.0:
+		now = "meet sixth.1"
+	elif _letter_on:
+		now = "letter"
+	elif ride and str(ride.get("_scene")) == "gate":
+		now = "cloud"
+	elif _scene_key != "" and not _talk.is_empty() and Acts.time(_scene_key) != "":
+		now = _scene_key
+	elif narrative.current != "" and Acts.time("scene " + narrative.current) != "":
+		now = "scene " + narrative.current
+	if now != "" and now != _tod:
+		var near := _tod != "" and here.distance_to(_tod_at) < TOD_OUT and player.ground == _tod_ground
+		if not near or int(TOD_RANK.get(Acts.time(now), 0)) >= int(TOD_RANK.get(Acts.time(_tod), 0)):
+			_tod = now
+			_tod_at = here
+			_tod_ground = player.ground
+			_tod_since = elapsed
+	elif now == "" and _tod != "" and elapsed - _tod_since >= TOD_MIN and (here.distance_to(_tod_at) > TOD_OUT or player.ground != _tod_ground):
+		_tod = ""
+	var key := _tod if _tod != "" else ("ground 3" if _in_hall else "")
+	var t := Acts.time(key) if key != "" else ""
+	Daylight.story_hour = float(STORY_HOURS.get(t, -1.0))
+	if key + t != _time_why:
+		_time_why = key + t
+		print("때 %.1f: %s %s" % [elapsed, key if key != "" else "-", t if t != "" else "낮(고른 때)"])
+
+
 var _era_seen := -1
 var _all_closed := false
 var _log_label := ""
@@ -2077,7 +2124,7 @@ var _pine_mesh := {}  # pine id -> baked mesh node (world.js trunks)
 
 
 var _yeoni_down := false  # stage18: 연이 moved to the hall's bench (4-7)
-var _letter_back := -1.0  # stage18: the hour before 연이's letter (1-7)
+var _letter_on := false  # stage18: 연이's letter (1-7) is being read
 var _glance := -1.0  # stage19 (2-7): s into 문길's "내가 끊었어" line: the eye goes down to his own sword
 var _bench_empty := false  # stage19 (6-7): after the cup brewed again the long bench is empty (센리큐 is up at the 구름문)
 var _bench_shot := -1.0  # stage19 (6-7): s into the shot of the empty bench and the warm kettle

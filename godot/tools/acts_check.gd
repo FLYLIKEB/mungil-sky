@@ -162,6 +162,21 @@ func _lines(d: Dictionary) -> void:
 		if k != "_" and not (scenes as Dictionary).has(k):
 			fails.append("제목 장면이 없음: " + k)
 	print("ACTS 자막 %d · 장 제목 %d" % [says.size() - 1, (d.get("titles", {}) as Dictionary).size() - 1])
+	var opens := {}
+	for st: Array in ((d.get("order", {}) as Dictionary).get("steps", []) as Array):
+		opens[str(st[1])] = true
+	var words := {"저녁": 0, "밤": 0, "새벽": 0}
+	for k: String in d.get("time", {}):  # stage21b: each time key is a step's opening key (or a place), each value a known time
+		if k == "_":
+			continue
+		var w := str(d.time[k])
+		if not words.has(w):
+			fails.append("모르는 때: %s %s" % [k, w])
+		else:
+			words[w] += 1
+		if not (opens.has(k) or k.begins_with("ground ")):
+			fails.append("때의 열쇠가 순서에 없음: " + k)
+	print("ACTS 때 저녁 %d · 밤 %d · 새벽 %d" % [words["저녁"], words["밤"], words["새벽"]])
 	print("ACTS 줄 뺌 %d · 옮김 %d · 화면 글 %d · 새 줄 %d" % [(d.get("skip_lines", []) as Array).size(), keys.size() - (d.get("skip_lines", []) as Array).size() - 1, (d.get("screen", {}) as Dictionary).size() - 1, drafts.size() - 1])
 
 

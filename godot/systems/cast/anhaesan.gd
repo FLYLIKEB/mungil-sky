@@ -57,6 +57,10 @@ var inn: RefCounted = null  # DawonInn, when bundles/dawon-inn is in (set_mungil
 var floors: Array = []   # [x0, x1, z0, z1, y at z0, y at z1] in the 다원 frame (data/dawon_walk.json)
 var _frame_inv := Transform3D()
 var _level := -1e9
+const ROOM_IN := 0.15  # night-ui 19: share of the way from the room corner to the people (was 0)
+const ROOM_EYE := 2.2  # m over the room floor (was 2.6)
+const ROOM_AIM := 1.0  # m over the floor, chest height seated and standing (was 0.85 / 0.9)
+const ROOM_FOV := [58.0, 52.0]  # phone, wide (was 68, 58)
 var _room_side := 1.0  # clear_camera: the room corner in use (-1 west, 1 east)
 var _room_back := false  # clear_camera: 문길 at the door, the back corner in use (night-gfx)
 var _post_dx := 0.0  # clear_camera: the gallery camera's sideways step off a post or lantern (night-gfx)
@@ -710,7 +714,10 @@ func clear_camera(cam: Camera3D, p: Variant) -> void:
 					_room_side = side
 			aim = Vector3(lerpf(who.x, me.x, 0.7), float(r[4]) + 0.85, lerpf(who.y, me.z, 0.7)) if not _room_back else Vector3(me.x, float(r[4]) + 0.9, me.z)
 			var vp := cam.get_viewport().get_visible_rect().size if cam.get_viewport() else Vector2(390, 844)
-			cam.fov = 68.0 if vp.x / maxf(1.0, vp.y) < 0.85 else 58.0
+			cam.fov = float(ROOM_FOV[0] if vp.x / maxf(1.0, vp.y) < 0.85 else ROOM_FOV[1])
+			eye = eye.lerp(aim, ROOM_IN)  # night-ui 19: in from the corner and down, so the two fill the middle and the rafters only touch the top
+			eye.y = float(r[4]) + ROOM_EYE
+			aim.y = float(r[4]) + ROOM_AIM
 			break
 	if eye == Vector3.INF:
 		if me.x > TOWER[0] and me.x < TOWER[1] and me.z > TOWER[2] and me.z < TOWER[3] and me.y > 0.4 and me.y < 11.0:

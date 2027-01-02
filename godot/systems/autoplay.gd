@@ -474,6 +474,10 @@ func _depart(p: Object, j: Dictionary, narrating: bool) -> Variant:
 	if ext and not gift and stage >= 3 and Taste.heading(j) >= 0 and Taste.heading(j) != home and (world.paths[home] as Array).has(float(Taste.heading(j))):
 		dest = Taste.heading(j)  # systems/taste: the place the clear cup showed, once this landing's errands (and meetings) are done
 		next = CIRCUIT.find(dest)
+	var rush := ext.rush(j) if ext and not gift and stage >= 3 else -1
+	if rush >= 0 and rush != home and TourExt.hop(home, rush) >= 0:  # stage20f: straight to the story's last words (TourExt.RUSH)
+		dest = TourExt.hop(home, rush)
+		next = CIRCUIT.find(dest)
 	var hops: Array = world.paths[home]
 	var to: int = dest if hops.has(float(dest)) else int(hops[0])
 	p.set("dest", to)

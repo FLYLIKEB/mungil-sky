@@ -12,10 +12,14 @@ signal changed
 signal uploaded  # after _upload: Tune lays the studio's values over the hour's
 
 const HOURS: Array[float] = [6.7, 12.0, 18.28, 20.1]  # main.js:125
+const DAWN := 5.6  # stage21b: the story's dawn (91-time-of-day 2-10), the sun at the rim; not a T-key hour (its env and canopy are the morning's)
+const GLIDE_S := 3.5  # stage21b: s each story change of the hour takes, however far (no jump as a caption opens)
 const NAMES: Array[String] = ["아침", "낮", "노을", "저녁"]
 const ENV := "res://systems/sky/env_hours.json"
 
-var hour := 12.0
+var hour := 12.0  # the player's hour (T key, the hour button, the save's "hour")
+var story_hour := -1.0  # stage21b: the story scene's hour (acts.json time), -1 = the player's; never saved
+var shown := 12.0  # stage21b: the hour the light is computed for, gliding to story_hour or hour
 var force_warmth := -1.0  # Tune time.warmth (노을) 0..1 instead of the hour's; -1 = the hour's
 var force_night := -1.0   # Tune time.night (밤)
 var turn := Vector2.ZERO  # Tune sun.angle / sun.height (degrees) on top of the hour's sun
@@ -55,6 +59,8 @@ var _env_img: Image
 var _env_data: Dictionary = {}
 var _canopy: Dictionary = {}
 var _env_hour := -1.0
+var _glide_want := -99.0  # stage21b: the hour the glide heads for, and its pace (GLIDE_S)
+var _glide_speed := 0.0
 
 
 static func lin(hex: String) -> Vector3:
@@ -65,6 +71,8 @@ static func lin(hex: String) -> Vector3:
 ## main.js setTime(): only the four hours exist; anything else is noon.
 func set_hour(h: float) -> void:
 	hour = h if HOURS.has(h) or rate > 0.0 else 12.0
+	if story_hour < 0.0:
+		shown = hour
 	compute()
 
 
@@ -99,8 +107,8 @@ func _grade(day: String, warm: String, dark: String) -> Vector3:
 
 ## world.js updateWorld() daylight and lights, then sky-light.js tint. compact: 128-px sky map (phones).
 func compute(eye_y: float = 0.0, compact: bool = true) -> void:
-	var h := hour
-	night = smoothstep(18.32, 20.18, h)
+	var h := shown
+	night = maxf(smoothstep(18.32, 20.18, h), 1.0 - smoothstep(4.8, 6.4, h))  # stage21b: before the morning, the night's last (DAWN half of it; the four hours as before)
 	warmth = (1.0 - smoothstep(6.0, 9.6, h)) * 0.71 + smoothstep(15.0, 18.44, h)
 	noon = smoothstep(8.0, 11.3, h) * (1.0 - smoothstep(14.5, 17.8, h))
 	if force_warmth >= 0.0 or force_night >= 0.0:  # the studio's dusk / night on any hour: same formulas below
@@ -182,14 +190,11 @@ func bind(baked: BakedScene) -> void:
 	_clouds = [[], []]
 	_lanterns.clear()
 	_air.clear()
-	var keep := hour
-	var keep_rate := rate
-	rate = 1.0
-	hour = float(baked.manifest.get("hour", 12.0))
+	var keep := shown
+	shown = float(baked.manifest.get("hour", 12.0))
 	compute()
 	var at_bake := cloud_colors.duplicate()
-	hour = keep
-	rate = keep_rate
+	shown = keep
 	var paper := lin("f1dfb6")
 	for m: ShaderMaterial in baked._all:
 		var d: Variant = m.get_shader_parameter(&"diffuse")
@@ -219,7 +224,17 @@ func refresh() -> void:
 func apply(view: ThreeView, eye: Vector3, hero: Vector3, ground: int) -> void:
 	if rate > 0.0:
 		hour = fmod(hour + rate * get_process_delta_time(), 24.0)
-	var key := "%s|%s|%d" % [hour if rate == 0.0 else snappedf(hour, 0.02), eye.y < -15.0, ground]
+	var want := story_hour if story_hour >= 0.0 else hour
+	if rate > 0.0 and story_hour < 0.0:
+		shown = want
+	elif shown != want:  # stage21b: the story's hour comes and goes softly, the short way round the clock (dawn to night through midnight, not noon)
+		var d := wrapf(want - shown, -12.0, 12.0)
+		if want != _glide_want:
+			_glide_want = want
+			_glide_speed = absf(d) / GLIDE_S
+		var step := _glide_speed * get_process_delta_time()
+		shown = want if absf(d) <= step else wrapf(shown + signf(d) * step, 0.0, 24.0)
+	var key := "%s|%s|%d" % [shown if rate == 0.0 else snappedf(shown, 0.02), eye.y < -15.0, ground]
 	if key != _key:
 		_key = key
 		compute(eye.y, view.viewport.size.x < 700 * view.pixel_ratio or DisplayServer.is_touchscreen_available())
@@ -265,7 +280,7 @@ func _upload(view: ThreeView, ground: int) -> void:
 		m.set_shader_parameter(&"emissive", lantern)
 	for n: Node3D in _air:
 		n.visible = ground == 0 and noon > 0.5  # atmosphere.js rays/dust (Soljae, past noon .5)
-	var h := nearest(hour)
+	var h := nearest(shown)
 	if h != _env_hour:
 		_env_hour = h
 		var key := str(h) if h != 12.0 else "12"
